@@ -982,7 +982,7 @@ declare `[assembly: SupportedOSPlatform("windows10.0.17763")]`. Without it, CA14
 under warnings-as-errors) rejects their calls into Windows-only code. The runtime
 `Assert.SkipUnless` checks still skip the tests on other platforms.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```csharp
 [CollectionDefinition(Name, DisableParallelization = true)]
@@ -1029,19 +1029,19 @@ public sealed partial class ProcessHardeningTests
 - `WithMasterKeyStore_CreatesAndReloads`: `MasterKeyStore.LoadOrCreate` with a CurrentUser
   protector round-trips
 
-- [ ] **Step 2: Run the tests to verify they fail**
+- [x] **Step 2: Run the tests to verify they fail**
 
 Run on Windows or CI: `dotnet test tests/HiveMind.Interop.Tests`
 Expected: compile errors. On Linux, after implementation, all of these tests are skipped.
 
-- [ ] **Step 3: Implement `ProcessHardening` and `DpapiKeyProtector`**
+- [x] **Step 3: Implement `ProcessHardening` and `DpapiKeyProtector`**
 
-- [ ] **Step 4: Run the tests to verify they pass**
+- [x] **Step 4: Run the tests to verify they pass**
 
 Run: `git push` and `gh run watch --repo cwgilgalad/hivemind` (or `dotnet test tests/HiveMind.Interop.Tests` on Windows)
 Expected: the `windows` job passes these tests, and `linux-tests` is unaffected.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/HiveMind.Interop tests/HiveMind.Interop.Tests HiveMind.slnx Directory.Packages.props

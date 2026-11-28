@@ -2,10 +2,12 @@
   <Folder Name="/src/">
     <Project Path="src/HiveMind.Analyzers/HiveMind.Analyzers.csproj" />
     <Project Path="src/HiveMind.Core/HiveMind.Core.csproj" />
+    <Project Path="src/HiveMind.Interop/HiveMind.Interop.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/HiveMind.Analyzers.Tests/HiveMind.Analyzers.Tests.csproj" />
     <Project Path="tests/HiveMind.Core.Tests/HiveMind.Core.Tests.csproj" />
+    <Project Path="tests/HiveMind.Interop.Tests/HiveMind.Interop.Tests.csproj" />
     <Project Path="tests/HiveMind.Policy.Tests/HiveMind.Policy.Tests.csproj" />
     <Project Path="tests/HiveMind.Testing/HiveMind.Testing.csproj" />
   </Folder>
