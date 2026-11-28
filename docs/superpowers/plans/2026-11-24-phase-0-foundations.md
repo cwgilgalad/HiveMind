@@ -1082,7 +1082,7 @@ public static class HiveFixtureBuilder { public static FixtureShape Populate(Reg
 - `Keys` counts group keys plus leaf keys, not the root. `Fingerprint` is the uppercase hex SHA-256
   of all key paths and value names, joined with `\n` in creation order.
 
-- [ ] **Step 1: Write the failing tests** (each starts with `Assert.SkipUnless(OperatingSystem.IsWindows(), "Windows only")`)
+- [x] **Step 1: Write the failing tests** (each starts with `Assert.SkipUnless(OperatingSystem.IsWindows(), "Windows only")`)
 
 ```csharp
 public sealed class TempHiveTests
@@ -1132,22 +1132,22 @@ public sealed class TempHiveTests
 
 Also write `TwoHives_AreIsolated`: a value written in one hive is absent from the other.
 
-- [ ] **Step 2: Run the tests to verify they fail**
+- [x] **Step 2: Run the tests to verify they fail**
 
 Run on Windows or CI: `dotnet test tests/HiveMind.Interop.Tests --filter "FullyQualifiedName~TempHive"`
 Expected: compile errors.
 
-- [ ] **Step 3: Implement `TempHive` and `HiveFixtureBuilder`**
+- [x] **Step 3: Implement `TempHive` and `HiveFixtureBuilder`**
 
 `TestKit` targets `net10.0` and references CsWin32, with `RegLoadAppKey` and
 `REG_PROCESS_APPKEY` in `NativeMethods.txt`. `HiveMind.Interop.Tests` references `TestKit`.
 
-- [ ] **Step 4: Run the tests to verify they pass**
+- [x] **Step 4: Run the tests to verify they pass**
 
 Run: push and `gh run watch --repo cwgilgalad/hivemind`
 Expected: the five `TempHive` tests pass on `windows`.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add tests/HiveMind.TestKit tests/HiveMind.Interop.Tests HiveMind.slnx

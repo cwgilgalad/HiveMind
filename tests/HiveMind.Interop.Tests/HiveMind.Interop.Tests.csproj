@@ -24,6 +24,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\HiveMind.Interop\HiveMind.Interop.csproj" />
     <ProjectReference Include="..\HiveMind.Testing\HiveMind.Testing.csproj" />
+    <ProjectReference Include="..\HiveMind.TestKit\HiveMind.TestKit.csproj" />
   </ItemGroup>
 
 </Project>

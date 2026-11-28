@@ -129,6 +129,9 @@
       "hivemind.testing": {
         "type": "Project"
       },
+      "hivemind.testkit": {
+        "type": "Project"
+      },
       "System.Security.Cryptography.ProtectedData": {
         "type": "CentralTransitive",
         "requested": "[10.0.15, )",

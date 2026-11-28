@@ -10,5 +10,6 @@
     <Project Path="tests/HiveMind.Interop.Tests/HiveMind.Interop.Tests.csproj" />
     <Project Path="tests/HiveMind.Policy.Tests/HiveMind.Policy.Tests.csproj" />
     <Project Path="tests/HiveMind.Testing/HiveMind.Testing.csproj" />
+    <Project Path="tests/HiveMind.TestKit/HiveMind.TestKit.csproj" />
   </Folder>
 </Solution>
