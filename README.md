@@ -69,7 +69,7 @@ To set up a machine, build and test, see [docs/development.md](docs/development.
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md) first: it covers DCO sign-off, code standards and the
 banned-API rules. Report security issues privately as [SECURITY.md](SECURITY.md) describes, never in
-a public issue.
+a public issue. Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md).
 
 ## License
 

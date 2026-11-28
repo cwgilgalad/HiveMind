@@ -6,6 +6,7 @@ Report vulnerabilities privately through GitHub: open the repository's **Securit
 **Report a vulnerability**. Never report a vulnerability in a public issue, discussion or pull
 request.
 
+<!-- OWNER-TODO: once the project contact email exists, offer it here as the fallback (same address as CODE_OF_CONDUCT.md). -->
 If the **Report a vulnerability** button isn't available, open a public issue that asks only for a
 private contact channel. Don't include any details of the vulnerability in it.
 

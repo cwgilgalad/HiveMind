@@ -1,6 +1,7 @@
 # Contributing to HiveMind
 
-Thanks for helping. This page covers what a contribution needs before it can be merged.
+Thanks for helping. This page covers what a contribution needs before it can be merged. Everyone
+taking part in the project follows the [code of conduct](CODE_OF_CONDUCT.md).
 
 ## Sign off your commits (DCO)
 
