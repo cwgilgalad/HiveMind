@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk" TreatAsLocalProperty="Platform">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <SelfContained>true</SelfContained>
+    <RuntimeIdentifiers>win-x64;win-arm64</RuntimeIdentifiers>
+    <Platforms>x64;ARM64</Platforms>
+  </PropertyGroup>
+
+  <!--
+    The platform follows a given runtime identifier (dotnet publish -r), so the Windows App SDK copies
+    the right native files. A plain build (no platform, or the solution's Any CPU, which is why Platform
+    is a local property) builds for x64. A self-contained build needs a runtime identifier, so without
+    one it follows the platform.
+  -->
+  <PropertyGroup>
+    <Platform Condition="'$(RuntimeIdentifier)' == 'win-x64'">x64</Platform>
+    <Platform Condition="'$(RuntimeIdentifier)' == 'win-arm64'">ARM64</Platform>
+    <Platform Condition="'$(Platform)' == '' or '$(Platform)' == 'AnyCPU' or '$(Platform)' == 'Any CPU'">x64</Platform>
+    <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == '' and '$(Platform)' == 'ARM64'">win-arm64</RuntimeIdentifier>
+    <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == ''">win-x64</RuntimeIdentifier>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\HiveMind.Interop\HiveMind.Interop.csproj" />
+  </ItemGroup>
+
+</Project>

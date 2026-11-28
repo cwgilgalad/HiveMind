@@ -52,7 +52,16 @@ jobs:
       - name: Build
         run: dotnet build HiveMind.slnx -c Release --no-restore
       - name: Test
-        run: dotnet test HiveMind.slnx -c Release --no-build --logger trx --results-directory artifacts/test-results
+        # The UI tests drive the published programs, so they run after the publish below.
+        run: dotnet test HiveMind.slnx -c Release --no-build --filter "FullyQualifiedName!~UITests" --logger trx --results-directory artifacts/test-results
+      - name: Publish win-x64
+        run: pwsh -File eng/Publish-HiveMind.ps1 -RuntimeIdentifier win-x64 -OutputDirectory artifacts/publish/win-x64
+      - name: Publish win-arm64
+        run: pwsh -File eng/Publish-HiveMind.ps1 -RuntimeIdentifier win-arm64 -OutputDirectory artifacts/publish/win-arm64
+      - name: UI smoke tests
+        env:
+          HIVEMIND_PUBLISH_DIR: ${{ github.workspace }}/artifacts/publish/win-x64
+        run: dotnet test tests/HiveMind.App.UITests -c Release --no-build --logger trx --results-directory artifacts/test-results
       - name: Upload test results
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -78,7 +87,8 @@ jobs:
       - name: Build
         run: dotnet build HiveMind.slnx -c Release --no-restore
       - name: Test
-        run: dotnet test HiveMind.slnx -c Release --no-build --logger trx --results-directory artifacts/test-results
+        # The UI tests need the published programs; only the windows job publishes and runs them.
+        run: dotnet test HiveMind.slnx -c Release --no-build --filter "FullyQualifiedName!~UITests" --logger trx --results-directory artifacts/test-results
 
   dco:
     # Developer Certificate of Origin check for pull requests from forks (CONTRIBUTING.md).

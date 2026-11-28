@@ -1196,7 +1196,7 @@ git commit -m "test: throwaway app-hive fixtures for integration tests"
 
 **Both programs:** the first statement of `Main` is the `ProcessHardening.Apply()` call.
 
-- [ ] **Step 1: Write the failing policy tests** (cross-platform; uses Roslyn syntax parsing, so add `Microsoft.CodeAnalysis.CSharp` to Policy.Tests)
+- [x] **Step 1: Write the failing policy tests** (cross-platform; uses Roslyn syntax parsing, so add `Microsoft.CodeAnalysis.CSharp` to Policy.Tests)
 
 ```csharp
 public sealed class ManifestPolicyTests
@@ -1219,7 +1219,7 @@ public sealed class ManifestPolicyTests
 }
 ```
 
-- [ ] **Step 2: Write the failing UI smoke tests** in `tests/HiveMind.App.UITests` (FlaUI.UIA3)
+- [x] **Step 2: Write the failing UI smoke tests** in `tests/HiveMind.App.UITests` (FlaUI.UIA3)
 
 - **`Shell_Launches_ShowsWindowTitledHiveMind_AndClosesCleanly`:**
   - skip unless on Windows with `HIVEMIND_PUBLISH_DIR` set
@@ -1231,19 +1231,19 @@ public sealed class ManifestPolicyTests
     (`new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator)`)
   - run `HiveMind.Broker.exe --self-test` and assert exit code 0 within 10 s
 
-- [ ] **Step 3: Run the policy tests to verify they fail**
+- [x] **Step 3: Run the policy tests to verify they fail**
 
 Run: `dotnet test tests/HiveMind.Policy.Tests --filter "FullyQualifiedName~Manifest"`
 Expected: `FileNotFoundException` for the manifests.
 
-- [ ] **Step 4: Implement both projects and `eng/Publish-HiveMind.ps1`**
+- [x] **Step 4: Implement both projects and `eng/Publish-HiveMind.ps1`**
 
 `Program.Main` in the app follows the standard WinUI custom-`Main` pattern:
 1. `ProcessHardening.Apply();`
 2. `WinRT.ComWrappersSupport.InitializeComWrappers();`
 3. `Application.Start(...)`, setting a `DispatcherQueueSynchronizationContext`
 
-- [ ] **Step 5: Extend CI**
+- [x] **Step 5: Extend CI**
 
 In the `windows` job, after the tests:
 1. run `eng/Publish-HiveMind.ps1` for `win-x64` into `artifacts/publish/win-x64`, and for
@@ -1254,13 +1254,13 @@ In the `windows` job, after the tests:
 Exclude `HiveMind.App.UITests` from the earlier solution-wide test step, with a
 `--filter "FullyQualifiedName!~UITests"` filter.
 
-- [ ] **Step 6: Run everything to verify it passes**
+- [x] **Step 6: Run everything to verify it passes**
 
 Run: `dotnet test tests/HiveMind.Policy.Tests` locally, then push and `gh run watch --repo cwgilgalad/hivemind`
 Expected: the manifest policy tests pass, and on CI both publishes succeed and both UI smoke tests
 pass. GitHub's Windows runners are elevated.
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 ```bash
 git add src/HiveMind.App src/HiveMind.Broker eng/Publish-HiveMind.ps1 tests/HiveMind.Policy.Tests tests/HiveMind.App.UITests .github HiveMind.slnx Directory.Packages.props
