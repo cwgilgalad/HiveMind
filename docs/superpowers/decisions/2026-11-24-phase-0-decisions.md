@@ -419,6 +419,56 @@ The file is updated and committed at every task boundary.
 - **Why:** the plan names it, so tests can use a fake clock. It is test-only and never ships.
 - **Cost if wrong:** none at runtime. Task 12's license gate will classify it along with the rest.
 
+### R38: LogonUserExEx goes on the HM0001 list (amends R22)
+
+- **Decision:** `LogonUserExEx` is added to the banned native API list, as R22 asked, even though
+  the Windows SDK 10.0.26100 headers don't declare `LogonUserExExW`.
+- **Why:** `advapi32.dll` still exports it, and a hand-written declaration could call it. An entry
+  for a name no header declares costs nothing.
+- **Cost if wrong:** none. It is one unused name in a list.
+
+### R39: ProcessHardening keeps the plan's search flags
+
+- **Decision:** `ProcessHardening.Apply` calls `SetDefaultDllDirectories` with
+  `LOAD_LIBRARY_SEARCH_SYSTEM32 | LOAD_LIBRARY_SEARCH_APPLICATION_DIR`, as the plan says. The spec's
+  §8 table names only System32.
+- **Why:** the app is self-contained, so it loads its own signed DLLs from the app folder. Dropping
+  the application directory would break that. The current directory and `PATH` are still excluded,
+  which is the point of the rule.
+- **Cost if wrong:** Task 9 drops the application-directory flag. It is a one-line change.
+
+### R40: Task 16 runs while Task 7 waits on the owner
+
+- **Decision:** while the owner decided R41, Task 16 ran out of the R14 order.
+- **Why:** Tasks 16, 17 and 18 don't depend on Task 7, and the plan runs without idle waits.
+- **Cost if wrong:** none. The order is a sequencing choice.
+
+### R41: CsWin32's Windows SDK metadata packages are a build-time-only exception (owner decision)
+
+- **Decision:** the owner accepted the packages CsWin32 brings in as a build-time-only exception
+  to the allowed-license list. CsWin32 itself is MIT. Its build-time dependencies,
+  `Microsoft.Windows.SDK.Win32Metadata`, `Microsoft.Windows.WDK.Win32Metadata` and
+  `Microsoft.Windows.SDK.Win32Docs`, are prerelease packages under the Microsoft Windows SDK
+  license. Conditions:
+  - CsWin32 is referenced with `PrivateAssets="all"` in every project that uses it.
+  - Nothing from these packages may appear in build output or release artifacts. Each task that
+    adds CsWin32 checks this.
+  - Task 12 adds one override entry per package, stating the license and the build-time-only
+    reason, and lists them for the owner to review again.
+- **Why:** the spec (§7.3, §7.13) names CsWin32 for the documented Win32 calls, and Tasks 7, 8, 9
+  and 11 use it. The metadata packages only feed the source generator. The code it generates is
+  part of HiveMind and ships under HiveMind's license, and SignPath's rule against proprietary
+  binaries is about release artifacts.
+- **Cost if wrong:** dropping CsWin32 later means hand-written declarations for every Win32 call,
+  each checked by HM0001.
+
+### R42: The code of conduct stays an owner action
+
+- **Decision:** Task 16 doesn't add `CODE_OF_CONDUCT.md`, though spec §10 lists one.
+- **Why:** the Task 16 brief leaves it out, and the handoff lists the code of conduct among the
+  owner's actions, since the owner picks the text and the contact route.
+- **Cost if wrong:** one file added later.
+
 ## Task log
 
 ### Task 1: Solution skeleton, standards and dev setup (done)
@@ -658,3 +708,49 @@ The file is updated and committed at every task boundary.
     `Append` validates everything before taking the lock and zeroes the JSON in `finally`.
   - Readers open with `FileShare.ReadWrite`.
   - Both commits use the repo's noreply identity, and the privacy grep is clean.
+
+### Task 7: Windows interop library (paused after its first commit)
+
+- **Commit:** `101eb9b` "build(analyzers): ban the managed library loader and LogonUserExEx", which
+  applies R22 and R38. It adds five RS0030 entries (`NativeLibrary.Load` twice, `TryLoad` twice,
+  `SetDllImportResolver`), with documentation IDs taken from the 10.0 reference pack, plus
+  `LogonUserExEx` on HM0001, each with tests.
+- **CI:** [run 46062358566](https://github.com/cwgilgalad/HiveMind/actions/runs/46062358566), all
+  three jobs green, 113 tests.
+- **Test-first evidence:** the five new policy rows and two new analyzer tests failed first, then
+  passed.
+- **Paused:** the interop library itself wasn't committed. CsWin32's metadata packages fell outside
+  the allowed licenses, so the agent stopped, as its dispatch required. The owner decided R41, and
+  the task resumes from here.
+
+### Task 16: Open-source governance (done)
+
+- **Commit:** `52ceec1` "docs: contributing, security and code-signing policies; DCO check for forks"
+- **Plan:** Task 16 Steps 1–5 ticked.
+- **CI:** [run 46063336697](https://github.com/cwgilgalad/HiveMind/actions/runs/46063336697).
+  linux-tests, windows and windows-arm64-tests are green, with 119 tests each (88 Core, 12
+  analyzer, 19 policy). The `dco` job was skipped, as it should be on a push.
+- **Test-first evidence:** all six governance test cases failed first (missing file, missing links),
+  then passed.
+- **DCO job:**
+  - Runs only for pull requests from forks, on `pull_request` and never `pull_request_target`.
+  - Read-only permissions, no secrets, the same pinned checkout without persisted credentials.
+  - Pull request data reaches the shell only through environment variables, and only short SHAs
+    are printed.
+  - Merge commits are skipped. A bad commit range fails the step.
+  - The script was tested locally in a scratch repository: unsigned commits fail, signed commits
+    with an unsigned sync merge pass, and an unknown base fails.
+- **Deviations from the plan, accepted at inspection:**
+  - The pull request template already existed from Task 3. It was extended with clean-room,
+    zero-warning and no-telemetry items instead of being created.
+  - The README's stale "prerequisites arrive in Phase 0" paragraph became the link to the
+    development guide, and a short Contributing section holds the other links.
+  - `SECURITY.md` names a fallback for when private reporting isn't available: a public issue that
+    asks only for a private channel. It has no email address.
+  - `CODE_SIGNING_POLICY.md` says plainly that SignPath hasn't approved the project and nothing is
+    signed yet.
+- **Concerns raised by the agent, ruled on:** R42 (the code of conduct).
+- **Owner actions this task depends on:** private vulnerability reporting must be turned on for
+  `SECURITY.md`'s main route to work.
+- **Checked inline:** the workflow diff, the security policy text, the signing-policy wording, the
+  commit identity and the privacy grep.
