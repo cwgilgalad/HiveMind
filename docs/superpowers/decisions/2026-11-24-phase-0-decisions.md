@@ -517,6 +517,49 @@ The file is updated and committed at every task boundary.
 - **Cost if wrong:** each setting can be switched off again. If CI breaks, the ruleset blocks
   merges until the owner edits it.
 
+### R47: A test hive's second root handle comes from RegOpenKeyExW, never DuplicateHandle
+
+- **Decision:** `TempHive.OpenRoot` gets its own handle to the hive's root by calling
+  `RegOpenKeyExW(Root, "", 0, KEY_ALL_ACCESS)`. With an empty subkey name, that call returns a new
+  handle to the same key.
+- **Why:** the brief asks for "a duplicate of `Root`". HM0001 lists `DuplicateHandle` as handle
+  duplication. The analyzer doesn't run on `tests/`, but the test kit follows the same rule as the
+  product.
+- **Cost if wrong:** none. Both calls give the same result.
+
+### R48: A test hive closes every handle it gave out
+
+- **Decision:** `TempHive` keeps a list of every handle it creates: `Root` and the handle behind each
+  `OpenRoot` key. `Dispose` closes all of them, then deletes the folder, retrying for up to 2
+  seconds. `Dispose` never throws (CA1065). If the folder still can't be deleted, it is left
+  behind, and `Dispose_DeletesHiveFolderIncludingLogs` catches that case.
+- **Why:** an `OpenRoot` key a caller forgets to dispose would otherwise keep the hive loaded and its
+  files locked.
+- **Cost if wrong:** a broken test can leave a folder in the temp directory.
+
+### R49: Tests dispose every subkey they open
+
+- **Decision:** a subkey opened from an `OpenRoot` key with `OpenSubKey` or `CreateSubKey` holds its
+  own handle, and `TempHive` can't track it. Callers must dispose those subkeys. The brief's
+  round-trip test left one open, so the hive stayed loaded and its folder leaked. The test now
+  disposes the subkey and still makes the same assertion.
+- **Why:** an app hive unloads only when every handle to it is closed. Windows has no forced unload
+  for app hives.
+- **Cost if wrong:** a test that forgets a subkey leaks a hive folder in the temp directory without
+  failing. A check that the temp directory has no leftover `HiveMind-Hive-*` folders after a test
+  run is parked for the final review.
+
+### R50: Test hives work under paths longer than 260 characters
+
+- **Decision:** `TempHive.Create` adds the `\\?\` prefix to drive-letter paths before calling
+  `RegLoadAppKeyW`. A sixth test, `Create_UnderLongUnicodePath_Works`, covers a path over 300
+  characters. UNC paths get no prefix.
+- **Why:** Review Focus item 3 and spec §7.3 require temp hives to work under paths longer than 260
+  characters, but the brief only prescribed the spaces-and-Unicode test. Without the prefix,
+  `RegLoadAppKeyW` failed on a 386-character path.
+- **Cost if wrong:** a UNC parent folder longer than 260 characters still fails. Test fixtures don't
+  use UNC paths.
+
 ## Task log
 
 ### Task 1: Solution skeleton, standards and dev setup (done)
@@ -844,3 +887,45 @@ The file is updated and committed at every task boundary.
 - **Commit:** `ad6f91e` "docs: add the Contributor Covenant 2.1 code of conduct" (R43). README and
   `CONTRIBUTING.md` link to it, and the governance test checks the README link. The new case failed
   first, then all 20 policy tests passed.
+
+### Task 8: App-hive test kit (done)
+
+- **Commits:**
+  - `4a655aa` "build: keep CsWin32 docs out of every project's output" (R45)
+  - `a93fb11` "test: throwaway app-hive fixtures for integration tests"
+- **Plan:** Task 8 Steps ticked in `a93fb11`.
+- **CI:** [run 46193002091](https://github.com/cwgilgalad/HiveMind/actions/runs/46193002091). All
+  three jobs are green. Both Windows jobs ran 134 tests: 14 interop (none skipped, the six
+  `TempHive` tests among them), 88 Core, 20 policy and 12 analyzer. This is also the first CI run of
+  the code-of-conduct test.
+- **R45 evidence:** with the root `Directory.Build.targets` disabled, `HiveMind.Interop.xml` was
+  4785 bytes and held SDK documentation text. With it enabled, the file was 2445 bytes and held
+  none.
+- **R41 check:** the test kit's build output holds only its own DLL, PDB, XML doc file and
+  `deps.json`. No build output anywhere holds a `.winmd`, a docs file or a file from the CsWin32
+  metadata packages.
+- **Test-first evidence:**
+  - The tests first failed to compile because the `HiveMind.TestKit` namespace didn't exist. Then
+    all five passed.
+  - The long-path test then failed with a `Win32Exception` on a 386-character path. After the R50
+    fix, all six passed, and no hive folders were left behind.
+- **Deviations from the plan, accepted at inspection:**
+  - The round-trip test disposes its subkey (R49).
+  - The sixth test and the long-path fix (R50).
+  - `RegOpenKeyEx` is in `NativeMethods.txt`, because R47 needs it.
+  - `NativeMethods.json` (internal generated code) and an assembly-level `SupportedOSPlatform`
+    attribute, because CA1416 is an error.
+  - `FixtureShape` sits in `HiveFixtureBuilder.cs`.
+  - The hive folder is named `HiveMind-Hive-{guid}` and the hive file is `hive.dat`.
+  - The handle list is guarded by a lock.
+  - No analyzer rule was relaxed.
+- **Checked inline:**
+  - The fixture layout matches R9: group and leaf names, values numbered from `v0` again in each
+    key, the type cycle on a global counter, and the `tls` token on every 97th value, always as
+    REG_SZ.
+  - Random payloads are hex, so they can never spell the token. The fingerprint doesn't depend on
+    the seed.
+  - `OpenRoot` uses `RegOpenKeyExW` (R47). `Dispose` closes every tracked handle and never throws
+    (R48).
+  - Tests touch only app hives loaded with `REG_PROCESS_APPKEY`. Nothing opens a predefined key.
+  - Both commits use the noreply identity.
