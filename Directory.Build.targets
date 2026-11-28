@@ -1,0 +1,15 @@
+<Project>
+
+  <!--
+    CsWin32's Microsoft.Windows.SDK.Win32Docs package feeds Windows SDK documentation text into the
+    generated code's doc comments, which would then land in the XML doc file and the PDB. Removing
+    its input keeps that text out of every project's build output (decisions R41 and R45). The
+    generated code is otherwise unchanged. This has to be a .targets file: the items come from the
+    package's props, which load after Directory.Build.props. In a project without CsWin32 it removes
+    nothing.
+  -->
+  <ItemGroup>
+    <ProjectionDocs Remove="@(ProjectionDocs)" />
+  </ItemGroup>
+
+</Project>

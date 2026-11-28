@@ -11,15 +11,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!--
-      Microsoft.Windows.SDK.Win32Docs feeds Windows SDK documentation text into the generated code's
-      doc comments, which would then land in HiveMind.Interop.xml and the PDB. Removing its input
-      keeps that text out of the build output (R41). The generated code is otherwise unchanged.
-    -->
-    <ProjectionDocs Remove="@(ProjectionDocs)" />
-  </ItemGroup>
-
-  <ItemGroup>
     <ProjectReference Include="..\HiveMind.Core\HiveMind.Core.csproj" />
   </ItemGroup>
 
