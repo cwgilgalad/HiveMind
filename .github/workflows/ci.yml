@@ -62,6 +62,27 @@ jobs:
         env:
           HIVEMIND_PUBLISH_DIR: ${{ github.workspace }}/artifacts/publish/win-x64
         run: dotnet test tests/HiveMind.App.UITests -c Release --no-build --logger trx --results-directory artifacts/test-results
+      - name: Shell start diagnostics (temporary)
+        if: failure()
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:GITHUB_WORKSPACE 'artifacts\publish\win-x64'
+          $exe = Join-Path $dir 'HiveMind.exe'
+          "OS: $([Environment]::OSVersion.VersionString); session $((Get-Process -Id $PID).SessionId)"
+          whoami /groups | Select-String 'Mandatory Label'
+          Get-ChildItem Env: | Where-Object Name -like 'MICROSOFT_WINDOWSAPPRUNTIME*' | Format-Table -AutoSize
+          $text = [Text.Encoding]::UTF8.GetString([IO.File]::ReadAllBytes($exe))
+          "loadFrom entries in HiveMind.exe: $(([regex]::Matches($text, 'loadFrom=')).Count)"
+          Get-ChildItem $dir -Include *.pri, *.xbf -Recurse | ForEach-Object { "$($_.Name) $($_.Length)" }
+          Get-WinEvent -FilterHashtable @{ LogName = 'Application'; StartTime = (Get-Date).AddMinutes(-20) } -ErrorAction SilentlyContinue |
+            Where-Object ProviderName -in 'Application Error', 'Windows Error Reporting', '.NET Runtime' |
+            Format-List TimeCreated, ProviderName, Id, Message
+          $cdb = 'C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\cdb.exe'
+          if (-not (Test-Path $cdb)) { 'cdb.exe not found'; exit 0 }
+          $log = Join-Path $env:RUNNER_TEMP 'cdb.txt'
+          $p = Start-Process -FilePath $cdb -ArgumentList @('-g', '-G', '-c', '".lastevent; .exr -1; ~*k 40; q"', "`"$exe`"") -WorkingDirectory $dir -RedirectStandardOutput $log -PassThru -NoNewWindow
+          if (-not $p.WaitForExit(90000)) { 'cdb still running after 90 s (the shell did not crash under the debugger)'; $p | Stop-Process -Force }
+          Get-Content $log
       - name: Upload test results
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
