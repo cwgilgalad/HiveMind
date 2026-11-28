@@ -469,6 +469,54 @@ The file is updated and committed at every task boundary.
   owner's actions, since the owner picks the text and the contact route.
 - **Cost if wrong:** one file added later.
 
+### R43: The code of conduct goes in now, with a placeholder (reverses R42)
+
+- **Decision:** the owner chose the Contributor Covenant 2.1 and asked for it now, with a
+  placeholder where the contact email goes. The text is the official 2.1 text, with the maintainer
+  named as the enforcer. Until the email exists, the reporting line gives an interim route: a public
+  issue that asks only for a private contact channel. An `OWNER-TODO` marker holds the email's
+  place in `CODE_OF_CONDUCT.md` and in `SECURITY.md`.
+- **Why:** spec §10 lists a code of conduct, and a dedicated project address keeps personal contact
+  details out of a public repository.
+- **Cost if wrong:** reports wait on the interim route until the address is published.
+
+### R44: No release while an OWNER-TODO marker remains
+
+- **Decision:** Task 13's release workflow fails early if `git grep OWNER-TODO` finds anything in
+  the repository.
+- **Why:** it turns "remind the owner later" into a gate no release can skip. The first marker is
+  the code-of-conduct contact email (R43).
+- **Cost if wrong:** a release waits until the owner fills in the marker.
+
+### R45: The CsWin32 docs input is removed for every project
+
+- **Decision:** Task 8 moves the `ProjectionDocs` removal from `HiveMind.Interop.csproj` into a
+  root `Directory.Build.targets`, so every project that adds CsWin32 gets it. It has to be a
+  `.targets` file, because it must run after the package's own props.
+- **Why:** without it, `Microsoft.Windows.SDK.Win32Docs` copies Windows SDK documentation text into
+  the generated doc comments, and from there into the XML doc file and the PDB. That would break
+  R41's condition that nothing from those packages reaches build output.
+- **Cost if wrong:** none. The removal is harmless in projects that don't use CsWin32.
+
+### R46: Repository security settings turned on at the owner's request
+
+- **Decision:** at the owner's explicit request, the controller turned on these GitHub settings and
+  confirmed each one through the API afterwards:
+  - private vulnerability reporting
+  - secret scanning and push protection
+  - Dependabot alerts and Dependabot security updates. Routine version updates stay off.
+  - a ruleset protecting the default branch:
+    - no deletion and no force pushes
+    - a pull request is required, with 0 approvals, because the sole maintainer can't approve
+      their own pull request
+    - the required checks are `linux-tests`, `windows` and `windows-arm64-tests`, accepted only
+      from GitHub Actions
+    - no bypass list
+- **Why:** these are the owner actions from the handoff that can be done through the API. The owner
+  confirmed that two-factor authentication is already on.
+- **Cost if wrong:** each setting can be switched off again. If CI breaks, the ruleset blocks
+  merges until the owner edits it.
+
 ## Task log
 
 ### Task 1: Solution skeleton, standards and dev setup (done)
@@ -754,3 +802,45 @@ The file is updated and committed at every task boundary.
   `SECURITY.md`'s main route to work.
 - **Checked inline:** the workflow diff, the security policy text, the signing-policy wording, the
   commit identity and the privacy grep.
+
+### Task 7: Windows interop library (done)
+
+- **Commits:** `101eb9b` (see the paused entry above) and `1943fc5` "feat(interop): DLL search
+  hardening and DPAPI key protector"
+- **Plan:** Task 7 Steps ticked in `1943fc5`.
+- **CI:** [run 46191031743](https://github.com/cwgilgalad/HiveMind/actions/runs/46191031743).
+  All three jobs are green. Both Windows jobs ran 127 tests (8 interop, 88 Core, 12 analyzer, 19
+  policy); linux-tests ran 119, without the Windows-only interop tests.
+- **Packages:** CsWin32 0.3.371 (MIT, build-time only) and ProtectedData 10.0.15 (MIT). CsWin32
+  brings in `Microsoft.Windows.SDK.Win32Metadata` 71.0.45-preview,
+  `Microsoft.Windows.WDK.Win32Metadata` 0.13.25-experimental and `Microsoft.Windows.SDK.Win32Docs`
+  0.1.42-alpha, all under the Windows SDK license (R41). They appear only in the interop project's
+  lock file. Central transitive pinning also raised the analyzer tests' transitive ProtectedData
+  from 9.0.6 to 10.0.15.
+- **Test-first evidence:**
+  - The interop tests first failed to compile because the types didn't exist, then all 8 passed.
+  - A control process without the hardening loaded the planted DLL from the current directory, so
+    the hardening test proves something.
+  - Listing a banned API in `NativeMethods.txt` made HM0001 fail the build inside the generated
+    code, which shows the analyzer covers CsWin32 output. The probe was reverted.
+- **R41 check:** the interop build output holds only HiveMind's own assemblies, PDBs, XML doc files
+  and `deps.json`. There is no `.winmd`, no docs file and no DLL from the three packages. After the
+  R45 fix, neither the XML doc file nor the PDB's embedded sources contain SDK documentation text.
+- **Deviations from the plan, accepted at inspection:**
+  - The `ProjectionDocs` removal (R45).
+  - CA1711 is suppressed on the test class `ProcessWideCollection` only, with a justification,
+    because the brief names that class. Nothing in `src/` is relaxed.
+  - The test project gets a `Properties/AssemblyInfo.cs` for its platform attribute, and
+    `AllowUnsafeBlocks` for the brief's `LoadLibraryW` declaration.
+  - One extra test: an unknown DPAPI scope throws `ArgumentOutOfRangeException`.
+  - `NativeMethods.json` holds only the schema and `"public": false`. The brief gives it no content.
+- **Concerns raised by the agent, ruled on:** R45. The three override entries were already in R41.
+- **Checked inline:** `src/` has no hand-written imports. `ProcessHardening` uses the R39 flags.
+  `DpapiKeyProtector` matches the brief's IDs and entropy and rejects other scopes. CsWin32 is
+  referenced with `PrivateAssets="all"`. The commit uses the noreply identity.
+
+### Code of conduct (between tasks)
+
+- **Commit:** `ad6f91e` "docs: add the Contributor Covenant 2.1 code of conduct" (R43). README and
+  `CONTRIBUTING.md` link to it, and the governance test checks the README link. The new case failed
+  first, then all 20 policy tests passed.
