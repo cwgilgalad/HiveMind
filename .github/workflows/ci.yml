@@ -62,34 +62,6 @@ jobs:
         env:
           HIVEMIND_PUBLISH_DIR: ${{ github.workspace }}/artifacts/publish/win-x64
         run: dotnet test tests/HiveMind.App.UITests -c Release --no-build --logger trx --results-directory artifacts/test-results
-      - name: Shell start diagnostics (temporary)
-        if: failure()
-        shell: pwsh
-        run: |
-          $dir = Join-Path $env:GITHUB_WORKSPACE 'artifacts\publish\win-x64'
-          $exe = Join-Path $dir 'HiveMind.exe'
-          $cdb = 'C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\cdb.exe'
-          $trace = 'bp KERNELBASE!LoadLibraryExW ".printf \"LLEW flags=%x name=%mu\\n\", @r8, @rcx; gc"'
-          $gle = 'bp ntdll!RtlSetLastWin32Error ".if (@rcx == 0x57) { .printf \"LastError 87 set by:\\n\"; k 10 }; gc"'
-          $skip = 'bp KERNELBASE!SetDefaultDllDirectories ".printf \"SetDefaultDllDirectories(%x) skipped\\n\", @rcx; r rax=1; r rip=poi(@rsp); r rsp=@rsp+8; gc"'
-          $runs = [ordered]@{ hardened = @($trace, $gle); unhardened = @($skip) }
-          foreach ($name in $runs.Keys) {
-            $script = Join-Path $env:RUNNER_TEMP "$name.cdb"
-            $log = Join-Path $env:RUNNER_TEMP "$name.log"
-            Set-Content $script (@('sxd av') + $runs[$name] + @('g', '.lastevent', 'k 30', 'q'))
-            $p = Start-Process -FilePath $cdb -ArgumentList @('-G', '-y', '""', '-logo', "`"$log`"", '-cf', "`"$script`"", "`"$exe`"") -WorkingDirectory $dir -RedirectStandardOutput (Join-Path $env:RUNNER_TEMP "$name.out") -PassThru -NoNewWindow
-            $result = 'no window and no exit within 300 s'
-            for ($i = 0; $i -lt 300; $i++) {
-              Start-Sleep 1
-              if ($p.HasExited) { $result = "cdb exited after $i s"; break }
-              $shell = Get-Process HiveMind -ErrorAction SilentlyContinue | Where-Object MainWindowHandle -ne 0
-              if ($shell) { $result = "window '$($shell.MainWindowTitle)' after $i s"; break }
-            }
-            if (-not $p.HasExited) { $p | Stop-Process -Force }
-            Get-Process HiveMind -ErrorAction SilentlyContinue | Stop-Process -Force
-            "=== $name : $result ==="
-            Get-Content $log
-          }
       - name: Upload test results
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
