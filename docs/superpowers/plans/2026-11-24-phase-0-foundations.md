@@ -1947,7 +1947,7 @@ git commit -m "docs: contributing, security and code-signing policies; DCO check
   - a stolen journal file
 - **Data flow:** an ASCII diagram of §7.1's processes, with the trust boundaries marked.
 
-- [ ] **Step 1: Write the failing policy test**
+- [x] **Step 1: Write the failing policy test**
 
 ```csharp
 public sealed class ThreatModelPolicyTests
@@ -1960,14 +1960,14 @@ public sealed class ThreatModelPolicyTests
 }
 ```
 
-- [ ] **Step 2: Run the test to verify it fails**
+- [x] **Step 2: Run the test to verify it fails**
 
 Run: `dotnet test tests/HiveMind.Policy.Tests --filter "FullyQualifiedName~ThreatModel"`
 Expected: FAIL (file not found).
 
-- [ ] **Step 3: Write `docs/security/threat-model.md`** per the required content
+- [x] **Step 3: Write `docs/security/threat-model.md`** per the required content
 
-- [ ] **Step 4: Run the test to verify it passes, then self-review**
+- [x] **Step 4: Run the test to verify it passes, then self-review**
 
 Run: the same command
 Expected: PASS. Then check the review criteria by reading:
@@ -1975,7 +1975,7 @@ Expected: PASS. Then check the review criteria by reading:
 - every mitigation cites a spec section
 - every Phase 0 mitigation names its test or CI check
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add docs/security/threat-model.md tests/HiveMind.Policy.Tests
