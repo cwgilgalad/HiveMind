@@ -636,6 +636,78 @@ The file is updated and committed at every task boundary.
   242 MB (arm64), with 465 files each: self-contained .NET plus the Windows App SDK and
   ReadyToRun. Any installer-size budget will have to reckon with that.
 
+### R55: Task 10's signing scripts and CI chain, as built
+
+- **Decision:** accepted as built. It goes beyond the brief in these ways:
+  - New-DevCertificate creates the key as non-exportable. It reuses a certificate only if it has
+    the exact subject, is valid now, has its private key and carries the Code Signing EKU.
+  - The root and Trusted Publishers stores get the public certificate only.
+  - Invoke-DevSign also looks in the machine store, and passes signtool `/sm` for it. It fails
+    when nothing matches the first-party patterns.
+  - Both certificate scripts import `Microsoft.PowerShell.Security` by path from `$PSHOME`.
+  - CI signs win-x64 under PowerShell 7 and win-arm64 under Windows PowerShell 5.1, each with its
+    own certificate. It also checks that a second run under 5.1 reuses the first certificate.
+  - CI verifies every file in both folders against its catalog, not only the first-party files.
+  - The UI smoke tests now run against the signed x64 build.
+  - The development guide calls the scripts with `&`, so one set of commands works in both
+    shells. It also warns about the trusted root and shows how to remove it.
+- **Why:**
+  - A dev root in the trust store shouldn't have a key that can be copied off the machine.
+  - signtool searches only the user's store unless it's given `/sm`, and CI uses the machine
+    store.
+  - Windows PowerShell 5.1 started from PowerShell 7 inherits PowerShell 7's module folders and
+    loses the `Cert:` drive.
+  - Running each edition in CI is the only proof that the scripts work on both, because R5 keeps
+    signing off the laptop.
+  - Task 11 relies on the catalog listing every file.
+- **Cost if wrong:** about 130 more lines in `ci.yml`, and a second dev certificate on each
+  throwaway runner.
+
+### R56: The release catalog also carries SHA-1 entries, so Task 11 looks files up by SHA-256 only
+
+- **Decision:** accepted. Task 11 keeps the plan's step 5 exactly: hash with
+  `CryptCATAdminAcquireContext2` (SHA256) and `CryptCATAdminCalcHashFromFileHandle2`, then pass
+  that 64-character hash as the member tag. It must never fall back to the SHA-1 API or a SHA-1
+  tag, even for a file that "isn't found". Task 17 records this.
+- **Why:** makecat with `CatalogVersion=2` and `HashAlgorithms=SHA256` writes two entries per
+  file, so HiveMind.cat holds 930 entries for 465 files. A `certutil -dump` at inspection showed
+  the difference between them:
+  - each 64-character (SHA-256) entry carries the SPC indirect data, and its digest equals the
+    entry's tag
+  - each 40-character (SHA-1) entry carries only an empty member-info attribute
+
+  So a SHA-1 tag still finds an entry in the catalog. That was observed, not chosen.
+- **Cost if wrong:** a verifier that looked files up by SHA-1 would trust a file made to collide
+  with a listed one. A chosen-prefix collision needs control of the original file as well, so the
+  risk is small, and the plan's SHA-256 lookup costs nothing.
+
+### R57: Nothing checks yet that running HiveMind leaves its folder unchanged
+
+- **Decision:** Task 11 adds a CI check after the UI smoke tests. It must confirm that the x64
+  publish folder still holds exactly the files it had at signing time, and that every file still
+  verifies against `HiveMind.cat`.
+- **Why:** the smoke tests run the signed build after its catalog is made. If the shell or the
+  Windows App SDK writes into its own folder (a cache, a log, a generated resource file), Task 11's
+  catalog check would fail on users' machines. The smoke tests would never notice.
+- **Cost if wrong:** one more CI step, which runs in seconds.
+
+### R58: The per-user dev-certificate path has never run, by design
+
+- **Decision:** accepted. The owner tries it once at wrap-up, on a dev machine of their choice:
+  1. the three documented steps (`New-DevCertificate -Scope CurrentUser`, which shows Windows'
+     trust prompt, then sign, then catalog)
+  2. `Setup-DevMachine -InstallDevCertificate`
+  3. the removal snippet
+
+  The dev signatures stay untimestamped, as the plan specifies.
+- **Why:** R5 keeps certificates and trust-store changes off the laptop, and CI can test only
+  the elevated machine-store path. The two paths share every line except the store name and the
+  trust prompt.
+- **Cost if wrong:** a fault in the per-user path, such as the prompt being refused or the
+  `CurrentUser\Root` write failing, shows up only when someone runs it. Untimestamped dev
+  signatures stop validating when the certificate expires after a year. The development guide
+  says so.
+
 ## Task log
 
 ### Task 1: Solution skeleton, standards and dev setup (done)
@@ -1065,3 +1137,59 @@ The file is updated and committed at every task boundary.
   - Task 17 takes R52 (the module initializer, and the inherited variables).
   - Task 12 takes R54's package list.
   - Phase 1 features take R51's UI-test rule.
+
+### Task 10: Dev signing and release catalog (done)
+
+- **Commits:**
+  - `c4909e5` "build: dev-certificate signing and signed release catalog"
+  - `6fd044b` "ci: count the files each signtool verify checks". Without `/v`, signtool prints no
+    totals, so the first green run printed empty count lines and passed on exit codes alone. Each
+    verify now counts the files signtool reports as verified, and fails unless every file it was
+    given is among them.
+- **Plan:** Task 10 Steps ticked in `c4909e5`. Step 3 was ticked before CI ran, and both runs
+  then passed.
+- **CI:** runs 46212899087 (`c4909e5`) and
+  [46213516511](https://github.com/cwgilgalad/HiveMind/actions/runs/46213516511) (`6fd044b`) are
+  green on every job. For each publish folder:
+  - the 6 first-party files are signed
+  - all 6 pass `signtool verify /pa`, and all 6 pass `/pa /c HiveMind.cat`
+  - all 465 files pass `/pa /c HiveMind.cat`, in 5 batches
+  - `HiveMind.cat` is `Valid` and signed by the expected certificate, with 930 entries (R56)
+
+  The UI smoke tests passed against the signed x64 build. The signing steps take about 13 seconds
+  in all.
+- **Test-first evidence:** the plan has no unit tests for this task, so the CI checks are the
+  test. Before the push, the agent checked locally that the scripts fail cleanly, without signing
+  anything, for:
+  - an unknown thumbprint, with and without the SDK
+  - a malformed thumbprint
+  - a missing folder
+  - a folder with no first-party files
+
+  `Setup-DevMachine -CheckOnly` reported FAIL with exit 1 when no SDK was found. The verify helper
+  failed when given one unsigned file. Build: 0 warnings. Tests: 138 passed locally.
+- **R5:** no certificate was created or imported on the laptop, and nothing was signed there. The
+  agent ran these locally:
+  - the parse checks, under Windows PowerShell 5.1 and PowerShell 7
+  - `Find-WindowsSdkTool`
+  - `Setup-DevMachine -CheckOnly`
+  - `New-ReleaseCatalog`, on copies of the publish folder in a temp folder (unsigned catalogs)
+- **Deviations from the plan, accepted at inspection:** see R55.
+- **Checked inline:**
+  - The four scripts follow their contracts. Each writes only its contract value to the pipeline,
+    and the CI steps assert this.
+  - The scripts are ASCII-only, start with `#Requires -Version 5.1`, and check `$LASTEXITCODE`
+    after every native call.
+  - New-ReleaseCatalog writes its CDF outside the folder, without a byte order mark, because
+    makecat rejects one. Each file's label is its relative path. It deletes a partial catalog when
+    makecat fails.
+  - Setup-DevMachine now uses `Find-WindowsSdkTool.ps1`.
+  - No PFX is exported, and nothing signed is uploaded.
+  - The `windows-arm64-tests`, `linux-tests` and `dco` jobs are untouched, and so are the UI tests,
+    the broker and `src/`.
+  - Every commit uses the noreply identity.
+- **For later tasks:**
+  - Task 11 takes R56 (look files up by SHA-256 only) and R57 (check the folder after the smoke
+    tests).
+  - Task 13 reuses this chain for its dry run.
+  - The wrap-up carries R58's owner check.
