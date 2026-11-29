@@ -1387,7 +1387,7 @@ Signing`) and certificate B (`CN=Other Publisher`), both in LocalMachine, and cr
 - `<root>\Tampered\TrustProbe.exe`, plus a copy of `HiveMind.cat` with one byte flipped 64 bytes
   before the end
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```csharp
 public sealed class PeerVerifierTests
@@ -1425,29 +1425,29 @@ public sealed class PeerVerifierTests
 `ForInstallDirectory` provides spec §10's "dev-certificate trust in Debug builds". Its test is pure
 string logic and doesn't need fixtures.
 
-- [ ] **Step 2: Write `TrustProbe` and `New-TrustFixtures.ps1`**
+- [x] **Step 2: Write `TrustProbe` and `New-TrustFixtures.ps1`**
 
 `TrustProbe`: a `net10.0` console app whose `Main` returns 0. Add it to `HiveMind.slnx`.
 
-- [ ] **Step 3: Run the tests to verify they fail**
+- [x] **Step 3: Run the tests to verify they fail**
 
 Run: push and `gh run watch --repo cwgilgalad/hivemind`. CI gets a step before the tests that runs
 `New-TrustFixtures.ps1 -OutputDirectory "${{ runner.temp }}\trust"` and exports
 `HIVEMIND_TRUST_FIXTURES`.
 Expected: compile errors, because the `PeerVerifier` types don't exist yet.
 
-- [ ] **Step 4: Implement `PeerVerifier`**
+- [x] **Step 4: Implement `PeerVerifier`**
 
 Add `WinVerifyTrust`, `WTHelperProvDataFromStateData`, `WTHelperGetProvSignerFromChain`,
 `CertGetNameString`, `CryptCATAdminAcquireContext2`, `CryptCATAdminCalcHashFromFileHandle2`,
 `CryptCATAdminReleaseContext` and `GetFinalPathNameByHandle` to `NativeMethods.txt`.
 
-- [ ] **Step 5: Run the tests to verify they pass**
+- [x] **Step 5: Run the tests to verify they pass**
 
 Run: push and `gh run watch --repo cwgilgalad/hivemind`
 Expected: all 7 `PeerVerifier` tests pass on `windows` (and are skipped on Linux).
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add src/HiveMind.Interop tests/Fixtures tests/HiveMind.Interop.Tests eng/signing/New-TrustFixtures.ps1 .github HiveMind.slnx

@@ -1,1 +1,17 @@
 SetDefaultDllDirectories
+CreateFile
+GetFinalPathNameByHandle
+WinVerifyTrust
+WINTRUST_ACTION_GENERIC_VERIFY_V2
+WINTRUST_DATA
+WINTRUST_FILE_INFO
+WINTRUST_CATALOG_INFO
+WTHelperProvDataFromStateData
+WTHelperGetProvSignerFromChain
+CertGetNameString
+CERT_NAME_ATTR_TYPE
+CryptCATAdminAcquireContext2
+CryptCATAdminCalcHashFromFileHandle2
+CryptCATAdminReleaseContext
+BCRYPT_SHA256_ALGORITHM
+SetFilePointerEx
