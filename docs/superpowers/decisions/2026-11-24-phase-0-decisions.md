@@ -708,6 +708,78 @@ The file is updated and committed at every task boundary.
   signatures stop validating when the certificate expires after a year. The development guide
   says so.
 
+### R59: Task 11's peer verifier and trust fixtures, as built
+
+- **Decision:** accepted, with these departures from the brief:
+  1. `NativeMethods.txt` adds `CreateFile`, `SetFilePointerEx`, the `WINTRUST_*` structs,
+     `CERT_NAME_ATTR_TYPE` and `BCRYPT_SHA256_ALGORITHM`. The calls need them. The common-name OID
+     is a `u8` literal, so `szOID_COMMON_NAME` isn't generated.
+  2. Every `WinVerifyTrust` call also sets `WTD_REVOCATION_CHECK_NONE |
+     WTD_CACHE_ONLY_URL_RETRIEVAL`, so verifying never reaches the network.
+  3. `Verify` accepts only fully qualified paths. A relative path, or one containing NUL, fails
+     closed. Paths are opened in `\\?\` (or `\\?\UNC\`) form. A path already in `\\?\` or `\\.\`
+     form is passed through, and the folder check then judges what it resolves to.
+  4. Two CI steps the brief didn't ask for:
+     - "Check the trust tests ran" reads the trx files and fails unless each of the 7 fixture tests
+       ran once and passed. A skip fails it.
+     - "Record the signed win-x64 folder" writes R57's baseline straight after signing. The
+       baseline lists folders as well as files.
+  5. The fixture script's signtool checks go beyond the brief's list. The passes pin the signer
+     with `/sha1`. It also checks `TrustProbe.dll` against the catalog and the catalog's own
+     signature, and it asserts the copies, the junction and the tampered byte.
+  6. Each of the four probe publishes gets its own `obj` and `bin` folders. The `GITHUB_ENV` line
+     is written as UTF-8.
+- **Why:** each one makes a check stricter or easier to trust and loosens nothing. Item 2 follows
+  the no-network rule for `src/`. Item 4 turns a broken fixture setup into a red build, where
+  before it would have been seven quiet skips.
+- **Cost if wrong:** item 2 can fail closed on a real release. If a SignPath signature needs a
+  certificate the machine has neither in its stores nor cached, the chain can't be built, and
+  HiveMind refuses its own peer. That loses the feature, not security. Authenticode signatures
+  normally carry their intermediates, but no SignPath-signed build has been checked yet. Whether
+  cache-only retrieval also stops Windows fetching a missing root on demand is untested. Task 13
+  carries the check as a release-checklist item: verify the first SignPath-signed build on a clean
+  machine, such as one of Task 15's Defender VMs.
+
+### R60: The trust fixtures run only in the x64 CI job
+
+- **Decision:** accepted. The `windows-arm64-tests` and `linux-tests` jobs don't build fixtures,
+  so the 7 fixture tests skip there. Two tests that need no fixtures (a missing peer, and an
+  unsigned file in the install folder) run on every Windows job and locally. They exercise
+  `CreateFile`, `GetFinalPathNameByHandle` and the `WinVerifyTrust` call on ARM64.
+- **Why:** building fixtures needs machine-store certificates, an elevated session and the SDK's
+  signtool. R5 keeps all of that off the dev machine, and the x64 job already has it. The verifier
+  is managed code over the same Win32 calls on both architectures.
+- **Cost if wrong:** on ARM64 nothing runs past the signature check: not the signer's name, the
+  catalog hash or the catalog lookup. A fault in those steps that happens only on ARM64 would show
+  up the first time signed ARM64 bits run on ARM64 hardware. Both are 64-bit Windows with the same
+  struct layouts, so the risk is low. The phase that ships ARM64 should add a signed ARM64 smoke
+  check.
+
+### R61: Where failing closed bites, and what Task 17 takes from it
+
+- **Decision:** accepted as built. These go to the threat model (Task 17) as inputs, and the first
+  two also go to the later work that calls `Verify`:
+  1. **Contention.** The peer and the catalog are opened sharing read access only. If another
+     process has either open for write (an updater, or some antivirus products), the open fails
+     with Win32 error 32, and `Verify` returns `NotInInstallDirectory` or `CatalogInvalid`.
+     `Verify` doesn't retry. Whether to retry, and for how long, is the caller's decision.
+  2. **Verify, then launch.** `Verify` closes its handles before it returns. A caller that
+     verifies a file and then starts it leaves a gap in which anyone who can write to the install
+     folder could swap the file. The threat model should say how the launch path closes or accepts
+     that gap, for a Program Files install and for a user-writable one.
+  3. **Revocation** isn't checked, as the brief specifies.
+  4. **The first common name wins.** `CertGetNameString` returns the first CN when a subject has
+     more than one. Many projects share the release signer's name, which is why a peer must also
+     be in the signed catalog.
+  5. **A junction used as the install folder** resolves to its target, and peers in the target
+     pass. Only a peer reached through a junction inside the folder fails.
+- **Why:** refusing to trust is the safe default. A false refusal costs a retry or an error
+  message. A false acceptance would hand the elevated broker to the wrong program. Callers and
+  their retry policies arrive in later phases.
+- **Cost if wrong:** until a caller retries, a machine whose antivirus holds files open could see
+  HiveMind refuse its own peer now and then. If Task 17 doesn't carry item 2, the threat model
+  misses a time-of-check gap.
+
 ## Task log
 
 ### Task 1: Solution skeleton, standards and dev setup (done)
@@ -1193,3 +1265,59 @@ The file is updated and committed at every task boundary.
     tests).
   - Task 13 reuses this chain for its dry run.
   - The wrap-up carries R58's owner check.
+
+### Task 11: Peer verification (done)
+
+- **Commit:** `1b5e39c` "feat(security): verify peers by folder, signature, publisher and signed
+  catalog". It also ticks the six Task 11 steps in the plan. CI passed on the first push, so there
+  were no fix commits.
+- **CI:** [46216505651](https://github.com/cwgilgalad/HiveMind/actions/runs/46216505651) is green
+  on every job. `dco` was skipped because there is no PR.
+  - `windows`: 150 passed, 0 skipped (Core 88, Policy 24, Interop 24, Analyzers 12, UI 2). "Check
+    the trust tests ran" listed all 10 PeerVerifier tests as passed, the 7 fixture tests among
+    them.
+  - The fixture script's 9 signtool checks all behaved as expected.
+  - The PowerShell 7 dev-certificate step reused the fixture script's certificate A. Its asserts
+    and the 5.1 reuse check passed unchanged.
+  - R57's check passed: after the UI smoke tests, all 554 entries in the signed x64 folder matched
+    the baseline, and 465 of 465 files still verified against `HiveMind.cat`.
+  - `windows-arm64-tests`: Interop 17 passed, 7 skipped (the fixture tests, R60).
+- **Test-first evidence (R8):** the red step was local. The test file didn't compile against the
+  missing types: CS0234 for the `HiveMind.Interop.Trust` namespace, and CS0246 for
+  `PeerTrustPolicy` and `PeerTrustFailure`. No red commit was pushed. Locally, Release gave 141
+  passed and 9 skipped (7 fixture, 2 UI), Debug gave 3 passed and 7 skipped, and
+  `ForInstallDirectory` passed in both configurations. Build: 0 warnings.
+- **R5:** no certificate was created or imported locally, nothing was signed, and
+  `New-TrustFixtures.ps1` never ran there. For a local smoke test, the agent ran a scratch console
+  outside the repo, read-only, against Microsoft-signed system files and a package catalog from
+  `CatRoot`. All 14 cases matched. A running executable opened fine. A file another handle held
+  open for write failed closed, with error 32.
+- **Deviations from the brief, accepted at inspection:** see R59.
+- **Checked inline:**
+  - The checks run in the brief's order, the first failure wins, and each failure maps to the
+    brief's value.
+  - The peer is opened once, for reading, sharing read access only. That one handle resolves its
+    path, verifies its signature, computes its hash and serves as the catalog member. The catalog
+    is opened the same way and stays open from step 4 through step 5.
+  - Every `WTD_STATEACTION_VERIFY` is followed by `WTD_STATEACTION_CLOSE` in a `finally` block,
+    even when VERIFY failed. The SHA-256 catalog context is released in a `finally` block.
+  - The membership check uses `CryptCATAdminAcquireContext2` with SHA-256,
+    `CryptCATAdminCalcHashFromFileHandle2`, the uppercase hex tag and `hCatAdmin`. There is no
+    SHA-1 path (R56).
+  - `Verify` throws only for null or empty arguments. Every I/O or Win32 failure becomes a result
+    whose `Detail` names the error.
+  - The tests are the brief's eight as written, plus two that need no fixtures.
+  - `New-TrustFixtures.ps1`:
+    - It is ASCII-only, building the U-umlaut from `[char]0x00DC`.
+    - It checks `$LASTEXITCODE` after every native call.
+    - It refuses an output folder that isn't empty.
+    - It deletes its temp stage folder in `finally`.
+    - It writes only the root folder to the pipeline.
+  - TrustProbe sets `RuntimeIdentifiers` to win-x64 and has a committed lock file (R6). It isn't
+    a test project, and `Publish-HiveMind.ps1` publishes only the broker and the app.
+  - The `windows-arm64-tests`, `linux-tests` and `dco` jobs are untouched. The commit uses the
+    noreply identity.
+- **For later tasks:**
+  - Task 17 takes R61's five items and R59's no-network flag.
+  - Task 13 adds R59's SignPath chain check to the release checklist.
+  - Whatever calls `Verify` later decides the retry policy (R61).
