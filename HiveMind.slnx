@@ -1,4 +1,7 @@
 <Solution>
+  <Folder Name="/benchmarks/">
+    <Project Path="benchmarks/HiveMind.Benchmarks/HiveMind.Benchmarks.csproj" />
+  </Folder>
   <Folder Name="/src/">
     <Project Path="src/HiveMind.Analyzers/HiveMind.Analyzers.csproj" />
     <Project Path="src/HiveMind.App/HiveMind.App.csproj" />

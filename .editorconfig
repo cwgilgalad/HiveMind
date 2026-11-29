@@ -40,3 +40,7 @@ dotnet_diagnostic.IDE0005.severity = warning
 # Test code only: test names use underscores (Method_Condition_Result), as the plan's tests do.
 [tests/**.cs]
 dotnet_diagnostic.CA1707.severity = none
+
+# Benchmark code only: the plan names its benchmark Walk_Fixture.
+[benchmarks/**.cs]
+dotnet_diagnostic.CA1707.severity = none

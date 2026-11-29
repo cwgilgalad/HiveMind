@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!--
+      Registry enumeration benchmarks and the Phase 0 budget check (spec section 12.1). A dev-only
+      harness: it only reads the live registry, and it never ships.
+    -->
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsTestProject>false</IsTestProject>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="BenchmarkDotNet" />
+    <!-- A build-time source generator only. Nothing from it or its metadata packages ships (R41). -->
+    <PackageReference Include="Microsoft.Windows.CsWin32" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\tests\HiveMind.TestKit\HiveMind.TestKit.csproj" />
+  </ItemGroup>
+
+</Project>

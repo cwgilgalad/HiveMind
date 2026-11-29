@@ -87,6 +87,22 @@ jobs:
             }
           }
           Write-Host "All $($expected.Count) trust fixture tests ran and passed."
+      - name: Benchmark self-check
+        # Walks a 10,000-key test hive and fails unless every key and value is counted.
+        run: dotnet run -c Release --no-build --project benchmarks/HiveMind.Benchmarks -- self-check
+      - name: Budget check (informational)
+        # Walks the runner's live registry, reading only, against the spec section 12.1 budgets. A hosted
+        # runner is not the spec's reference machine, so a FAIL here never fails the build.
+        continue-on-error: true
+        timeout-minutes: 5
+        run: dotnet run -c Release --no-build --project benchmarks/HiveMind.Benchmarks -- budget --out artifacts/benchmarks/budget-report.json
+      - name: Upload the budget report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-budget-report
+          path: artifacts/benchmarks/budget-report.json
+          if-no-files-found: warn
       - name: Publish win-x64
         run: pwsh -File eng/Publish-HiveMind.ps1 -RuntimeIdentifier win-x64 -OutputDirectory artifacts/publish/win-x64
       - name: Publish win-arm64

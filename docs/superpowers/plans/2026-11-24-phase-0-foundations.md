@@ -1734,14 +1734,14 @@ public static class Win32RegistryWalker { public static WalkResult Walk(SafeRegi
     - `pass`
   - prints `PASS` or `FAIL`; the result is informational and never fails CI
 
-- [ ] **Step 1: Write the project and the walker**, with `self-check` as the verification gate
+- [x] **Step 1: Write the project and the walker**, with `self-check` as the verification gate
 
-- [ ] **Step 2: Run the self-check**
+- [x] **Step 2: Run the self-check**
 
 Run on Windows or CI: `dotnet run -c Release --project benchmarks/HiveMind.Benchmarks -- self-check`
 Expected: exit code 0.
 
-- [ ] **Step 3: Add CI steps**
+- [x] **Step 3: Add CI steps**
 
 In the `windows` job:
 - run `self-check`, which gates the build
@@ -1754,7 +1754,7 @@ Push, watch CI, and copy the CI runner's numbers into `docs/benchmarks/phase-0-b
 table has these columns: environment, keys, values, full scan (s), first result (ms), budget
 pass/fail. Leave an empty row labelled `Owner laptop`; the owner fills it in.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add benchmarks docs/benchmarks .github HiveMind.slnx Directory.Packages.props
