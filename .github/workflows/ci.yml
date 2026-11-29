@@ -58,6 +58,128 @@ jobs:
         run: pwsh -File eng/Publish-HiveMind.ps1 -RuntimeIdentifier win-x64 -OutputDirectory artifacts/publish/win-x64
       - name: Publish win-arm64
         run: pwsh -File eng/Publish-HiveMind.ps1 -RuntimeIdentifier win-arm64 -OutputDirectory artifacts/publish/win-arm64
+      # Dev signing (docs/development.md). The x64 chain runs under PowerShell 7 and the arm64 chain
+      # under Windows PowerShell 5.1, each with its own dev certificate in the machine stores (the
+      # runner is elevated, so trusting the root shows no prompt). Nothing writes into a publish
+      # folder after its catalog is built, and nothing signed is uploaded.
+      - name: Dev certificate (PowerShell 7)
+        id: cert7
+        shell: pwsh
+        run: |
+          $output = @(& eng/signing/New-DevCertificate.ps1 -Scope LocalMachine)
+          if ($output.Count -ne 1 -or $output[0] -isnot [string] -or $output[0] -notmatch '^[0-9A-Fa-f]{40}$') {
+            throw "New-DevCertificate.ps1 should write one thumbprint to the pipeline; it wrote $($output.Count) object(s): $output"
+          }
+          Write-Host "Thumbprint: $($output[0])"
+          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value "thumbprint=$($output[0])" -Encoding ascii
+      - name: Sign win-x64 and its catalog (PowerShell 7)
+        shell: pwsh
+        env:
+          THUMBPRINT: ${{ steps.cert7.outputs.thumbprint }}
+          PUBLISH_DIR: artifacts/publish/win-x64
+        run: |
+          $signed = @(& eng/signing/Invoke-DevSign.ps1 -Directory $env:PUBLISH_DIR -Thumbprint $env:THUMBPRINT)
+          if ($signed.Count -ne 0) { throw "Invoke-DevSign.ps1 should write nothing to the pipeline; it wrote: $signed" }
+          $catalog = @(& eng/signing/New-ReleaseCatalog.ps1 -Directory $env:PUBLISH_DIR)
+          if ($catalog.Count -ne 1 -or -not (Test-Path -LiteralPath $catalog[0] -PathType Leaf)) {
+            throw "New-ReleaseCatalog.ps1 should write one catalog path to the pipeline; it wrote: $catalog"
+          }
+          $signtool = & eng/signing/Find-WindowsSdkTool.ps1 -Name signtool.exe
+          $ErrorActionPreference = 'Continue'
+          & $signtool sign /fd SHA256 /sha1 $env:THUMBPRINT /sm $catalog[0] 2>&1 | ForEach-Object { "$_" }
+          $exitCode = $LASTEXITCODE
+          $ErrorActionPreference = 'Stop'
+          if ($exitCode -ne 0) { throw "signtool sign failed on the catalog with exit code $exitCode." }
+      - name: Dev certificate (Windows PowerShell 5.1)
+        id: cert51
+        shell: powershell
+        env:
+          THUMBPRINT_PS7: ${{ steps.cert7.outputs.thumbprint }}
+        run: |
+          $output = @(& eng/signing/New-DevCertificate.ps1 -Scope LocalMachine -Subject 'CN=HiveMind Dev Signing PS51')
+          if ($output.Count -ne 1 -or $output[0] -isnot [string] -or $output[0] -notmatch '^[0-9A-Fa-f]{40}$') {
+            throw "New-DevCertificate.ps1 should write one thumbprint to the pipeline; it wrote $($output.Count) object(s): $output"
+          }
+          if ($output[0] -eq $env:THUMBPRINT_PS7) { throw 'A different subject should get its own certificate.' }
+          Write-Host "Thumbprint: $($output[0])"
+          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value "thumbprint=$($output[0])" -Encoding ascii
+      - name: Sign win-arm64 and its catalog (Windows PowerShell 5.1)
+        shell: powershell
+        env:
+          THUMBPRINT: ${{ steps.cert51.outputs.thumbprint }}
+          PUBLISH_DIR: artifacts/publish/win-arm64
+        run: |
+          $signed = @(& eng/signing/Invoke-DevSign.ps1 -Directory $env:PUBLISH_DIR -Thumbprint $env:THUMBPRINT)
+          if ($signed.Count -ne 0) { throw "Invoke-DevSign.ps1 should write nothing to the pipeline; it wrote: $signed" }
+          $catalog = @(& eng/signing/New-ReleaseCatalog.ps1 -Directory $env:PUBLISH_DIR)
+          if ($catalog.Count -ne 1 -or -not (Test-Path -LiteralPath $catalog[0] -PathType Leaf)) {
+            throw "New-ReleaseCatalog.ps1 should write one catalog path to the pipeline; it wrote: $catalog"
+          }
+          $signtool = & eng/signing/Find-WindowsSdkTool.ps1 -Name signtool.exe
+          $ErrorActionPreference = 'Continue'
+          & $signtool sign /fd SHA256 /sha1 $env:THUMBPRINT /sm $catalog[0] 2>&1 | ForEach-Object { "$_" }
+          $exitCode = $LASTEXITCODE
+          $ErrorActionPreference = 'Stop'
+          if ($exitCode -ne 0) { throw "signtool sign failed on the catalog with exit code $exitCode." }
+      - name: Check the dev certificate is reused (Windows PowerShell 5.1)
+        shell: powershell
+        env:
+          THUMBPRINT_PS7: ${{ steps.cert7.outputs.thumbprint }}
+        run: |
+          $output = @(& eng/signing/New-DevCertificate.ps1 -Scope LocalMachine)
+          if ($output.Count -ne 1 -or $output[0] -cne $env:THUMBPRINT_PS7) {
+            throw "New-DevCertificate.ps1 should reuse $env:THUMBPRINT_PS7; it wrote: $output"
+          }
+          Write-Host "Reused $($output[0])."
+      - name: Verify signatures and catalogs
+        shell: pwsh
+        env:
+          THUMBPRINT_X64: ${{ steps.cert7.outputs.thumbprint }}
+          THUMBPRINT_ARM64: ${{ steps.cert51.outputs.thumbprint }}
+        run: |
+          $signtool = & eng/signing/Find-WindowsSdkTool.ps1 -Name signtool.exe
+          # Runs one signtool verify; prints its totals, or all of its output when it fails.
+          function Invoke-Verify([string[]] $Options, [string[]] $Files) {
+            $ErrorActionPreference = 'Continue'
+            $lines = @(& $signtool verify @Options @Files 2>&1 | ForEach-Object { "$_" })
+            $exitCode = $LASTEXITCODE
+            $ErrorActionPreference = 'Stop'
+            if ($exitCode -ne 0) {
+              $lines | ForEach-Object { Write-Host $_ }
+              throw "signtool verify $($Options -join ' ') failed with exit code $exitCode."
+            }
+            $lines | Where-Object { $_ -match '^Number of' } | ForEach-Object { Write-Host "    $_" }
+          }
+          $firstPartyPatterns = 'HiveMind.exe', 'HiveMind.*.exe', 'HiveMind.dll', 'HiveMind.*.dll'
+          $folders = [ordered]@{
+            'artifacts/publish/win-x64'   = $env:THUMBPRINT_X64
+            'artifacts/publish/win-arm64' = $env:THUMBPRINT_ARM64
+          }
+          foreach ($entry in $folders.GetEnumerator()) {
+            $root = (Resolve-Path -LiteralPath $entry.Key).ProviderPath.TrimEnd('\')
+            $thumbprint = $entry.Value
+            $catalog = Join-Path $root 'HiveMind.cat'
+            $all = @(Get-ChildItem -LiteralPath $root -Recurse -File -Force | Where-Object FullName -ne $catalog | Sort-Object FullName | ForEach-Object FullName)
+            $firstParty = @($all | Where-Object { $leaf = Split-Path -Leaf $_; @($firstPartyPatterns | Where-Object { $leaf -like $_ }).Count -gt 0 })
+            Write-Host "$($entry.Key): $($all.Count) file(s) besides the catalog, $($firstParty.Count) first-party:"
+            $firstParty | ForEach-Object { Write-Host "    $($_.Substring($root.Length + 1))" }
+            if ($firstParty.Count -eq 0) { throw "No first-party files in $root." }
+            Write-Host '  Embedded signatures (/pa /sha1):'
+            Invoke-Verify -Options '/pa', '/sha1', $thumbprint -Files $firstParty
+            Write-Host '  First-party files against the catalog (/pa /sha1 /c):'
+            Invoke-Verify -Options '/pa', '/sha1', $thumbprint, '/c', $catalog -Files $firstParty
+            Write-Host "  Every file against the catalog (/pa /c), in batches of 100:"
+            for ($i = 0; $i -lt $all.Count; $i += 100) {
+              Invoke-Verify -Options '/pa', '/c', $catalog -Files $all[$i..([Math]::Min($i + 99, $all.Count - 1))]
+            }
+            $signature = Get-AuthenticodeSignature -LiteralPath $catalog
+            if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Thumbprint -ne $thumbprint) {
+              throw "HiveMind.cat: status $($signature.Status), signer $($signature.SignerCertificate.Thumbprint); expected Valid, signed by $thumbprint."
+            }
+            $entries = (certutil -dump $catalog | Select-String -Pattern '^CTL Entries: (\d+)').Matches.Groups[1].Value
+            if ($LASTEXITCODE -ne 0) { throw "certutil -dump failed with exit code $LASTEXITCODE." }
+            Write-Host "  HiveMind.cat: status Valid, signer $thumbprint, $entries CTL entries for $($all.Count) files."
+          }
       - name: UI smoke tests
         env:
           HIVEMIND_PUBLISH_DIR: ${{ github.workspace }}/artifacts/publish/win-x64

@@ -1296,11 +1296,11 @@ git commit -m "feat: empty WinUI shell and elevated broker skeleton with hardeni
     - runs `makecat` and returns the catalog path
     - always runs after binaries are signed
 
-- [ ] **Step 1: Write the four scripts** per the contracts above
+- [x] **Step 1: Write the four scripts** per the contracts above
 
 They must run on Windows PowerShell 5.1 and PowerShell 7.
 
-- [ ] **Step 2: Add CI steps after publish** (x64 and ARM64 folders)
+- [x] **Step 2: Add CI steps after publish** (x64 and ARM64 folders)
 
 `New-DevCertificate.ps1 -Scope LocalMachine` (CI runs elevated, so trusting a root shows no
 prompt) → `Invoke-DevSign.ps1` → `New-ReleaseCatalog.ps1` → sign the catalog with
@@ -1309,19 +1309,19 @@ prompt) → `Invoke-DevSign.ps1` → `New-ReleaseCatalog.ps1` → sign the catal
 - `signtool verify /pa /c HiveMind.cat <file>` on every first-party file
 - `(Get-AuthenticodeSignature HiveMind.cat).Status -eq 'Valid'`
 
-- [ ] **Step 3: Push and verify**
+- [x] **Step 3: Push and verify**
 
 Run: `git push` and `gh run watch --repo cwgilgalad/hivemind`
 Expected: every verification exits 0 for both architectures, and the catalog status is `Valid`.
 
-- [ ] **Step 4: Document local dev signing** in `docs/development.md`
+- [x] **Step 4: Document local dev signing** in `docs/development.md`
 
 On a dev machine:
 1. `pwsh eng/signing/New-DevCertificate.ps1 -Scope CurrentUser` (Windows asks once to trust the
    root)
 2. then publish, sign and build the catalog with the same three scripts
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add eng/signing eng/Setup-DevMachine.ps1 .github docs/development.md

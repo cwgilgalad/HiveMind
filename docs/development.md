@@ -69,11 +69,65 @@ This publishes the app and its broker, self-contained, into one folder. Use `win
 Releases are signed through SignPath Foundation. On your own machine you sign with a self-signed dev
 certificate instead. Dev-signed builds are for testing on your machine only.
 
-1. Run `pwsh eng/signing/New-DevCertificate.ps1 -Scope CurrentUser`. It creates the certificate, or
-   reuses an unexpired one, and trusts it for your user account. Windows asks you once to confirm
-   trusting it. `eng\Setup-DevMachine.ps1 -InstallDevCertificate` runs the same command.
-2. Publish, then sign HiveMind's own files and build the catalog with
-   `eng/signing/Invoke-DevSign.ps1` and `eng/signing/New-ReleaseCatalog.ps1`.
+> **Warning:** setting up the dev certificate puts it in your Trusted Root store. While it is there,
+> your machine trusts anything signed with it, not just HiveMind. Set it up on dev machines only, and
+> remove it when you no longer need it (see below).
+
+Run the scripts from the repository folder, in PowerShell 7 or Windows PowerShell 5.1, in the order
+below. If Windows PowerShell refuses to run scripts, start it with `powershell -ExecutionPolicy Bypass`.
+
+1. Create the certificate, or reuse an unexpired one. Run this once per machine:
+
+   ```powershell
+   $thumbprint = & eng\signing\New-DevCertificate.ps1 -Scope CurrentUser
+   ```
+
+   It creates `CN=HiveMind Dev Signing` in your personal store, with a private key that can't be
+   exported, and puts the public certificate in your Trusted Root and Trusted Publishers stores. The
+   first time, Windows asks you to confirm trusting the new root. Later runs reuse the certificate
+   and don't ask again. The script writes the thumbprint, which the next steps need.
+   `eng\Setup-DevMachine.ps1 -InstallDevCertificate` runs the same command after restoring.
+
+2. [Publish](#publish), then sign HiveMind's own files:
+
+   ```powershell
+   & eng\signing\Invoke-DevSign.ps1 -Directory artifacts\publish\win-x64 -Thumbprint $thumbprint
+   ```
+
+   This signs every `HiveMind.exe`, `HiveMind.*.exe`, `HiveMind.dll` and `HiveMind.*.dll` in the
+   folder and leaves third-party files alone. The signatures have no timestamp, so they stop being
+   valid when the certificate expires, a year after it was created.
+
+3. Build the catalog, which lists the SHA-256 hash of every file in the folder, and sign it:
+
+   ```powershell
+   $catalog = & eng\signing\New-ReleaseCatalog.ps1 -Directory artifacts\publish\win-x64
+   $signtool = & eng\signing\Find-WindowsSdkTool.ps1 -Name signtool.exe
+   & $signtool sign /fd SHA256 /sha1 $thumbprint $catalog
+   ```
+
+   Build the catalog after signing, because signing changes the files. Don't add or change anything
+   in the folder afterwards, or the catalog no longer matches it.
+
+To check the result, run `& $signtool verify /pa <file>` for a signed file, and
+`& $signtool verify /pa /c $catalog <file>` for any file in the folder.
+
+CI runs the same steps for both publish folders with `-Scope LocalMachine` on its build machine,
+then verifies every file.
+
+To remove the dev certificate, delete it from your Personal (`My`), Trusted Root (`Root`) and
+Trusted Publishers (`TrustedPublisher`) stores. Windows asks you to confirm the removal from Trusted
+Root.
+
+```powershell
+$subject = 'CN=HiveMind Dev Signing'
+Get-ChildItem Cert:\CurrentUser\My | Where-Object Subject -eq $subject |
+    ForEach-Object { Remove-Item -LiteralPath $_.PSPath -DeleteKey }
+foreach ($store in 'Root', 'TrustedPublisher') {
+    Get-ChildItem "Cert:\CurrentUser\$store" | Where-Object Subject -eq $subject |
+        ForEach-Object { Remove-Item -LiteralPath $_.PSPath }
+}
+```
 
 ## What builds on Linux
 

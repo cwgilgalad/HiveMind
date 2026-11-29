@@ -39,6 +39,7 @@ $ErrorActionPreference = 'Stop'
 $RepoRoot = Split-Path -Parent $PSScriptRoot
 $MinimumWindowsBuild = 17763
 $DevCertificateScript = Join-Path $PSScriptRoot 'signing\New-DevCertificate.ps1'
+$FindSdkToolScript = Join-Path $PSScriptRoot 'signing\Find-WindowsSdkTool.ps1'
 $Results = New-Object 'System.Collections.Generic.List[object]'
 
 function Add-Result {
@@ -115,25 +116,6 @@ function Test-DotnetSdk {
     }
 }
 
-# The newest Windows Kits 10 version folder whose x64 folder has the tool. Older SDK folders can
-# lack signtool.exe, so each one is checked. eng\signing\Find-WindowsSdkTool.ps1 will replace this
-# search when dev signing is added.
-function Find-WindowsKitsTool {
-    param([Parameter(Mandatory)] [string] $Name)
-    $kitsBin = Join-Path ${env:ProgramFiles(x86)} 'Windows Kits\10\bin'
-    if (-not (Test-Path -LiteralPath $kitsBin -PathType Container)) {
-        return $null
-    }
-    $candidates = foreach ($folder in Get-ChildItem -LiteralPath $kitsBin -Directory) {
-        $version = $null
-        $tool = Join-Path $folder.FullName "x64\$Name"
-        if ([version]::TryParse($folder.Name, [ref] $version) -and (Test-Path -LiteralPath $tool -PathType Leaf)) {
-            [pscustomobject]@{ Version = $version; Path = $tool }
-        }
-    }
-    return $candidates | Sort-Object -Property Version -Descending | Select-Object -First 1 -ExpandProperty Path
-}
-
 function Test-VisualStudio {
     $check = 'Visual Studio (optional)'
     $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
@@ -176,7 +158,7 @@ function Install-DevCertificate {
 }
 
 if ($InstallDevCertificate -and -not (Test-Path -LiteralPath $DevCertificateScript -PathType Leaf)) {
-    [Console]::Error.WriteLine('-InstallDevCertificate needs eng\signing\New-DevCertificate.ps1, which this checkout does not have yet. Nothing was checked or changed.')
+    [Console]::Error.WriteLine('-InstallDevCertificate needs eng\signing\New-DevCertificate.ps1, which is missing from this checkout. Nothing was checked or changed.')
     exit 1
 }
 
@@ -186,12 +168,13 @@ try {
     Test-Program -Name git
     Test-DotnetSdk
     foreach ($tool in 'signtool.exe', 'makecat.exe') {
-        $path = Find-WindowsKitsTool -Name $tool
-        if ($path) {
+        # Find-WindowsSdkTool.ps1 returns the newest x64 copy and throws when there is none.
+        try {
+            $path = & $FindSdkToolScript -Name $tool
             Add-Result -Check $tool -Status OK -Detail $path
         }
-        else {
-            Add-Result -Check $tool -Status FAIL -Detail 'not found in Windows Kits\10\bin\<version>\x64; install the Windows SDK'
+        catch {
+            Add-Result -Check $tool -Status FAIL -Detail $_.Exception.Message
         }
     }
     Test-Program -Name gh -Optional
