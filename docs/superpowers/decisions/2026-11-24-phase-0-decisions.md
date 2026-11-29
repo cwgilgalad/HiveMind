@@ -560,6 +560,82 @@ The file is updated and committed at every task boundary.
 - **Cost if wrong:** a UNC parent folder longer than 260 characters still fails. Test fixtures don't
   use UNC paths.
 
+### R51: On build 26100, the shell preloads the components XAML activates at start
+
+- **Decision:** we keep option (a) from Task 9. `Program.LoadResourceComponent()` reads one static
+  from the Windows App SDK resource component through the C#/WinRT projection. The read sits
+  between `InitializeComWrappers` and `Application.Start`. R39's flags and the "first statement"
+  rule are unchanged. No banned API is used and no analyzer rule is relaxed. Each later feature that
+  starts using another Windows App SDK component (pickers, notifications, WebView2 and the like)
+  has to be run by a UI test on a build 26100 or later runner before it merges. If that test shows
+  the same failure, the component gets a preload of its own, added the same way.
+- **Why:** on build 26100 (Windows 11 24H2 and Server 2025; the SDK's code calls it "24H1"), the SDK
+  leaves activation to Windows. Windows then loads each component by its bare name with
+  `LOAD_WITH_ALTERED_SEARCH_PATH`. Under `SetDefaultDllDirectories` that load fails with error 87
+  whenever the component needs a System32 DLL that isn't loaded yet. For the resource component
+  that DLL is `bcp47mrm.dll`. The shell then failed fast with `0xC000027B`, as CI runs 46197886596
+  and 46199717224 show. In the second run, the same build started cleanly once the hardening call
+  was skipped under a debugger. The two other options were worse:
+  - (b) would need an HM0001/RS0030 exception for full-path `LoadLibrary` calls.
+  - (c) would weaken or delay R39.
+- **Cost if wrong:**
+  - The rescue relies on C#/WinRT loading a component by its full path when Windows' activation
+    fails. That is implementation behaviour, not a documented contract, though
+    `Microsoft.UI.Xaml.dll` already relies on it on build 26100. If C#/WinRT ever changes it, the
+    CI shell smoke test fails at start, loudly.
+  - A component used only after start fails only on the path that uses it. The UI-test rule above
+    is what catches it.
+
+### R52: The Windows App SDK's module initializer runs before the hardening
+
+- **Decision:** accepted for Phase 0, and recorded as an input to Task 17's threat model. Before
+  `Main`, `WindowsAppRuntimeAutoInitializer` (with only undocked reg-free WinRT on) does two things:
+  - it sets `MICROSOFT_WINDOWSAPPRUNTIME_BASE_DIRECTORY` and `..._PID`, which child processes
+    inherit
+  - it loads `Microsoft.WindowsAppRuntime.dll` from the app folder
+
+  The broker has no module initializer.
+- **Why:** turning the initializer off breaks the self-contained activation the shell depends on.
+  The DLL loads from the folder `HiveMind.exe` itself runs from. Anyone who can plant a DLL there
+  can already replace the exe, and that is true of the portable ZIP too (spec distribution
+  channels).
+- **Cost if wrong:**
+  - That DLL's own dependencies resolve under Windows' default search order, before the
+    hardening. Task 17 has to weigh this.
+  - The broker must never trust the inherited `MICROSOFT_WINDOWSAPPRUNTIME_*` variables.
+
+### R53: The Windows App SDK's DLL redirection is switched on through an internal target
+
+- **Decision:** accepted. Two targets set `PublishSingleFile` only for the length of the SDK's
+  `CreateWinRTRegistration` target. That makes the manifest list each of the 28 component DLLs by
+  its full path in the app folder (`loadFrom=`). A third target, `HiveMindCheckDllRedirection`,
+  fails the build if the manifest has no `loadFrom` entries.
+- **Why:** before build 26100 the SDK's own activation catalog otherwise loads components by bare
+  name. That fails under the hardening with the same error 87. This covers every supported Windows
+  version below 26100, the laptop's 22631 included.
+- **Cost if wrong:** a Windows App SDK update that renames or reworks the target breaks the build,
+  but loudly, through the guard. It can't silently ship a shell that won't start.
+
+### R54: The Windows App SDK package set, and what Task 12 must classify
+
+- **Decision:**
+  - `Microsoft.WindowsAppSDK.WinUI` 2.7.0 is referenced on its own, not the metapackage. It brings
+    `Foundation`, `InteractiveExperiences` and `Base` 2.7.0. These are accepted under spec §7.13,
+    which allows the Windows App SDK runtime as redistributable.
+  - `Microsoft.Windows.SDK.BuildTools` 10.0.26100.4654 and `Microsoft.Windows.SDK.BuildTools.MSIX`
+    1.7.251221100 are build-time only, under the Windows SDK licence. They join R41's
+    CsWin32 packages on Task 12's override list, for the owner to review.
+  - `Microsoft.Web.WebView2` 1.0.3719.77 arrives through WinUI and ships in the publish folder,
+    although nothing uses it. Task 12 classifies its licence and decides whether the publish can
+    leave it out.
+  - FlaUI 5.0.0 and its `System.*` 8.0.x dependencies are MIT and test-only.
+- **Why:** the metapackage would also bring the AI, ML, Widgets and Search components, which the
+  shell doesn't use. Fewer packages means fewer licences to classify and less to ship.
+- **Cost if wrong:** the owner may reject one of the Microsoft licences at Task 12, and the package
+  would then need a replacement or an override. The publish folders are about 215 MB (x64) and
+  242 MB (arm64), with 465 files each: self-contained .NET plus the Windows App SDK and
+  ReadyToRun. Any installer-size budget will have to reckon with that.
+
 ## Task log
 
 ### Task 1: Solution skeleton, standards and dev setup (done)
@@ -929,3 +1005,63 @@ The file is updated and committed at every task boundary.
     (R48).
   - Tests touch only app hives loaded with `REG_PROCESS_APPKEY`. Nothing opens a predefined key.
   - Both commits use the noreply identity.
+
+### Task 9: Empty WinUI shell and elevated broker (done)
+
+- **Commits:**
+  - `596f2d6` "feat: empty WinUI shell and elevated broker skeleton with hardening"
+  - `254e938` and `682627d`: temporary CI diagnostics. The second traced the shell's DLL loads
+    under a debugger, with the hardening and without it.
+  - `b1a33ec` "fix: load the resource component before XAML so the hardened shell starts on
+    Windows 11 24H1+" (R51)
+  - `f387f9f` "ci: remove the temporary shell start diagnostics". At this commit `ci.yml` is
+    identical to the one in `596f2d6`.
+- **Plan:** Task 9 Steps ticked in the task's commits.
+- **CI:**
+  - The first three runs failed (46197886596, 46198537398 and 46199717224). The hardened shell
+    failed fast at start on the build 26100 runner (R51).
+  - [Run 46201931712](https://github.com/cwgilgalad/HiveMind/actions/runs/46201931712) on
+    `f387f9f` is green on all three jobs. Both Windows jobs ran 138 filtered tests: 88 Core, 24
+    policy (4 new), 14 interop and 12 analyzer.
+  - The windows job published win-x64 and win-arm64 and passed both UI smoke tests: the hardened
+    shell, and the elevated broker's `--self-test`.
+- **R39 evidence:** the published shell starts with the hardening on two builds:
+  - 22631, on the laptop, through the shell smoke test
+  - 26100, on CI, through both smoke tests
+
+  The broker was never started on the laptop (R5).
+- **Test-first evidence:**
+  - The manifest policy tests first failed with `DirectoryNotFoundException`, because the project
+    folders didn't exist yet. The brief predicted `FileNotFoundException`.
+  - The UI smoke test failed on CI with the shell's exit code `0xC000027B` until `b1a33ec`.
+- **Deviations from the plan, accepted at inspection:**
+  - The Windows App SDK comes in as the WinUI component package, not the metapackage (R54).
+  - `EnableMsixTooling` is on, because without it the publish leaves out `HiveMind.pri` and the
+    compiled XAML. No MSIX is made.
+  - Both project files treat `Platform` as a local property and let it follow the runtime
+    identifier. A plain `dotnet build HiveMind.slnx` builds x64.
+  - The broker carries an assembly-level `SupportedOSPlatform("windows10.0.17763")`, because
+    CA1416 is an error.
+  - The DLL redirection targets and their build guard (R53), plus the resource preload (R51).
+  - The publish script does a locked restore of each project, then `dotnet publish --no-restore`.
+    CI therefore can't rewrite a lock file.
+  - The UI tests attach FlaUI by process id and report an early exit code. A shared
+    `PublishFolder` class reads `HIVEMIND_PUBLISH_DIR`.
+  - The task has five commits instead of one.
+  - The CI timeout stays at 30 minutes.
+- **Checked inline:**
+  - `ProcessHardening.Apply()` is the first statement of both `Main` methods. The shell exits 3
+    and the broker returns `HardeningFailed` when it fails.
+  - The broker returns `Ok` only for exactly `--self-test`.
+  - The shell's manifest asks for `asInvoker` with PerMonitorV2. The broker's asks for
+    `requireAdministrator` with `uiAccess="false"`.
+  - The window title is `BuildInfo.ProductName` ("HiveMind"). The title bar shows the
+    informational version, with Mica and `ExtendsContentIntoTitleBar`.
+  - No trimming or AOT. The UI tests don't reference the app or broker projects.
+  - No HM0001 or RS0030 hit, and no analyzer rule was relaxed.
+  - Every commit uses the noreply identity.
+- **Fixed at inspection:** two code comments now say which Windows build the SDK's "24H1" means.
+- **For later tasks:**
+  - Task 17 takes R52 (the module initializer, and the inherited variables).
+  - Task 12 takes R54's package list.
+  - Phase 1 features take R51's UI-test rule.
