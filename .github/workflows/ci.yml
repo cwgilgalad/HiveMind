@@ -138,17 +138,20 @@ jobs:
           THUMBPRINT_ARM64: ${{ steps.cert51.outputs.thumbprint }}
         run: |
           $signtool = & eng/signing/Find-WindowsSdkTool.ps1 -Name signtool.exe
-          # Runs one signtool verify; prints its totals, or all of its output when it fails.
+          # Runs one signtool verify and returns how many files it verified. Without /v, signtool
+          # prints one "Successfully verified: <file>" line per file and no totals. It fails, printing
+          # all of signtool's output, unless signtool exits with 0 and verified every file it was given.
           function Invoke-Verify([string[]] $Options, [string[]] $Files) {
             $ErrorActionPreference = 'Continue'
             $lines = @(& $signtool verify @Options @Files 2>&1 | ForEach-Object { "$_" })
             $exitCode = $LASTEXITCODE
             $ErrorActionPreference = 'Stop'
-            if ($exitCode -ne 0) {
+            $verified = @($lines | Where-Object { $_ -like 'Successfully verified: *' }).Count
+            if ($exitCode -ne 0 -or $verified -ne $Files.Count) {
               $lines | ForEach-Object { Write-Host $_ }
-              throw "signtool verify $($Options -join ' ') failed with exit code $exitCode."
+              throw "signtool verify $($Options -join ' ') exited with $exitCode and verified $verified of $($Files.Count) file(s)."
             }
-            $lines | Where-Object { $_ -match '^Number of' } | ForEach-Object { Write-Host "    $_" }
+            return $verified
           }
           $firstPartyPatterns = 'HiveMind.exe', 'HiveMind.*.exe', 'HiveMind.dll', 'HiveMind.*.dll'
           $folders = [ordered]@{
@@ -164,14 +167,18 @@ jobs:
             Write-Host "$($entry.Key): $($all.Count) file(s) besides the catalog, $($firstParty.Count) first-party:"
             $firstParty | ForEach-Object { Write-Host "    $($_.Substring($root.Length + 1))" }
             if ($firstParty.Count -eq 0) { throw "No first-party files in $root." }
-            Write-Host '  Embedded signatures (/pa /sha1):'
-            Invoke-Verify -Options '/pa', '/sha1', $thumbprint -Files $firstParty
-            Write-Host '  First-party files against the catalog (/pa /sha1 /c):'
-            Invoke-Verify -Options '/pa', '/sha1', $thumbprint, '/c', $catalog -Files $firstParty
-            Write-Host "  Every file against the catalog (/pa /c), in batches of 100:"
+            $verified = Invoke-Verify -Options '/pa', '/sha1', $thumbprint -Files $firstParty
+            Write-Host "  Embedded signatures (/pa /sha1): $verified of $($firstParty.Count) first-party files verified."
+            $verified = Invoke-Verify -Options '/pa', '/sha1', $thumbprint, '/c', $catalog -Files $firstParty
+            Write-Host "  First-party files against the catalog (/pa /sha1 /c): $verified of $($firstParty.Count) verified."
+            $verified = 0
+            $batches = 0
             for ($i = 0; $i -lt $all.Count; $i += 100) {
-              Invoke-Verify -Options '/pa', '/c', $catalog -Files $all[$i..([Math]::Min($i + 99, $all.Count - 1))]
+              $verified += Invoke-Verify -Options '/pa', '/c', $catalog -Files $all[$i..([Math]::Min($i + 99, $all.Count - 1))]
+              $batches++
             }
+            if ($verified -ne $all.Count) { throw "Only $verified of $($all.Count) files verified against the catalog." }
+            Write-Host "  Every file against the catalog (/pa /c): $verified of $($all.Count) verified, in $batches batches."
             $signature = Get-AuthenticodeSignature -LiteralPath $catalog
             if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Thumbprint -ne $thumbprint) {
               throw "HiveMind.cat: status $($signature.Status), signer $($signature.SignerCertificate.Thumbprint); expected Valid, signed by $thumbprint."
