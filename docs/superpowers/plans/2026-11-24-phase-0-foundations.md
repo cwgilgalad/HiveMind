@@ -1748,7 +1748,7 @@ In the `windows` job:
 - run `budget --out artifacts/benchmarks/budget-report.json`, which is informational, and upload
   the report
 
-- [ ] **Step 4: Record the baseline**
+- [x] **Step 4: Record the baseline**
 
 Push, watch CI, and copy the CI runner's numbers into `docs/benchmarks/phase-0-baseline.md`. The
 table has these columns: environment, keys, values, full scan (s), first result (ms), budget

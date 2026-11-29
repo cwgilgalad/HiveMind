@@ -6,10 +6,11 @@ Phase 0 has to show where HiveMind stands against two of the performance budgets
 
 | Environment | Keys | Values | Full scan (s) | First result (ms) | Budget pass/fail |
 |---|---|---|---|---|---|
-| CI: GitHub-hosted `windows-latest` runner | pending (filled from CI run `<id>`) | | | | |
+| CI: GitHub-hosted `windows-latest` runner, image `windows-2025-vs2026` version 20261123.321 (Windows Server 2025, OS version 10.0.26100, 4 processors), CI run 46219328553 | 555,387 | 964,193 | 29.038 | 46.1 | FAIL (scan over 20 s; first result within 250 ms) |
 | Owner laptop | | | | | |
 
-The owner fills in the last row from a run on their own laptop.
+The CI run also counted 751 inaccessible keys. The owner fills in the last row from a run on their
+own laptop.
 
 ## The budgets
 
