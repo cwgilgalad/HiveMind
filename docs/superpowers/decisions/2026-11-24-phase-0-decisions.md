@@ -780,6 +780,87 @@ The file is updated and committed at every task boundary.
   HiveMind refuse its own peer now and then. If Task 17 doesn't carry item 2, the threat model
   misses a time-of-check gap.
 
+### R62: BenchmarkDotNet 0.15.8 with its default toolchain
+
+- **Decision:** the benchmark harness uses BenchmarkDotNet 0.15.8, the newest stable release. Only
+  0.16.0 previews are newer. It asks for Microsoft.CodeAnalysis.CSharp 4.14.0 or later, and the
+  transitive pinning of R13 lifts that to 5.0.0, so restore raises no NU1109. The default toolchain
+  stays: a local dry run (`--filter * --job Dry`) built the generated project under this repo's
+  locked restore, central package management and warnings-as-errors, ran both `Walk_Fixture`
+  cases and finished in about 32 s. `InProcessEmitToolchain` wasn't needed. CI never runs the
+  switcher, only `self-check` and `budget`.
+- **Why:** a preview would bring its own churn into a dev-only tool, and the default toolchain
+  measures in a separate process, which is the more trustworthy number.
+- **Cost if wrong:** if a later SDK or package update breaks the generated project, the switcher
+  fails locally while CI stays green. The fix then is one line: configure `InProcessEmitToolchain`.
+
+### R63: What "inaccessible" counts, and how the walker handles a changing registry
+
+- **Decision:** accepted as built. `Inaccessible` counts more than the brief's "keys it can't
+  open":
+  - a key the walk listed but couldn't open: access denied, or deleted since the listing;
+  - a key whose subkey or value listing stopped early on an error, such as `ERROR_KEY_DELETED`.
+    That includes the root of a walk, and a key counts once however many of its listings fail;
+  - in `budget`, a top-level key that won't open, such as `HKLM\BCD00000000` without administrator
+    rights.
+  The name of a key that won't open is still searched for the match token, because the listing has
+  already returned it. `ERROR_MORE_DATA` grows the buffer and retries the same index up to 8 times
+  per index. Then that key's listing ends and the key counts as inaccessible, so a value that
+  another process keeps growing can't loop the walk forever. Every key opens with `KEY_READ` and
+  `REG_OPTION_OPEN_LINK`. A link counts as one key with one value and is never followed. The walk
+  uses an explicit stack and per-walk heap buffers, with no recursion and no `stackalloc` inside
+  the walk.
+- **Why:** the live registry changes during a 30-second walk. A count that hides failed listings
+  would overstate coverage. The baseline doc explains each rule, so the totals can be compared
+  with other tools.
+- **Cost if wrong:** totals differ from tools that follow links or retry with more rights. That is
+  documented, not hidden.
+
+### R64: Two small additions to the brief
+
+- **Decision:** accepted as built:
+  - CA1707 is off for `benchmarks/**`, as it already is for `tests/**`, because the brief names the
+    benchmark method `Walk_Fixture`.
+  - The informational budget step has `timeout-minutes: 5`. Before Task 14 the `windows` job took
+    about 3 minutes; with the two benchmark steps it takes about 5 minutes 20 seconds, of its 30.
+- **Why:** both keep the brief's names and keep a hung walk from eating the whole job. The job
+  timeout was not raised.
+- **Cost if wrong:** if a slower runner image ever needs more than 5 minutes for the walk, the step
+  times out and the report says nothing about that run. The build stays green either way.
+
+### R65: The CI runner misses the scan budget, and Phase 1 owns the answer
+
+- **Decision:** the CI row stays as measured: 29.038 s for a full scan against the 20 s budget, and
+  46.1 ms to the first result against 250 ms, on a 4-processor GitHub-hosted Windows Server 2025
+  runner. The result is FAIL, and that is informational in Phase 0. Phase 1, which builds live
+  search, owns the 20-second scan budget. If the owner laptop row also misses it, Phase 1 brings
+  the walk under budget or the spec's budget changes by a recorded decision.
+- **Why:** the spec's budget names a typical Windows 11 machine with 8 cores and an SSD. A hosted
+  runner with half the cores and a build-tool registry isn't that machine. The row is a fixed
+  reference for catching regressions in the walker.
+- **Cost if wrong:** if desktop machines miss the budget too, Phase 1 starts with a known
+  performance gap. Finding that out now, with a baseline in hand, is cheaper than finding it after
+  search ships.
+
+### R66: Dev-only packages and native binaries that Task 12 must account for
+
+- **Decision:** every package in `benchmarks/HiveMind.Benchmarks/packages.lock.json` was checked
+  against its nuspec in the local NuGet cache. All are MIT except the three Win32 metadata packages
+  that CsWin32 already brings to the other CsWin32 projects. Those are under the Windows SDK
+  licence and used at build time only (R41). Two MIT packages declare their licence as a file
+  rather than an expression: `CommandLineParser` 2.9.1 (`License.md`) and
+  `Microsoft.DotNet.PlatformAbstractions` 3.1.6 (`LICENSE.TXT`). Both files are MIT text. Two
+  packages bundle native binaries:
+  - `Microsoft.Diagnostics.Tracing.TraceEvent` 3.1.21: `KernelTraceControl.dll` and `msdia140.dll`
+    for amd64, arm64 and x86;
+  - `Gee.External.Capstone` 2.3.0: Capstone for Windows, Linux and macOS.
+  The benchmarks never ship, and `Publish-HiveMind.ps1` publishes only the app and the broker.
+- **Why:** handoff section 7 sends any dependency outside the allowed licences to the owner. None
+  is outside it. Task 12's licence gate and binary scan still need to know which lock files and
+  folders are dev-only, so they neither flag nor miss these files.
+- **Cost if wrong:** if Task 12 scans every lock file the same way, it flags dev-only packages and
+  needs an exclusion for `benchmarks/`. If it scans only shipped closures, nothing changes.
+
 ## Task log
 
 ### Task 1: Solution skeleton, standards and dev setup (done)
@@ -1321,3 +1402,62 @@ The file is updated and committed at every task boundary.
   - Task 17 takes R61's five items and R59's no-network flag.
   - Task 13 adds R59's SignPath chain check to the release checklist.
   - Whatever calls `Verify` later decides the retry policy (R61).
+
+### Task 14: Benchmark harness and budget baseline (done)
+
+- **Commits**, in R16's order:
+  - `217dd44` "perf: registry enumeration benchmarks and budget baseline". It holds the project,
+    the CI steps, the solution and package changes, and the baseline doc with the CI row pending.
+    It ticks Steps 1, 2, 3 and 5.
+  - `c55ccd7` "docs: record the CI benchmark baseline". It copies the CI numbers into the table and
+    ticks Step 4. The "Owner laptop" row stays empty.
+- **CI:**
+  - [46219328553](https://github.com/cwgilgalad/HiveMind/actions/runs/46219328553) (`217dd44`)
+    is green on every job. `dco` was skipped because there is no PR.
+    - "Benchmark self-check": keys 10100 (expected 10100), values 30000 (expected 30000),
+      inaccessible 0, first match 7.5 ms, PASS.
+    - "Budget check (informational)": 555,387 keys, 964,193 values, 751 inaccessible, full scan
+      29.038 s, first result 46.1 ms, FAIL (R65). The report was uploaded as
+      `windows-budget-report`.
+  - [46219907546](https://github.com/cwgilgalad/HiveMind/actions/runs/46219907546) (`c55ccd7`)
+    is green on every job.
+- **Test-first evidence:** against a stub walker, `self-check` printed keys 0 and values 0 and
+  exited 1 with "self-check FAIL". With the real walker it passed locally, then in CI. The dry
+  switcher run built the generated project, ran both cases and finished in about 32 s, and its
+  `BenchmarkDotNet.Artifacts` folder was deleted (R62). `budget` ran once locally as a read-only
+  smoke test, printed FAIL and exited 0. Its numbers are in no tracked file (R16).
+- **Interruptions:** a usage limit cut the agent off after both commits were pushed and both CI runs
+  were green, but before it wrote its report. The controller inspected the work inline from the
+  diffs, the CI logs and the agent's transcript instead of running the task again.
+- **Licences:** all MIT, apart from three Windows SDK metadata packages already known from CsWin32
+  (R41). Native binaries come with TraceEvent and Capstone, all dev-only (R66).
+- **Deviations from the brief, accepted at inspection:** R62, R63 and R64.
+- **Checked inline:**
+  - The walker uses CsWin32 through `NativeMethods.txt` and never `RegistryKey`. The benchmarks
+    contain no `RegCreate*`, `RegSet*`, `RegDelete*`, `RegSave*`, `RegLoad*`, `RegRestore*`,
+    `RegFlush*` or privilege call. Only the fixture side writes, through TestKit, to a throwaway
+    app hive.
+  - Every subkey opens with `KEY_READ` and `REG_OPTION_OPEN_LINK`. A failed open disposes its
+    handle. Each key is pushed onto the stack before its values are read, so it is closed on every
+    path, cancellation included. The root is never closed by the walk.
+  - With no match token, `RegEnumValueW` gets null type and data pointers and the data buffer is
+    empty, so no value data is read. With a token, only `REG_SZ` data is searched. The data is
+    decoded from an even byte count and trailing nulls are trimmed. Matching is
+    `OrdinalIgnoreCase`.
+  - `budget` starts one stopwatch before the first open, skips `SAM` and `SECURITY`, adds one key
+    per opened top-level key, and takes the first result as the earliest walk start plus that
+    walk's first match. A run with no match can't pass. The JSON field names are the brief's, and
+    the command exits 0 either way.
+  - `self-check` also requires inaccessible 0 and a first match, as the controller notes allowed.
+  - The project is `IsTestProject` false and `IsPackable` false, references CsWin32 with
+    `PrivateAssets="all"` (R41), and has a committed lock file (R6). Its platform attribute copies
+    TestKit and Interop, so CA1416 needs no `NoWarn`.
+  - The `windows-arm64-tests`, `linux-tests` and `dco` jobs are untouched. The arm64 job builds
+    the project and runs none of it.
+  - The baseline doc describes the runner by image, OS version and processor count, never by
+    machine name. Every added line is ASCII. Both commits use the noreply identity.
+- **For later tasks:**
+  - Task 12 takes R66: which lock files and binaries are dev-only.
+  - Phase 1 owns the 20-second scan budget (R65).
+  - The owner fills in the laptop row with
+    `dotnet run -c Release --project benchmarks/HiveMind.Benchmarks -- budget`.
