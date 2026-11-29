@@ -57,7 +57,7 @@
     before Main. The SDK turns redirection on only for PublishSingleFile, inside CreateWinRTRegistration,
     so these two targets set that switch for the length of that one target and then put it back. The
     third fails the build if a later SDK stops producing loadFrom entries, so the shell never ships in a
-    state where it can't start hardened. (That catalog is the SDK's own, used before Windows 11 24H1. Later
+    state where it can't start hardened. (That catalog is the SDK's own, used before Windows 11 24H1, the SDK's name for build 26100. Later
     versions activate through Windows instead; Program.LoadResourceComponent covers the one class XAML needs
     at start on that path.)
   -->

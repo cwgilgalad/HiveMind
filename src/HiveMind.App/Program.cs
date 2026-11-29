@@ -36,7 +36,8 @@ internal static class Program
     /// before XAML starts, so XAML can still activate it once the DLL search is hardened.
     /// </summary>
     /// <remarks>
-    /// From Windows 11 24H1 on, the Windows App SDK leaves the activation of its WinRT classes to Windows,
+    /// From Windows 11 24H1 on (the Windows App SDK's name for build 26100, which ships as Windows 11 24H2 and
+    /// Windows Server 2025), the Windows App SDK leaves the activation of its WinRT classes to Windows,
     /// and Windows loads a component by the bare file name in the app manifest, with
     /// LOAD_WITH_ALTERED_SEARCH_PATH. After ProcessHardening.Apply() that load fails
     /// (ERROR_INVALID_PARAMETER) as soon as the component needs a system DLL that isn't loaded yet, because
