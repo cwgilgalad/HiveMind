@@ -861,6 +861,91 @@ The file is updated and committed at every task boundary.
 - **Cost if wrong:** if Task 12 scans every lock file the same way, it flags dev-only packages and
   needs an exclusion for `benchmarks/`. If it scans only shipped closures, nothing changes.
 
+### R67: The threat model is accepted as built, and later tasks keep its rows current
+
+- **Decision:** `docs/security/threat-model.md` and `ThreatModelPolicyTests` are accepted as built,
+  with four departures from the brief:
+  - The policy test has 32 cases instead of the brief's 7. Each element must have one table with
+    rows S, T, R, I, D and E, six non-empty cells per row and a `spec N.N` citation. Each of the
+    eight abuse cases must have a subsection. Every row marked `<N> (built)` must name a test or a
+    CI step, and the named tests and steps must exist. The file must be ASCII.
+  - The built-row rule matches any `<N> (built)`, not only `0 (built)`, so later phases get the
+    same check.
+  - Element headings are numbered (`E1.`) and capitalised. The test ignores numbering and case.
+  - Checks that land later in Phase 0 are named by the plan's task titles and marked
+    `(Task 12, later in Phase 0)` and the same for Tasks 13 and 15.
+  Tasks 12, 13 and 15 each change their own rows to `0 (built)` and name the real CI step or test
+  in the same commit that adds it. The policy test then checks that the names are real. The wrap-up
+  checks that no `later in Phase 0` marker is left.
+- **Why:** the stricter test makes the document's central claim checkable: a mitigation marked
+  built has a check, and that check exists. A table that only exists can't promise that.
+- **Cost if wrong:** renaming a test or a CI step now fails the policy test until the threat model
+  is updated. That is intended, and the error names the missing check.
+
+### R68: Dependabot version updates are on by the spec's choice, correcting R46
+
+- **Decision:** `.github/dependabot.yml` stays as Task 2 wrote it: weekly NuGet updates, with minor
+  and patch grouped, and weekly GitHub Actions updates. R46's line "Routine version updates stay
+  off" described only the settings page, and it was wrong about the outcome. GitHub reads
+  `dependabot.yml` from the default branch, so version-update pull requests start when this file
+  reaches `main`. None has been opened yet. Threat model OR27 now points here and keeps only its
+  other half: re-checking the repository settings at each phase wrap-up.
+- **Why:** spec 12.3 lists Dependabot with the locked package versions, and the plan's Task 2
+  creates this file. The spec and the plan win over a summary line in a ruling. Grouped updates
+  arrive as pull requests that pass the same required checks as any other change.
+- **Cost if wrong:** a weekly pull request or two to review or close. If the owner doesn't want
+  them, deleting the file or narrowing its schedule turns them off. Security updates are unaffected
+  either way.
+
+### R69: The threat model's open questions go to Phase 1 or the owner, not into Phase 0
+
+- **Decision:** Phase 0 adds no code for the threat model's open risks. Three need a person's
+  call, and they go on the wrap-up's owner list:
+  - **CodeQL (OR26):** spec 12.3 lists it among the pull request checks, and no Phase 0 task adds
+    it. GitHub's default setup is a repository setting, which handoff section 7 reserves for the
+    owner. The alternative is a workflow file in a later task.
+  - **No elevation from a user-writable folder (OR1):** the threat model recommends that the broker
+    never start from a folder that fails an admin-only ACL check. That changes portable mode
+    (UX-09) and spec 6.6's one-prompt flow, so the owner confirms it when Phase 1 starts.
+  - **Environment settings reaching the broker (OR4):** the spec is silent. Phase 1 decides,
+    starting from the proposal to turn off startup hooks in the broker.
+  Spec 8.1's table still says System32 only, while R39 also keeps the application folder. The
+  threat model follows R39 and says so. The spec text is left for Phase 1, which owns the launch
+  path.
+- **Why:** none of these is reachable on the branch. Nothing launches the broker, and there is no
+  pipe. Each one changes a product decision, not a Phase 0 check.
+- **Cost if wrong:** if CodeQL should have been in Phase 0, it's one small task later. The
+  repository is public, so code scanning costs nothing to turn on.
+
+### R70: The owner approves ten licence overrides for Task 12
+
+- **Decision:** asked first, as handoff section 7 requires, the owner approved overrides for every
+  package in the shipped projects' closures (App, Broker, Core, Interop) that lacks an allowed SPDX
+  expression. Each entry is pinned to the exact version, so every update is reviewed again:
+  - **Ships, unused:** `Microsoft.Web.WebView2` 1.0.3719.77. The nuspec declares a licence file,
+    `LICENSE.txt`, which is BSD-3-Clause text. One native file reaches the publish output,
+    `runtimes/win-x64/native/WebView2Loader.dll`. Nothing in HiveMind uses it (R54). The owner
+    chose to keep it rather than try to strip it from the publish, which risks breaking WinUI at
+    run time.
+  - **Build time only, under the Windows SDK licence; nothing ships:**
+    - `Microsoft.Windows.SDK.BuildTools` 10.0.26100.4654
+    - `Microsoft.Windows.SDK.BuildTools.MSIX` 1.7.251221100
+    - `Microsoft.Windows.SDK.Win32Docs` 0.1.42-alpha
+    - `Microsoft.Windows.SDK.Win32Metadata` 71.0.45-preview
+    - `Microsoft.Windows.WDK.Win32Metadata` 0.13.25-experimental
+    The last three come with CsWin32 (R41). The first two come with the Windows App SDK (R54).
+  - **Ships, under the Microsoft Windows App SDK licence, which allows redistribution:**
+    `Microsoft.WindowsAppSDK.Base`, `.Foundation`, `.InteractiveExperiences` and `.WinUI`, all
+    2.7.0. The spec's choice of WinUI 3 requires them.
+  This answers threat model OR29: Task 12 marks WebView2's licence settled and leaves it in the
+  publish. The benchmarks are dev-only (R66), so their packages are outside the gate.
+- **Why:** each package declares a licence file or a URL instead of an SPDX expression, so a
+  strict gate can't pass it without a reviewed entry. The three groups differ in what reaches users,
+  and each justification says which group the package is in.
+- **Cost if wrong:** if a Microsoft licence term turns out to conflict with Apache-2.0
+  distribution, the affected packages need replacing. For the Windows App SDK that would mean
+  revisiting the spec's UI framework.
+
 ## Task log
 
 ### Task 1: Solution skeleton, standards and dev setup (done)
@@ -1461,3 +1546,41 @@ The file is updated and committed at every task boundary.
   - Phase 1 owns the 20-second scan budget (R65).
   - The owner fills in the laptop row with
     `dotnet run -c Release --project benchmarks/HiveMind.Benchmarks -- budget`.
+
+### Task 17: STRIDE threat model (done)
+
+- **Commit:** `3b618cb` "docs(security): STRIDE threat model". It adds
+  `docs/security/threat-model.md` and `ThreatModelPolicyTests`, and ticks the plan's Task 17
+  steps.
+- **CI:** [46278898746](https://github.com/cwgilgalad/HiveMind/actions/runs/46278898746) is green
+  on every job. `dco` was skipped because there is no PR. The decisions commit before it, `7d0a37f`,
+  was also green on every job.
+- **Test-first evidence:** the brief's 7 cases failed first with `DirectoryNotFoundException`,
+  because `docs/security/` didn't exist yet. The stricter 32 failed the same way, then all 32
+  passed. The first green attempt caught an example step name in the preamble that wasn't a real
+  CI step, and the preamble was reworded.
+- **Local run:** 173 passed and 9 skipped. The skips are the 7 trust-fixture tests that need dev
+  certificates in a store, which R5 keeps in CI, and the 2 publish-folder UI tests.
+- **Deviations from the brief, accepted at inspection:** R67.
+- **Checked inline:**
+  - All 13 elements have the six STRIDE rows. The only N/A row, E5 R, gives its reason.
+  - R61's five items are all there. Item 2, verify-then-launch, is OR1 with a detailed answer:
+    accept the gap for Program Files and MSIX after a resolved-path ACL and reparse-point check,
+    and never elevate from a user-writable folder.
+  - The eight abuse cases name their attacker, what stops them, and who owns the residual risk.
+  - Thirty open risks, each with a source and an owner. OR13 carries R36's missing faulted-writer
+    test to Phase 1. OR14 carries R59's clean-machine check to Task 13. OR30 is R44's OWNER-TODO
+    rule.
+  - The two data-flow diagrams are ASCII and mark trust boundaries TB1 to TB8.
+  - The test and CI step names are checked by the test itself. Facts spot-checked: exit code 3 for
+    a hardening failure, the 600,000-iteration minimum, and the CI workflow's permissions.
+  - The document is public and holds no working exploit, names, user paths or machine names.
+    Both files are ASCII. The commit uses the noreply identity.
+- **The agent's concerns, ruled on:** R68 (Dependabot) and R69 (CodeQL, portable-mode elevation,
+  environment settings reaching the broker).
+- **Changed at inspection:** OR27's plan now points at R68.
+- **For later tasks:**
+  - Tasks 12, 13 and 15 change their own rows to `0 (built)` and name their real CI steps (R67).
+  - Task 12 settles OR29 (R70).
+  - Task 13 puts OR14's clean-machine check on the release checklist.
+  - The wrap-up confirms that no `later in Phase 0` marker is left.
