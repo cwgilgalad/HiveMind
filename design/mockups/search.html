@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Search: tls - HiveMind mockup</title>
+<link rel="stylesheet" href="styles.css">
+<script src="app.js"></script>
+</head>
+<body data-page="search" data-crumbs="Computer|Search: tls">
+<div class="app" id="app">
+  <header class="titlebar" id="titlebar"></header>
+  <div class="menubar" id="menubar"></div>
+  <div class="addr" id="addr"></div>
+  <div class="main">
+    <nav class="nav" aria-label="Registry tree">
+      <ul class="tree" id="tree" role="tree" aria-label="Registry"></ul>
+    </nav>
+
+    <main class="centre" aria-labelledby="search-h">
+      <h1 class="vh" id="search-h">Search everything</h1>
+      <div class="qbar" role="search" aria-label="Search everything">
+        <div class="qbox"><i data-i="search"></i><input id="q" type="search" value="tls" aria-label="Search everything" autocomplete="off"></div>
+        <span class="chip"><button type="button" class="chip-main" data-a="Edit filter: in HKLM\SYSTEM"
+            data-tip="Only keys under HKLM\SYSTEM. Click to change the scope.">in: HKLM\SYSTEM</button><button type="button" class="chip-x" data-act="chipX"
+            aria-label="Remove filter in: HKLM\SYSTEM" data-tip="Remove filter"><i data-i="x"></i></button></span>
+        <span class="chip"><button type="button" class="chip-main" data-a="Edit filter: type dword"
+            data-tip="Only REG_DWORD values. Click to pick other types.">type: dword</button><button type="button" class="chip-x" data-act="chipX"
+            aria-label="Remove filter type: dword" data-tip="Remove filter"><i data-i="x"></i></button></span>
+        <span class="chip"><button type="button" class="chip-main" data-a="Edit filter: modified last 30 days"
+            data-tip="Only keys written in the last 30 days, by last write time. Click to change the range.">modified: last 30 days</button><button type="button" class="chip-x" data-act="chipX"
+            aria-label="Remove filter modified: last 30 days" data-tip="Remove filter"><i data-i="x"></i></button></span>
+        <span class="grow"></span>
+        <button type="button" class="btn btn-sm" data-a="Save search"
+          data-tip="Save this search. It becomes a smart folder in the navigation pane."><i data-i="star"></i>Save</button>
+        <button type="button" class="btn-icon" aria-label="More search options" data-a="More search options"
+          data-tip="More search options"><i data-i="more"></i></button>
+      </div>
+
+      <div class="results">
+        <div class="infobar">
+          <i data-i="med"></i>
+          <p><span class="vh">Warning: </span>37 keys were skipped because access was denied, so results may be incomplete.</p>
+          <button type="button" class="btn btn-sm" id="why-btn" data-act="whyToggle" aria-expanded="false" aria-controls="why">Why was this denied?</button>
+          <button type="button" class="btn-icon" data-act="dismissInfo" aria-label="Dismiss" data-tip="Dismiss"><i data-i="x"></i></button>
+        </div>
+        <div class="why" id="why" tabindex="-1" hidden>
+          <h3>Why was this denied?</h3>
+          <p>HKLM\SYSTEM\CurrentControlSet\Services\ContosoAgent\Secure and 36 keys like it allow reading only by SYSTEM and Administrators.</p>
+          <dl class="kv">
+            <dt>Cause</dt><dd>Permissions. The key's access list does not include you.</dd>
+            <dt>Who can read</dt><dd>SYSTEM, Administrators</dd>
+            <dt>Who can write</dt><dd>SYSTEM</dd>
+            <dt>Your session</dt><dd>Standard user, medium integrity</dd>
+            <dt>Next step</dt><dd>Search again as admin to include these keys. Nothing is changed.</dd>
+          </dl>
+          <div class="btns">
+            <button type="button" class="btn btn-sm" data-a="Search again as admin"><i data-i="shield"></i>Search again as admin</button>
+            <button type="button" class="btn btn-sm" data-a="Copy details"><i data-i="copy"></i>Copy details</button>
+            <button type="button" class="btn btn-sm" data-a="Permissions...">Permissions...</button>
+          </div>
+        </div>
+
+        <section class="res" aria-labelledby="h-settings">
+          <div class="sec-h"><h2 id="h-settings">Settings</h2><span class="muted">(from policy templates and knowledge packs)</span></div>
+          <div class="grid" role="grid" aria-labelledby="h-settings" style="--cols: minmax(0, 1.25fr) minmax(0, 1.2fr) 120px 96px">
+            <div class="row head" role="row">
+              <span role="columnheader">Setting</span><span role="columnheader">Meaning</span><span role="columnheader">Current</span><span role="columnheader">Risk</span>
+            </div>
+            <div class="row r" role="row" tabindex="-1" aria-selected="true" data-name="SCHANNEL TLS 1.0 Server Enabled">
+              <span role="gridcell">SCHANNEL &gt; Protocols &gt; TLS 1.0 &gt; Server &gt; Enabled</span>
+              <span role="gridcell">"Allows inbound TLS 1.0"</span>
+              <span role="gridcell" class="mono">0 (off)</span>
+              <span role="gridcell" class="cell-flex risk high"><i data-i="high"></i>High</span>
+            </div>
+            <div class="row r" role="row" tabindex="-1" data-name="SSL Cipher Suite Order (policy)">
+              <span role="gridcell">SSL Cipher Suite Order (policy)</span>
+              <span role="gridcell">Computer &gt; Admin Templates &gt; Network &gt; SSL Configuration Settings</span>
+              <span role="gridcell">Not configured</span>
+              <span role="gridcell" class="cell-flex risk high"><i data-i="high"></i>High</span>
+            </div>
+            <div class="row r ghost" role="row" tabindex="-1" data-act="ghost" data-name="DisabledByDefault"
+              data-tip="Known but not set: the built-in Server pack documents it. One click stages it as 1, so TLS 1.0 stays off unless an app asks.">
+              <span role="gridcell" class="cell-flex"><span class="gi"><i data-i="ghost"></i><span class="gt">... &gt; TLS 1.0 &gt; Server &gt; DisabledByDefault</span></span></span>
+              <span role="gridcell">"Keeps inbound TLS 1.0 off by default"</span>
+              <span role="gridcell" class="cell-flex"><span>(not set)</span><span class="vh">, suggested setting</span><span class="stg">Staged: 1</span></span>
+              <span role="gridcell" class="cell-flex risk high"><i data-i="high"></i>High</span>
+            </div>
+          </div>
+        </section>
+
+        <section class="res" aria-labelledby="h-keys">
+          <div class="sec-h">
+            <h2 id="h-keys">Keys and values</h2>
+            <span class="live">
+              <span class="counter" id="count" tabindex="0"
+                data-tip="Results stream in as the scan runs. The list stays usable, and you can search within results.">1,284</span>
+              <span>found -</span><span id="scan">scanning HKU...</span>
+              <span class="pb" role="progressbar" aria-label="Scan progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="63"><span id="pbar" style="transform: scaleX(.63)"></span></span>
+              <span id="pct">63%</span>
+              <button type="button" class="btn btn-sm" id="stop" data-act="stop"
+                data-tip="Stop the scan. Results found so far stay on screen."><i data-i="stop"></i><span id="stop-t">Stop</span></button>
+            </span>
+          </div>
+          <div class="grid" role="grid" aria-labelledby="h-keys" style="--cols: minmax(0, 1.6fr) minmax(0, 1fr) 130px">
+            <div class="row head" role="row">
+              <span role="columnheader">Key</span><span role="columnheader">Value</span><span role="columnheader">Modified</span>
+            </div>
+            <div class="row r" role="row" tabindex="-1" data-name="TLS 1.0\Server">
+              <span role="gridcell"><span class="path-ellip">HKLM\...\</span>SCHANNEL\Protocols\TLS 1.0\Server</span>
+              <span role="gridcell" class="mono">Enabled = 0</span><span role="gridcell">2 days ago</span>
+            </div>
+            <div class="row r" role="row" tabindex="-1" data-name="TLS 1.1\Server">
+              <span role="gridcell"><span class="path-ellip">HKLM\...\</span>SCHANNEL\Protocols\TLS 1.1\Server</span>
+              <span role="gridcell" class="mono">Enabled = 0</span><span role="gridcell">2 days ago</span>
+            </div>
+            <div class="row r" role="row" tabindex="-1" data-name="TLS 1.0\Client">
+              <span role="gridcell"><span class="path-ellip">HKLM\...\</span>SCHANNEL\Protocols\TLS 1.0\Client</span>
+              <span role="gridcell" class="mono">Enabled = 0</span><span role="gridcell">2 days ago</span>
+            </div>
+            <div class="row r" role="row" tabindex="-1" data-name="TLS 1.2\Server">
+              <span role="gridcell"><span class="path-ellip">HKLM\...\</span>SCHANNEL\Protocols\TLS 1.2\Server</span>
+              <span role="gridcell" class="mono">Enabled = 1</span><span role="gridcell">9 days ago</span>
+            </div>
+            <div class="row r" role="row" tabindex="-1" data-name="TLS 1.2\Client">
+              <span role="gridcell"><span class="path-ellip">HKLM\...\</span>SCHANNEL\Protocols\TLS 1.2\Client</span>
+              <span role="gridcell" class="mono">DisabledByDefault = 0</span><span role="gridcell">9 days ago</span>
+            </div>
+            <div class="row r" role="row" tabindex="-1" data-name="HTTP\Parameters">
+              <span role="gridcell"><span class="path-ellip">HKLM\...\</span>Services\HTTP\Parameters</span>
+              <span role="gridcell" class="mono">EnableHttp2Tls = 1</span><span role="gridcell">3 weeks ago</span>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <div class="bulk" role="toolbar" aria-label="Bulk actions">
+        <button type="button" class="btn btn-sm" data-a="Select all">Select all</button>
+        <button type="button" class="btn btn-sm" data-a="Export...">Export...</button>
+        <button type="button" class="btn btn-sm" data-a="Replace...">Replace...</button>
+        <button type="button" class="btn btn-sm" data-a="Delete...">Delete...</button>
+        <span class="muted">all of these go to Pending</span>
+      </div>
+    </main>
+
+    <aside class="insp" id="insp" aria-label="Inspector: preview of the selected result">
+      <div class="ih">
+        <h2>Enabled</h2>
+        <p class="sub">Allows inbound TLS 1.0</p>
+        <p class="mono">REG_DWORD &middot; 0x00000000 (0) = Disabled</p>
+      </div>
+      <section class="isec" aria-labelledby="h-swhat">
+        <h3 id="h-swhat">What it does</h3>
+        <p>Turns TLS 1.0 on or off for connections this machine accepts, such as a web server or Remote Desktop.</p>
+        <div class="chips">
+          <button type="button" class="src" data-a="Open source: Pack: Built-in Server"
+            data-tip="From the built-in Server pack, which cites public Windows documentation. Click to open the source.">
+            <i data-i="note"></i>Pack: Built-in Server</button>
+        </div>
+      </section>
+      <section class="isec" aria-labelledby="h-svals">
+        <h3 id="h-svals">Allowed values</h3>
+        <div class="vals" role="group" aria-labelledby="h-svals">
+          <button type="button" class="v cur" data-a="Stage Enabled = 0" aria-current="true"><span>0 = Disabled (current)</span></button>
+          <button type="button" class="v" data-a="Stage Enabled = 1"><span>1 = Enabled</span><span class="va">Stage</span></button>
+          <p class="v note">Not set: Windows uses its own default for this version.</p>
+        </div>
+      </section>
+      <section class="isec" aria-labelledby="h-srisk">
+        <h3 id="h-srisk">Risk and effect</h3>
+        <button type="button" class="risk high" data-a="Risk details"
+          data-tip="High: Schannel. Apply asks for explicit confirmation and shows this reason.">
+          <i data-i="high"></i>Risk: high</button>
+        <p class="reason">Turning it on weakens inbound connections. Turning it off can lock out old clients.</p>
+        <p class="effect"><i data-i="clock"></i><span>Takes effect after a reboot</span></p>
+      </section>
+      <section class="isec" aria-label="Actions">
+        <div class="chips">
+          <button type="button" class="btn btn-sm" data-a="Open key"><i data-i="folder"></i>Open key</button>
+          <button type="button" class="btn btn-sm" data-a="Copy path"><i data-i="copy"></i>Copy path</button>
+        </div>
+      </section>
+    </aside>
+  </div>
+  <footer class="status" id="status"></footer>
+</div>
+</body>
+</html>

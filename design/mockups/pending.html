@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pending changes - HiveMind mockup</title>
+<link rel="stylesheet" href="styles.css">
+<script src="app.js"></script>
+</head>
+<body data-page="pending" data-crumbs="Computer|Pending changes">
+<div class="app" id="app">
+  <header class="titlebar" id="titlebar"></header>
+  <div class="menubar" id="menubar"></div>
+  <div class="addr" id="addr"></div>
+  <div class="main">
+    <nav class="nav" aria-label="Registry tree">
+      <ul class="tree" id="tree" role="tree" aria-label="Registry"></ul>
+    </nav>
+
+    <main class="review" aria-labelledby="rv-h">
+      <div class="rv-head">
+        <h1 id="rv-h">Pending changes (3)</h1>
+        <span class="muted">Staged edits. Nothing is written until you apply.</span>
+        <span class="grow"></span>
+        <a class="btn btn-sm" href="index.html"><i data-i="back"></i>Back to W32Time</a>
+      </div>
+
+      <div class="rv-body" id="rv-body">
+        <table class="diff">
+          <caption class="vh">Three staged changes, one changeset</caption>
+          <thead>
+            <tr><th scope="col">Change</th><th scope="col">Key</th><th scope="col">Value</th><th scope="col">Before &rarr; after</th><th scope="col">Risk</th><th scope="col">Admin</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><span class="dk ch"><i data-i="tilde"></i>Changed</span></td>
+              <td class="mono">HKLM\SYSTEM\...\Services\W32Time</td>
+              <td class="mono">Start</td>
+              <td><span>3 (Manual) &rarr; 2 (Automatic)</span><br><span class="mono muted">0x00000003 &rarr; 0x00000002</span></td>
+              <td><button type="button" class="risk med" data-a="Risk details: Start"
+                data-tip="Medium: a service start type. Flagged here for review. It needs no extra confirmation at apply.">
+                <i data-i="med"></i>Medium</button></td>
+              <td><span class="adm"><i data-i="shield"></i>Needs admin</span></td>
+            </tr>
+            <tr>
+              <td><span class="dk add"><i data-i="plus"></i>Added</span></td>
+              <td class="mono">HKCU\...\Explorer\Advanced</td>
+              <td class="mono">HideFileExt</td>
+              <td><span>(new) &rarr; 0</span><br><span class="mono muted">0x00000000</span></td>
+              <td><button type="button" class="risk low" data-a="Risk details: HideFileExt"
+                data-tip="Low: your own Explorer preference. Nothing beyond staging.">
+                <i data-i="low"></i>Low</button></td>
+              <td><span class="adm">Not needed</span></td>
+            </tr>
+            <tr>
+              <td><span class="dk del"><i data-i="min"></i>Deleted</span></td>
+              <td class="mono">HKLM\SOFTWARE\Contoso\Legacy</td>
+              <td><button type="button" class="disc" data-act="disc" aria-expanded="true" aria-controls="legacy-vals"><i data-i="chev"></i>key + 14 values</button></td>
+              <td><span>Key and all 14 values &rarr; removed</span></td>
+              <td><button type="button" class="risk low" data-a="Risk details: Legacy"
+                data-tip="Low: an app key outside system paths. The deleted content stays in History, so a revert puts it back.">
+                <i data-i="low"></i>Low</button></td>
+              <td><span class="adm">Not needed (this key lets Users write)</span></td>
+            </tr>
+            <tr class="sub-row" id="legacy-vals">
+              <td></td>
+              <td colspan="5">
+                <table class="mini">
+                  <caption class="vh">The 14 values deleted with HKLM\SOFTWARE\Contoso\Legacy</caption>
+                  <tbody>
+                    <tr><td class="mono">Version</td><td class="mono">"4.2.0"</td><td class="mono">Server</td><td class="mono">"APP-0007"</td></tr>
+                    <tr><td class="mono">InstallDir</td><td class="mono">"C:\Program Files\Contoso\Legacy"</td><td class="mono">Port</td><td class="mono">8443 (0x000020FB)</td></tr>
+                    <tr><td class="mono">LogLevel</td><td class="mono">2 (0x00000002)</td><td class="mono">Retries</td><td class="mono">3 (0x00000003)</td></tr>
+                    <tr><td class="mono">AutoUpdate</td><td class="mono">0 (0x00000000)</td><td class="mono">TimeoutSec</td><td class="mono">30 (0x0000001E)</td></tr>
+                    <tr><td class="mono">Channel</td><td class="mono">"stable"</td><td class="mono">Features</td><td class="mono">Reports | Export (multi-string)</td></tr>
+                    <tr><td class="mono">LastCheck</td><td class="mono">"2026-11-02"</td><td class="mono">Cache</td><td class="mono">01 00 00 00 7f 2a ... (64 bytes)</td></tr>
+                    <tr><td class="mono">Theme</td><td class="mono">"light"</td><td class="mono">Licensed</td><td class="mono">1 (0x00000001)</td></tr>
+                  </tbody>
+                </table>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div class="note-row">
+          <label for="note">Note / ticket</label>
+          <input class="field" id="note" type="text" value="CHG-1042 enable time sync autostart" autocomplete="off">
+        </div>
+      </div>
+
+      <div class="rv-foot" id="rv-foot">
+        <p><i data-i="shield"></i><span>1 change needs admin rights.</span></p>
+        <button type="button" class="btn" data-a="Discard">Discard</button>
+        <button type="button" class="btn" data-a="Save as file">Save as file</button>
+        <button type="button" class="btn btn-primary" id="apply" data-act="apply"
+          data-tip="Write all 3 changes as one changeset. Windows asks once for admin rights, then HiveMind keeps them 5 minutes.">
+          <i data-i="shield"></i>Apply (admin)</button>
+      </div>
+
+      <div class="done" id="done" tabindex="-1" aria-labelledby="done-h" hidden>
+        <h2 id="done-h">Applied 3 changes</h2>
+        <p>Changeset CHG-1042 is in History, where you can revert it. Admin rights stay for 5 minutes, then drop by themselves.</p>
+        <div class="btns">
+          <button type="button" class="btn" data-act="drop"><i data-i="shield"></i>Drop admin rights</button>
+          <a class="btn" href="index.html#history"><i data-i="clock"></i>Open History</a>
+          <a class="btn" href="index.html"><i data-i="back"></i>Back to W32Time</a>
+        </div>
+      </div>
+    </main>
+  </div>
+  <footer class="status" id="status"></footer>
+</div>
+</body>
+</html>

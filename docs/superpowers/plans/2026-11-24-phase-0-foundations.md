@@ -2027,9 +2027,9 @@ git commit -m "docs(security): STRIDE threat model"
   questionnaire on a 5-point scale (credit: SUS by John Brooke, 1986).
 - **Results go in** `docs/ux/usability-results.md`, which the owner writes.
 
-- [ ] **Step 1: Write the mockup files** per the requirements
+- [x] **Step 1: Write the mockup files** per the requirements
 
-- [ ] **Step 2: Write `screenshot.cjs`**
+- [x] **Step 2: Write `screenshot.cjs`**
 
 It's CommonJS, so `require('playwright')` resolves the preinstalled copy. It uses
 `chromium.launch()`, viewport 1440×900 and `deviceScaleFactor: 2`. For each page in light and dark
@@ -2037,14 +2037,14 @@ color schemes, it fails if anything is logged to the console as an error, and wr
 `screenshots/<page>-<scheme>.png`. The README says the owner can simply open the HTML files;
 Playwright is only for generating screenshots.
 
-- [ ] **Step 3: Generate the screenshots to verify**
+- [x] **Step 3: Generate the screenshots to verify**
 
 Run: `node design/mockups/screenshot.cjs`
 Expected: 6 PNGs created and no console errors. Inspect each one against §6.2–6.5.
 
-- [ ] **Step 4: Write `docs/ux/usability-test-plan.md`**
+- [x] **Step 4: Write `docs/ux/usability-test-plan.md`**
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add design/mockups docs/ux
