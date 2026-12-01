@@ -7,6 +7,8 @@
     <SelfContained>true</SelfContained>
     <RuntimeIdentifiers>win-x64;win-arm64</RuntimeIdentifiers>
     <Platforms>x64;ARM64</Platforms>
+    <!-- Precompiled on publish, as the app is, so the broker starts without waiting on the JIT (spec section 12.1). -->
+    <PublishReadyToRun>true</PublishReadyToRun>
   </PropertyGroup>
 
   <!--
