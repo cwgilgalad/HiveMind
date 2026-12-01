@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!--
+      The licence gate (spec section 8.3): checks the shipped projects' package licences, writes the
+      third-party notices and scans publish folders for forbidden binaries. A dev-only tool: CI runs
+      it, and nothing from it ships.
+    -->
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+</Project>

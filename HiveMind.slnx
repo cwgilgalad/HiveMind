@@ -1,0 +1,26 @@
+<Solution>
+  <Folder Name="/benchmarks/">
+    <Project Path="benchmarks/HiveMind.Benchmarks/HiveMind.Benchmarks.csproj" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/HiveMind.Analyzers/HiveMind.Analyzers.csproj" />
+    <Project Path="src/HiveMind.App/HiveMind.App.csproj" />
+    <Project Path="src/HiveMind.Broker/HiveMind.Broker.csproj" />
+    <Project Path="src/HiveMind.Core/HiveMind.Core.csproj" />
+    <Project Path="src/HiveMind.Interop/HiveMind.Interop.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Fixtures/TrustProbe/TrustProbe.csproj" />
+    <Project Path="tests/HiveMind.Analyzers.Tests/HiveMind.Analyzers.Tests.csproj" />
+    <Project Path="tests/HiveMind.App.UITests/HiveMind.App.UITests.csproj" />
+    <Project Path="tests/HiveMind.Core.Tests/HiveMind.Core.Tests.csproj" />
+    <Project Path="tests/HiveMind.Interop.Tests/HiveMind.Interop.Tests.csproj" />
+    <Project Path="tests/HiveMind.LicenseGate.Tests/HiveMind.LicenseGate.Tests.csproj" />
+    <Project Path="tests/HiveMind.Policy.Tests/HiveMind.Policy.Tests.csproj" />
+    <Project Path="tests/HiveMind.Testing/HiveMind.Testing.csproj" />
+    <Project Path="tests/HiveMind.TestKit/HiveMind.TestKit.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/HiveMind.LicenseGate/HiveMind.LicenseGate.csproj" />
+  </Folder>
+</Solution>

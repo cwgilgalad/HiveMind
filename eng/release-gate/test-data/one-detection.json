@@ -1,0 +1,9 @@
+[
+  {
+    "time": "2026-11-30T12:00:00.0000000Z",
+    "threat": "Test:Synthetic",
+    "resources": [
+      "file:_C:\\ReleaseGate\\win-x64\\HiveMind.exe"
+    ]
+  }
+]

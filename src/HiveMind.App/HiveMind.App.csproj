@@ -1,0 +1,80 @@
+<Project Sdk="Microsoft.NET.Sdk" TreatAsLocalProperty="Platform">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>HiveMind</AssemblyName>
+    <RootNamespace>HiveMind.App</RootNamespace>
+    <TargetFramework>net10.0-windows10.0.26100.0</TargetFramework>
+    <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <UseWinUI>true</UseWinUI>
+    <WindowsPackageType>None</WindowsPackageType>
+    <!--
+      The Windows App SDK's build tooling (no MSIX is made, WindowsPackageType is None). Without it,
+      dotnet publish leaves out HiveMind.pri and the compiled XAML, and the shell can't start.
+    -->
+    <EnableMsixTooling>true</EnableMsixTooling>
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <SelfContained>true</SelfContained>
+    <RuntimeIdentifiers>win-x64;win-arm64</RuntimeIdentifiers>
+    <Platforms>x64;ARM64</Platforms>
+    <!-- Program.Main replaces the generated one, so ProcessHardening.Apply() runs first. -->
+    <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
+    <PublishReadyToRun>true</PublishReadyToRun>
+  </PropertyGroup>
+
+  <!--
+    The platform follows a given runtime identifier (dotnet publish -r), so the Windows App SDK copies
+    the right native files. A plain build (no platform, or the solution's Any CPU, which is why Platform
+    is a local property) builds for x64. A self-contained build needs a runtime identifier, so without
+    one it follows the platform.
+  -->
+  <PropertyGroup>
+    <Platform Condition="'$(RuntimeIdentifier)' == 'win-x64'">x64</Platform>
+    <Platform Condition="'$(RuntimeIdentifier)' == 'win-arm64'">ARM64</Platform>
+    <Platform Condition="'$(Platform)' == '' or '$(Platform)' == 'AnyCPU' or '$(Platform)' == 'Any CPU'">x64</Platform>
+    <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == '' and '$(Platform)' == 'ARM64'">win-arm64</RuntimeIdentifier>
+    <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == ''">win-x64</RuntimeIdentifier>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- WinUI 3 alone, not the Microsoft.WindowsAppSDK metapackage, which also brings AI, ML, Widgets and Search. -->
+    <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\HiveMind.Core\HiveMind.Core.csproj" />
+    <ProjectReference Include="..\HiveMind.Interop\HiveMind.Interop.csproj" />
+  </ItemGroup>
+
+  <!--
+    The Windows App SDK names its WinRT component DLLs in the app manifest. By default it gives only the
+    file name, and its activation catalog then calls LoadLibraryExW(name, LOAD_WITH_ALTERED_SEARCH_PATH).
+    Once ProcessHardening.Apply() has called SetDefaultDllDirectories, Windows rejects that call for a
+    relative name (ERROR_INVALID_PARAMETER) and the shell fails fast at start (0xC000027B). The SDK's
+    DLL redirection writes loadFrom="%MICROSOFT_WINDOWSAPPRUNTIME_BASE_DIRECTORY%name" instead: an
+    absolute path in the app's own folder, which the SDK's module initializer stamps for this process
+    before Main. The SDK turns redirection on only for PublishSingleFile, inside CreateWinRTRegistration,
+    so these two targets set that switch for the length of that one target and then put it back. The
+    third fails the build if a later SDK stops producing loadFrom entries, so the shell never ships in a
+    state where it can't start hardened. (That catalog is the SDK's own, used before Windows 11 24H1, the SDK's name for build 26100. Later
+    versions activate through Windows instead; Program.LoadResourceComponent covers the one class XAML needs
+    at start on that path.)
+  -->
+  <Target Name="HiveMindRedirectWindowsAppSdkDlls" BeforeTargets="CreateWinRTRegistration">
+    <PropertyGroup>
+      <_HiveMindPublishSingleFile>$(PublishSingleFile)</_HiveMindPublishSingleFile>
+      <PublishSingleFile>true</PublishSingleFile>
+    </PropertyGroup>
+  </Target>
+  <Target Name="HiveMindRestorePublishSingleFile" AfterTargets="CreateWinRTRegistration">
+    <PropertyGroup>
+      <PublishSingleFile>$(_HiveMindPublishSingleFile)</PublishSingleFile>
+    </PropertyGroup>
+  </Target>
+  <Target Name="HiveMindCheckDllRedirection" BeforeTargets="CoreCompile">
+    <Error Condition="!Exists('$(ApplicationManifest)') or !$([System.IO.File]::ReadAllText('$(ApplicationManifest)').Contains('loadFrom='))"
+           Text="The merged app manifest ($(ApplicationManifest)) has no loadFrom entries, so the Windows App SDK would load its DLLs by relative name and the hardened shell would fail at start. Check HiveMindRedirectWindowsAppSdkDlls against the SDK's CreateWinRTRegistration target." />
+  </Target>
+
+</Project>

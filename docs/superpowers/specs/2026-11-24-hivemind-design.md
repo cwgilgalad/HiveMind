@@ -186,6 +186,7 @@ Same process model, with a WPF UI layer.
 +-------------------------------------------------------------------------------------+
 | [HM] | W32Time  x | Search: tls  x | +                                   _  []  X   |  tabs in a Mica title bar
 +-------------------------------------------------------------------------------------+
+| File  Edit  View  Go  Favorites  Tools  Help                                        |  menu bar
 | <  >  ^  (R)  Computer > HKLM > SYSTEM > CurrentControlSet > Services > W32Time  v   |  breadcrumbs; type or paste
 |                                                     [ Search everything   Ctrl+K ]  |  any path format
 +-----------------+--------------------------------------------+----------------------+
@@ -206,6 +207,17 @@ Same process model, with a WPF UI layer.
 +-------------------------------------------------------------------------------------+
 ```
 
+- **Top:** the menu bar, on its own row under the tab title bar (owner request, ruling R71). Menus,
+  in order: File, Edit, View, Go, Favorites, Tools, Help. Every command in the 6.8 keyboard table and
+  every user-facing feature in 6.2 to 6.7 and 6.11 is reachable from a menu, with its shortcut shown.
+  regedit's commands stay in regedit's menus (File: import, export, load and unload hive, network
+  registry; Edit: New, Permissions, Delete, Rename, Find, Find next; View: Refresh; Favorites: add and
+  remove). Families are submenus: New, Copy path as, Export as, Theme, Density, Registry view,
+  Sources. Commands from later phases appear when their phase ships, with no phase labels in the UI.
+  F10 or Alt focuses the bar, each menu has a unique access key, and the arrow keys, Enter, Space and
+  Escape work as in any Windows menu bar. The item-by-item list, with shortcut, spec section and
+  phase, is the table in `design/mockups/README.md` ("Menus"); if it and this spec disagree, the
+  spec wins and the table is corrected.
 - **Left:** navigation pane. It holds favorites, smart folders (saved searches) and sources: This PC,
   Remote machines, Offline hives and installations, and Snapshots.
 - **Centre:** tabbed workspace. Each tab is a key view, search results, a compare, a capture review
@@ -216,6 +228,12 @@ Same process model, with a WPF UI layer.
   - The status bar: elevation, connection, index state and recording state.
 - **Ghost rows** (`~`): settings that are known but not set, from policy templates and knowledge
   packs. They're dimmed, explained on hover, and one click stages them.
+- **Tooltips** (owner request, ruling R71): every icon-only button shows its name and shortcut
+  ("Back (Alt+Left)"), and every element principle 2 says to explain in place (risk badges, source
+  chips, ghost rows, status-bar segments, the pending tray, "Apply (admin)") says what it means in
+  about 25 words or fewer. They follow WCAG 2.2 SC 1.4.13: shown after a short hover delay and at once
+  on keyboard focus, dismissed by Escape without moving focus, kept while the pointer is over them,
+  and never built on the `title` attribute.
 
 ### 6.3 Search experience
 

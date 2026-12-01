@@ -1,0 +1,3 @@
+RegLoadAppKey
+RegOpenKeyEx
+REG_PROCESS_APPKEY

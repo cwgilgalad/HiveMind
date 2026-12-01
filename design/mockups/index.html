@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>W32Time - HiveMind mockup</title>
+<link rel="stylesheet" href="styles.css">
+<script src="app.js"></script>
+</head>
+<body data-page="index" data-crumbs="Computer|HKLM|SYSTEM|CurrentControlSet|Services|W32Time">
+<div class="app" id="app">
+  <header class="titlebar" id="titlebar"></header>
+  <div class="menubar" id="menubar"></div>
+  <div class="addr" id="addr"></div>
+  <div class="main">
+    <nav class="nav" aria-label="Registry tree">
+      <ul class="tree" id="tree" role="tree" aria-label="Registry"></ul>
+    </nav>
+
+    <main class="centre" aria-labelledby="key-h">
+      <div class="ctool">
+        <h1 id="key-h">W32Time</h1>
+        <span class="grow"></span>
+        <input class="field" id="filter" type="search" placeholder="Filter values..." aria-label="Filter values" autocomplete="off">
+        <button type="button" class="btn-icon" aria-label="Columns" data-a="Columns"
+          data-tip="Columns: choose what shows. Expert mode adds size, last write and flags.">
+          <i data-i="columns"></i></button>
+      </div>
+      <div class="grid" role="grid" aria-labelledby="key-h">
+        <div class="row head" role="row">
+          <span role="columnheader">Name</span><span role="columnheader">Type</span><span role="columnheader">Data</span>
+        </div>
+        <div class="row r" role="row" tabindex="-1" data-name="(Default)">
+          <span role="gridcell" class="cell-flex"><i data-i="str"></i>(Default)</span>
+          <span role="gridcell">REG_SZ</span><span role="gridcell" class="muted">(value not set)</span>
+        </div>
+        <div class="row r" role="row" tabindex="-1" data-name="DisplayName">
+          <span role="gridcell" class="cell-flex"><i data-i="str"></i>DisplayName</span>
+          <span role="gridcell">REG_SZ</span><span role="gridcell">Windows Time</span>
+        </div>
+        <div class="row r" role="row" tabindex="-1" id="row-start" aria-selected="true" data-name="Start">
+          <span role="gridcell" class="cell-flex"><i data-i="hash"></i>Start</span>
+          <span role="gridcell">REG_DWORD</span>
+          <span role="gridcell" class="cell-flex">
+            <select class="inline-select" id="start-sel" aria-label="Start value">
+              <option value="2">2 - Automatic</option>
+              <option value="3" selected>3 - Manual</option>
+              <option value="4">4 - Disabled</option>
+            </select><span class="stg"></span>
+          </span>
+        </div>
+        <div class="row r" role="row" tabindex="-1" data-name="Type">
+          <span role="gridcell" class="cell-flex"><i data-i="hash"></i>Type</span>
+          <span role="gridcell">REG_DWORD</span><span role="gridcell" class="mono">0x20 - Shared</span>
+        </div>
+        <div class="row r" role="row" tabindex="-1" data-name="ObjectName">
+          <span role="gridcell" class="cell-flex"><i data-i="str"></i>ObjectName</span>
+          <span role="gridcell">REG_SZ</span><span role="gridcell">NT AUTHORITY\LocalService</span>
+        </div>
+        <div class="row r ghost" role="row" tabindex="-1" id="ghost" data-act="ghost" data-name="DelayedAutostart"
+          data-tip="Known but not set: the built-in pack documents it for this service. One click stages it as 1 (delayed start).">
+          <span role="gridcell" class="cell-flex"><span class="gi"><i data-i="ghost"></i><span class="gt">DelayedAutostart</span></span></span>
+          <span role="gridcell">REG_DWORD</span>
+          <span role="gridcell" class="cell-flex"><span>(not set)</span><span class="vh">, suggested setting</span><span class="stg">Staged: 1</span><i data-i="info" class="gi-info"></i></span>
+        </div>
+      </div>
+    </main>
+
+    <aside class="insp" id="insp" aria-label="Inspector">
+      <div class="ih">
+        <h2>Start</h2>
+        <p class="sub">Service start type</p>
+        <p class="mono">REG_DWORD &middot; 0x00000003 (3) = Manual</p>
+      </div>
+      <section class="isec" aria-labelledby="h-what">
+        <h3 id="h-what">What it does</h3>
+        <p>Sets when Windows starts the Windows Time service: automatically at boot, on demand, or never.</p>
+        <div class="chips">
+          <button type="button" class="src" data-a="Open source: built-in pack"
+            data-tip="From the built-in pack, which cites public Windows documentation. Click to open the source.">
+            <i data-i="note"></i>Source: built-in pack (cited)</button>
+          <button type="button" class="src" data-a="Open source: Service Control Manager"
+            data-tip="Read live from the Service Control Manager, so it matches what Windows reports now.">
+            <i data-i="pc"></i>Live: Service Control Manager</button>
+        </div>
+      </section>
+      <section class="isec" aria-labelledby="h-vals">
+        <h3 id="h-vals">Allowed values</h3>
+        <div class="vals" role="group" aria-labelledby="h-vals">
+          <button type="button" class="v cur" data-act="stage" data-v="3" aria-current="true">
+            <span>3 = Manual (current)</span><span class="tag">default</span></button>
+          <button type="button" class="v" data-act="stage" data-v="2">
+            <span>2 = Automatic</span><span class="va">Stage</span></button>
+          <button type="button" class="v" data-act="stage" data-v="4">
+            <span>4 = Disabled</span><span class="va">Stage</span></button>
+          <p class="v note">0 = Boot and 1 = System apply to drivers only.</p>
+        </div>
+      </section>
+      <section class="isec" aria-labelledby="h-risk">
+        <h3 id="h-risk">Risk and effect</h3>
+        <button type="button" class="risk med" data-a="Risk details"
+          data-tip="Medium: service start types. Shown as a warning here and flagged at review. High and Critical need confirmation at apply.">
+          <i data-i="med"></i>Risk: medium</button>
+        <p class="reason">Disabling it stops time sync. Domain sign-in fails once the clock drifts more than five minutes.</p>
+        <p class="effect"><i data-i="clock"></i><span>Takes effect after a service restart (Windows Time)</span></p>
+      </section>
+      <section class="isec" aria-label="Policy and related">
+        <dl class="kv">
+          <dt>Managed by</dt><dd>Local. No Group Policy or MDM setting.</dd>
+          <dt>Related</dt>
+          <dd><button type="button" class="link" data-a="Go to DelayedAutostart">DelayedAutostart</button>,
+            <button type="button" class="link" data-a="Go to Type">Type</button>,
+            <button type="button" class="link" data-a="Go to TriggerInfo">TriggerInfo</button></dd>
+        </dl>
+      </section>
+      <div class="itabs" role="tablist" aria-label="Inspector details">
+        <button type="button" role="tab" id="t-notes" aria-controls="p-notes" aria-selected="true" tabindex="0">Notes</button>
+        <button type="button" role="tab" id="t-hist" aria-controls="p-hist" aria-selected="false" tabindex="-1">History</button>
+        <button type="button" role="tab" id="t-det" aria-controls="p-det" aria-selected="false" tabindex="-1">Details</button>
+      </div>
+      <div class="ipanel" role="tabpanel" id="p-notes" aria-labelledby="t-notes" tabindex="0">
+        <div class="empty-note">
+          <p>No notes on this value yet. Notes stay on this PC, encrypted with your history.</p>
+          <button type="button" class="btn btn-sm" data-a="Add note"><i data-i="plus"></i>Add note</button>
+        </div>
+      </div>
+      <div class="ipanel" role="tabpanel" id="p-hist" aria-labelledby="t-hist" tabindex="0" hidden>
+        <ul class="hist">
+          <li>
+            <p class="when">Yesterday, 16:42 &middot; CONTOSO\admin &middot; CHG-1038</p>
+            <p class="what">Start 2 (Automatic) &rarr; 3 (Manual)</p>
+            <button type="button" class="btn btn-sm" data-act="revert"
+              data-tip="Stage the opposite change. A revert is itself a changeset, so it goes through Pending changes.">
+              <i data-i="undo"></i>Revert</button>
+          </li>
+          <li>
+            <p class="when">Nov 12, 09:05 &middot; Snapshot</p>
+            <p class="what">Before patching (Nov 12): Start was 2 (Automatic)</p>
+            <button type="button" class="btn btn-sm" data-a="Compare with snapshot">Compare</button>
+          </li>
+        </ul>
+      </div>
+      <div class="ipanel" role="tabpanel" id="p-det" aria-labelledby="t-det" tabindex="0" hidden>
+        <dl class="kv">
+          <dt>Last write</dt><dd>Yesterday, 16:42</dd>
+          <dt>Size</dt><dd>4 bytes</dd>
+          <dt>Flags</dt><dd>None (not volatile, not a link)</dd>
+          <dt>Owner</dt><dd>SYSTEM</dd>
+          <dt>Who can write</dt><dd>SYSTEM, Administrators</dd>
+        </dl>
+      </div>
+    </aside>
+  </div>
+  <footer class="status" id="status"></footer>
+</div>
+</body>
+</html>
