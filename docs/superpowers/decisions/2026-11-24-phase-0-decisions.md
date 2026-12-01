@@ -1070,6 +1070,43 @@ The file is updated and committed at every task boundary.
   their required notices. The checklist item and OR31 both stand in its way, and the work itself
   is small: the licence files are already in the NuGet cache and the runtime pack.
 
+### R77: The SignPath action runs without a declared licence, for now
+
+- **Decision:** `release.yml` submits signing requests with
+  `signpath/github-action-submit-signing-request`, pinned to commit `a2c5b60` (`v3.2`). Its
+  repository has no LICENSE file, and GitHub reports no licence for it. It stays for now, because:
+  - it runs only on the real signing path, which nothing reaches until SignPath approves the
+    project and the owner tags a release (R75);
+  - nothing from it ships. It's CI tooling, not a package in HiveMind's binaries, so the licence
+    gate and its overrides (R70) don't apply;
+  - its author is SignPath GmbH, the service that will hold the release key and receive the API
+    token anyway, so it adds no new party to trust. The SHA pin stops its code changing underneath.
+
+  Before the first release, the owner settles it: accept the action as SignPath's own integration,
+  get a licence for it from SignPath, or have the workflow call SignPath's REST API directly. The
+  release checklist item "R77: the SignPath action's licence" holds the release until then.
+- **Why:** replacing it now would mean writing a client for an API the project can't call until
+  SignPath approves it, so the code would ship untested. The choice is cheap to make once approval
+  comes.
+- **Cost if wrong:** if the owner won't accept the action, the two "Sign ... with SignPath" steps
+  become a script that calls SignPath's REST API. That's a contained change to the sign job, made
+  before any release.
+
+### R78: A dry run keeps its binaries for one day
+
+- **Decision:** the release workflow keeps its binary artifacts (`unsigned-win-x64`,
+  `unsigned-win-arm64`, `signed-win-x64` and `signed-win-arm64`) for one day on a dry run and seven
+  on a release. The notices and SBOMs stay seven days either way. CI uploads no binaries, so these
+  are the only HiveMind builds a run offers.
+- **Why:** the repository is public, so anyone signed in to GitHub can download a run's artifacts.
+  A dry run's binaries are dev-signed with a certificate trusted nowhere, and R75 rules out a test
+  build: seven days of downloadable builds after every dry run comes too close to one. The jobs
+  pass the files to each other within minutes, so one day, GitHub's minimum, costs nothing.
+- **Cost if wrong:** re-running one failed job of a dry run more than a day later fails at its
+  download, and the whole workflow has to run again. The first dry run (46669172983) keeps its
+  artifacts until they expire, seven days after 2026-12-01; deleting them sooner is the owner's
+  call.
+
 ## Task log
 
 ### Task 1: Solution skeleton, standards and dev setup (done)
@@ -1941,3 +1978,86 @@ Task 19 was added by ruling R72 and isn't in the plan, so the plan has no checkb
     timestamp. `--no-serial-number` exists if Task 13 wants reproducible files.
 - **For the owner:** nothing new. R70 already covers the overrides, and R76's work comes with the
   first release.
+
+### Task 13: SignPath-ready release workflow with a dry run (done)
+
+- **Commit:** `69a6e0d` "ci: SignPath-ready release workflow with dry run and unsigned-release
+  guard".
+  - It adds `.github/workflows/release.yml` with three jobs: build (read-only), sign (one runner per
+    architecture) and publish (a release only).
+  - It adds two guard scripts, `eng/release/Assert-SignPathConfigured.ps1` and
+    `eng/release/Assert-NoOwnerTodo.ps1`. Two new CI steps test each one both ways: "Check the
+    SignPath guard" and "Check the OWNER-TODO guard".
+  - It adds `docs/release/release-process.md`: when a run is a dry run, what each job does, how to
+    run a dry run, the SignPath setup and the release checklist.
+  - `ThreatModelPolicyTests` gains `ThreatModel_NamedReleaseSteps_Exist`, so the threat model can
+    cite `Release: "<step>"`, and a step name that doesn't exist fails the build.
+- **CI:** [46669173223](https://github.com/cwgilgalad/HiveMind/actions/runs/46669173223) is green.
+  The release dry run,
+  [46669172983](https://github.com/cwgilgalad/HiveMind/actions/runs/46669172983), is green too:
+  build and both sign jobs passed, and the six SignPath steps and the publish job were skipped. It
+  left five artifacts. Afterwards `gh release list`, the releases and tags APIs and
+  `git ls-remote --tags` were all empty.
+- **How the mode is decided:** `DRY_RUN` is `false` only for a `v*` tag push or a manual run with
+  `dry_run` unchecked. The build job checks the value and passes it on. Every SignPath step and the
+  publish job need the exact string `false`, so any other value means a dry run, and the publish
+  job checks again in bash.
+- **Test-first evidence:**
+  - The two CI guard steps failed before the scripts existed, then passed.
+  - `ThreatModel_NamedReleaseSteps_Exist` failed while `release.yml` was missing, then passed.
+    Citing a made-up step, "Checksumz", made it fail again.
+  - On its first run, the OWNER-TODO guard caught a real marker: OR30 quoted the literal comment.
+    OR30 was reworded.
+- **Local run:** 210 passed and 9 skipped (Policy 64).
+- **Deviations, accepted at inspection:**
+  - **A narrower `DRY_RUN` than the plan's.** A manual run on a branch with `dry_run` unchecked
+    fails at "Decide the release mode" instead of releasing.
+  - **The SignPath organization ID** reaches its steps through `env`.
+  - **A separate OWNER-TODO script**, which `ci.yml` tests alongside the SignPath guard.
+  - **A "Check the version matches the tag" step** on real runs.
+  - **The licence, notices and SBOMs go in before the catalog**, so dev-signing the catalog is a
+    step of its own.
+  - **publish needs both build and sign.**
+  - **The SignPath pin's comment is `# v3.2`.** No `v3.2.0` tag exists, and `v3` and `v3.2` both
+    point at the pinned commit.
+  - **CODE_SIGNING_POLICY.md** now says how the workflow signs, and links the release process.
+  - **The threat model's I row** for leaked keys names `SIGNPATH_API_TOKEN`.
+- **Checked inline:**
+  - **Permissions.** The workflow grants nothing at its top level. build and sign only read, and
+    only publish can write (contents, id-token and attestations). publish runs on a release only.
+  - **Pins.** Every action is pinned by SHA, and the ones `ci.yml` also uses match it.
+  - **The guards fail closed.**
+    - An empty or blank organization ID exits 1 with the exact message.
+    - The OWNER-TODO script throws if git can't list the files, or if a tracked file is missing.
+      It reads git's paths as UTF-8.
+  - **Verification.** A release needs a `Valid` signature by SignPath Foundation on every
+    first-party file and on the catalog, and every file must verify against the catalog.
+  - **Threat model.**
+    - The Task 13 markers are gone, and each row cites a release step that exists.
+    - OR14, OR30 and OR31 point at the checklist or the guard.
+    - Only the Task 15 markers are left.
+  - **The checklist** covers R75, SignPath, R76, the version, SECURITY.md, CI, the Defender gate
+    (Task 15), the owner's merge and tag, signing approval, notices and SBOM, the attribution line,
+    OR14, and publishing the draft.
+  - **CI.** The two new steps sit between "Check the build machine" and "Restore", and no existing
+    step was renamed.
+  - **Hygiene.** The privacy and non-ASCII greps came back clean. The commit uses the noreply
+    identity, with no Signed-off-by.
+- **Changed at inspection:**
+  - **R78.** A dry run's binary artifacts are now kept one day instead of seven, and a release's
+    stay at seven. The release process says so.
+  - **R77.** The SignPath action declares no licence, so a new checklist item holds the release
+    until the owner settles it.
+- **Open, not blocking Phase 0:**
+  - **The real signing path hasn't run.** It can't until SignPath approves the project. The first
+    release will be its first run, followed by OR14's clean-machine check.
+  - **SignPath's artifact configurations aren't written.** They live in SignPath and are set up
+    after approval; the release process describes them.
+  - **The version is still `0.0.0-dev`.** The release commit sets it, and both the checklist and
+    "Check the version matches the tag" hold the release until then.
+- **For the owner:**
+  - the SignPath application and its setup (the project, two artifact configurations, the policy,
+    the secret and the variable);
+  - R77;
+  - R76's full notices;
+  - at the first release, the version bump and SECURITY.md's supported versions.

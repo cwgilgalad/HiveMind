@@ -99,10 +99,11 @@ from a push or a pull request:
 
 3. Expect "Build, test and publish", "Sign win-x64" and "Sign win-arm64" to pass, and "Publish the
    draft release" to be skipped.
-4. Expect these artifacts on the run, each kept for seven days: `unsigned-win-x64`,
-   `unsigned-win-arm64`, `notices-and-sbom`, `signed-win-x64` and `signed-win-arm64`. The signed
-   ones carry a dev certificate made on the runner and trusted nowhere else, so they're for
-   checking the workflow, not for anyone to run.
+4. Expect these artifacts on the run: `unsigned-win-x64`, `unsigned-win-arm64`,
+   `notices-and-sbom`, `signed-win-x64` and `signed-win-arm64`. A dry run keeps the four binary
+   artifacts for one day and the notices and SBOMs for seven (decision R78); a release keeps all of
+   them for seven. The signed ones carry a dev certificate made on the runner and trusted nowhere
+   else, so they're for checking the workflow, not for anyone to run.
 5. Expect no release: `gh release list --repo cwgilgalad/HiveMind` prints nothing new.
 
 Once the workflow is on `main`, a dry run can also start by hand, from the Actions tab or with
@@ -140,6 +141,10 @@ Every item is done, or the release waits. Task 15 adds the Defender gate's proce
   release (decision R75). Until then there's no tag, no draft and no test build.
 - [ ] **SignPath approved and configured.** SignPath has approved the project, and the settings
   above exist.
+- [ ] **R77: the SignPath action's licence.** The release workflow submits signing requests with
+  `signpath/github-action-submit-signing-request`, which declares no licence. The owner accepts it
+  as SignPath's own integration, gets a licence for it from SignPath, or has the workflow call
+  SignPath's REST API directly instead (decision R77).
 - [ ] **R76: full third-party notices.** The release's `THIRD-PARTY-NOTICES.md` carries the full
   licence text and copyright line of every shipped package, the Windows App SDK licence terms, and
   the self-contained .NET runtime pack's `LICENSE.TXT` and `THIRD-PARTY-NOTICES.TXT` (decision R76,
