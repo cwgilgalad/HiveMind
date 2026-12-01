@@ -66,8 +66,10 @@ This publishes the app and its broker, self-contained, into one folder. Use `win
 
 ## Dev signing
 
-Releases are signed through SignPath Foundation. On your own machine you sign with a self-signed dev
-certificate instead. Dev-signed builds are for testing on your machine only.
+Releases are signed through SignPath Foundation once SignPath approves the project. The first
+release ships unsigned, with checksums and attestations, and never elevates (decision R89). On your
+own machine you sign with a self-signed dev certificate instead. Dev-signed builds are for testing
+on your machine only.
 
 > **Warning:** setting up the dev certificate puts it in your Trusted Root store. While it is there,
 > your machine trusts anything signed with it, not just HiveMind. Set it up on dev machines only, and
