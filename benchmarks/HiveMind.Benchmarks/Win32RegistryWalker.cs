@@ -143,17 +143,23 @@ public static class Win32RegistryWalker
 
     /// <summary>Lists the names of a key's subkeys.</summary>
     /// <exception cref="Win32Exception">The listing failed.</exception>
-    internal static List<string> ReadSubKeyNames(SafeRegistryHandle key)
+    internal static List<string> ReadSubKeyNames(SafeRegistryHandle key) => [.. EnumerateSubKeyNames(key)];
+
+    /// <summary>
+    /// Lists the names of a key's subkeys one at a time, as a tree view expanding the key would,
+    /// so a caller can time the first names separately from the rest.
+    /// </summary>
+    /// <exception cref="Win32Exception">The listing failed.</exception>
+    internal static IEnumerable<string> EnumerateSubKeyNames(SafeRegistryHandle key)
     {
-        var names = new List<string>();
-        Span<char> buffer = stackalloc char[MaxKeyNameBuffer];
+        var buffer = new char[MaxKeyNameBuffer];
         for (uint index = 0; ; index++)
         {
             var length = (uint)buffer.Length;
             var status = PInvoke.RegEnumKeyEx(key, index, buffer, ref length, default);
             if (status == WIN32_ERROR.ERROR_NO_MORE_ITEMS)
             {
-                return names;
+                yield break;
             }
 
             if (status != WIN32_ERROR.ERROR_SUCCESS)
@@ -161,7 +167,7 @@ public static class Win32RegistryWalker
                 throw new Win32Exception((int)status, $"RegEnumKeyExW failed at index {index} ({status}).");
             }
 
-            names.Add(new string(buffer[..(int)length]));
+            yield return new string(buffer, 0, (int)length);
         }
     }
 

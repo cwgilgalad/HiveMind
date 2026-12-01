@@ -10,7 +10,8 @@ namespace HiveMind.Benchmarks;
 /// <summary>
 /// <list type="bullet">
 /// <item><c>self-check</c>: walks two test hives with both walkers and exits 0 only if the counts are right.</item>
-/// <item><c>budget [--out &lt;file&gt;]</c>: walks the live registry (read only) against the spec's budgets.</item>
+/// <item><c>budget [--out &lt;file&gt;]</c>: walks the live registry (read only) and expands a 10,000-subkey test key, against the spec's budgets.</item>
+/// <item><c>startup --app &lt;exe&gt; [--runs &lt;n&gt;] [--out &lt;file&gt;]</c>: starts the published app and measures its cold start and working set.</item>
 /// <item>anything else: the BenchmarkDotNet switcher.</item>
 /// </list>
 /// </summary>
@@ -39,6 +40,8 @@ internal static class Program
     private const int HandleTolerance = 2;
     private const int CancelAttempts = 8;
 
+    private const int StartupRuns = 5;
+
     private static int Main(string[] args)
     {
         if (args.Length > 0 && args[0] == "self-check")
@@ -54,6 +57,11 @@ internal static class Program
             }
 
             return args.Length == 3 && args[1] == "--out" ? BudgetCheck.Run(args[2]) : Usage();
+        }
+
+        if (args.Length > 0 && args[0] == "startup")
+        {
+            return Startup(args);
         }
 
         BenchmarkSwitcher.FromAssembly(typeof(Program).Assembly).Run(args);
@@ -222,9 +230,43 @@ internal static class Program
         return process.HandleCount;
     }
 
+    /// <summary>Reads <c>startup --app &lt;exe&gt; [--runs &lt;n&gt;] [--out &lt;file&gt;]</c>.</summary>
+    private static int Startup(string[] args)
+    {
+        string? app = null;
+        string? output = null;
+        var runs = StartupRuns;
+        for (var i = 1; i < args.Length; i += 2)
+        {
+            if (i + 1 == args.Length)
+            {
+                return Usage();
+            }
+
+            var value = args[i + 1];
+            switch (args[i])
+            {
+                case "--app":
+                    app = value;
+                    break;
+                case "--out":
+                    output = value;
+                    break;
+                case "--runs" when int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var count) && count > 0:
+                    runs = count;
+                    break;
+                default:
+                    return Usage();
+            }
+        }
+
+        return app is null ? Usage() : BudgetCheck.RunStartup(app, runs, output);
+    }
+
     private static int Usage()
     {
-        Console.Error.WriteLine("Usage: HiveMind.Benchmarks self-check | budget [--out <file>] | <BenchmarkDotNet arguments>");
+        Console.Error.WriteLine(
+            "Usage: HiveMind.Benchmarks self-check | budget [--out <file>] | startup --app <exe> [--runs <n>] [--out <file>] | <BenchmarkDotNet arguments>");
         return 2;
     }
 }

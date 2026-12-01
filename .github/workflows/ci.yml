@@ -107,6 +107,17 @@ jobs:
         run: pwsh -File eng/Publish-HiveMind.ps1 -RuntimeIdentifier win-x64 -OutputDirectory artifacts/publish/win-x64
       - name: Publish win-arm64
         run: pwsh -File eng/Publish-HiveMind.ps1 -RuntimeIdentifier win-arm64 -OutputDirectory artifacts/publish/win-arm64
+      - name: Publish sizes
+        # Reads only, before signing. Each folder's total, and every HiveMind file in it, in bytes.
+        shell: pwsh
+        run: |
+          foreach ($rid in 'win-x64', 'win-arm64') {
+            $files = @(Get-ChildItem -LiteralPath "artifacts/publish/$rid" -Recurse -File)
+            $total = ($files | Measure-Object -Property Length -Sum).Sum
+            Write-Host "${rid}: $($files.Count) files, $total bytes"
+            $files | Where-Object { $_.Name -like 'HiveMind*' } | Sort-Object Name |
+              ForEach-Object { Write-Host "  $($_.Name): $($_.Length) bytes" }
+          }
       # Dev signing (docs/development.md). The x64 chain runs under PowerShell 7 and the arm64 chain
       # under Windows PowerShell 5.1, each with its own dev certificate in the machine stores (the
       # runner is elevated, so trusting the root shows no prompt). Nothing writes into a publish
@@ -253,6 +264,20 @@ jobs:
         env:
           HIVEMIND_PUBLISH_DIR: ${{ github.workspace }}/artifacts/publish/win-x64
         run: dotnet test tests/HiveMind.App.UITests -c Release --no-build --logger trx --results-directory artifacts/test-results
+      - name: Cold start and memory (informational)
+        # Starts the signed app five times, timing each to its first window, and samples its working set
+        # two seconds later (spec section 12.1). A hosted runner is not the spec's laptop, so a FAIL here
+        # never fails the build. The folder check below covers these runs too.
+        continue-on-error: true
+        timeout-minutes: 5
+        run: dotnet run -c Release --no-build --project benchmarks/HiveMind.Benchmarks -- startup --app artifacts/publish/win-x64/HiveMind.exe --out artifacts/benchmarks/startup-report.json
+      - name: Upload the startup report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-startup-report
+          path: artifacts/benchmarks/startup-report.json
+          if-no-files-found: warn
       - name: Check the app left its folder alone
         # Running the app must not write into its signed folder (decision R57). Every folder and file
         # must match the list recorded when the folder was signed, and every file must still verify
