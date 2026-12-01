@@ -7,9 +7,11 @@ Defender release gate, and the checklist that comes before every release.
 
 Two rules come first:
 
-- **There are no binary releases until SignPath approves the project.** The
-  [code signing policy](../../CODE_SIGNING_POLICY.md) says so, and this page follows it: a release
-  signs only through SignPath Foundation, and the workflow refuses to publish anything else.
+- **The first release ships unsigned, and signing follows as soon as SignPath approves**
+  (decision R89). SignPath asks for a project that's already released, so the first release's zips
+  carry no Authenticode signatures, only `SHA256SUMS` and build provenance attestations, and an
+  unsigned build never elevates. Every release after SignPath's approval signs only through
+  SignPath Foundation. The [code signing policy](../../CODE_SIGNING_POLICY.md) says so too.
 - **Nothing is released until HiveMind is a finished product** (decision R75). Until then, the
   workflow runs only as a dry run.
 
@@ -68,6 +70,12 @@ without the `v` names the release's files. A dry run uses the version `0.0.0-dry
   is SignPath Foundation, and every file must verify against the catalog. Any failure stops the
   release, so nothing unsigned is published.
 - Upload the signed folder as `signed-win-x64` or `signed-win-arm64`.
+
+The workflow has no path for an unsigned release yet. The first release needs one (decision R89):
+a separate mode, chosen explicitly, that skips the SignPath steps and "Verify the SignPath
+signatures", still runs the `OWNER-TODO` check, the checksums and the attestations, and marks the
+release as unsigned. It's built during release preparation and proven by a dry run, not before.
+The SignPath path above stays as it is.
 
 **Publish the draft release** (`publish`, a release only; every dry run skips it):
 
@@ -160,7 +168,9 @@ CI runs the gate's test mode on every build, in "Defender gate test mode (PowerS
 
 ### The VMs
 
-Two x64 VMs, one with Windows 11 and one with Windows Server 2025. Each one has:
+Two x64 VMs, one with Windows 11 and one with Windows Server 2025. They're built when the first
+release is prepared, not before, so their clean snapshots start out current (decision R88). Each
+one has:
 
 - Microsoft Defender Antivirus as its antivirus, with real-time protection and cloud-delivered
   protection on. In `Get-MpPreference`, `DisableRealtimeMonitoring` is `False` and `MAPSReporting`
@@ -173,8 +183,11 @@ Two x64 VMs, one with Windows 11 and one with Windows Server 2025. Each one has:
 - A clean snapshot, taken with Windows updated and the settings above in place, and nothing else
   installed. Every run starts from it.
 
-The VMs are x64, so they gate the `win-x64` zip. Gating the `win-arm64` zip as well needs an ARM64
-machine with Defender; whether to add one is the owner's decision.
+The VMs are x64. They run the gate's scenarios on the `win-x64` zip, and they scan the `win-arm64`
+zip's files without running them (step 5 of the run, decision R88). Defender's signature and cloud
+checks look at a file's contents, which don't depend on the processor the file is built for. Only
+the behaviour checks during the scenarios need an ARM64 machine. If a detection ever shows up only
+on ARM64, an ARM64 VM joins the gate.
 
 The checklist's [OR14 item](#release-checklist) uses these VMs too: a VM restored to its clean
 snapshot has never seen the SignPath certificate chain, so it's the clean machine OR14 needs
@@ -198,8 +211,8 @@ On each VM:
    `Get-MpThreatDetection` must print nothing.
 2. Copy in the release candidate and, from the release commit, the `eng/release-gate` folder:
    - **A release:** `HiveMind-<version>-win-x64.zip` from the draft release, checked against its
-     `SHA256SUMS`. Only this run counts for the release, because only this zip carries the
-     SignPath signatures.
+     `SHA256SUMS`. Only this run counts for the release, because only this zip is the build the
+     release ships.
    - **A dry run,** to rehearse the gate before the tag: the `signed-win-x64` artifact of the
      release workflow's dry run. A dry run keeps it for one day (decision R78), so copy it in
      within a day of the run, or start a fresh dry run. It's dev-signed, so it never counts for a
@@ -243,16 +256,29 @@ On each VM:
 
    `Get-MpThreatDetection` must still print nothing. Where the VM uses Defender for Endpoint, check
    that it raised no alert for the VM during the run.
-5. Attach the report (`defender-gate-report.json`, renamed for the VM) and the versions from step 1
-   to the release record, under the checklist's "Defender gate clean" item.
-6. Restore the clean snapshot, whatever the result.
+5. Scan the `win-arm64` zip. Copy in `HiveMind-<version>-win-arm64.zip` the way step 2 copies the
+   `win-x64` zip (for a dry run, the `signed-win-arm64` artifact), check that it carries the
+   Mark-of-the-Web, and extract it to `C:\ReleaseGate\win-arm64` with Extract All. Then, from the
+   elevated session:
+
+   ```powershell
+   Start-MpScan -ScanType CustomScan -ScanPath C:\ReleaseGate\win-arm64
+   Get-MpThreatDetection
+   ```
+
+   `Get-MpThreatDetection` must still print nothing. ARM64 files can't run on an x64 VM, so this
+   step checks their contents only (decision R88).
+6. Attach the report (`defender-gate-report.json`, renamed for the VM) and the versions from step 1
+   to the release record, under the checklist's "Defender gate clean" item. Note there that step 5
+   found nothing.
+7. Restore the clean snapshot, whatever the result.
 
 ### The rule
 
 Any detection blocks the release (spec 8.2), and so does a failed scenario. On either VM, that's:
 
 - a report with `"pass": false`, from a detection or a scenario that didn't exit with 0;
-- anything step 4 finds;
+- anything step 4 or step 5 finds;
 - a Defender for Endpoint alert.
 
 Resolve it, then run the gate again on both VMs from their clean snapshots. A new build needs a
@@ -273,12 +299,20 @@ release's record.
 
 - [ ] **R75: a finished product.** The owner has said HiveMind is finished enough for its first
   release (decision R75). Until then there's no tag, no draft and no test build.
-- [ ] **SignPath approved and configured.** SignPath has approved the project, and the settings
-  above exist.
-- [ ] **R77: the SignPath action's licence.** The release workflow submits signing requests with
-  `signpath/github-action-submit-signing-request`, which declares no licence. The owner accepts it
-  as SignPath's own integration, gets a licence for it from SignPath, or has the workflow call
-  SignPath's REST API directly instead (decision R77).
+- [ ] **First release only: the unsigned mode.** The release workflow's unsigned mode exists, and
+  a dry run of it passed. The draft's notes say the build is unsigned, that Windows SmartScreen
+  will warn, and how to check a download: its hash against `SHA256SUMS` with `Get-FileHash`, and
+  `gh attestation verify <zip> --repo cwgilgalad/HiveMind`. They don't carry the attribution line
+  (decision R89).
+- [ ] **Signed releases: SignPath approved and configured.** SignPath has approved the project,
+  and the settings above exist. The first release ships unsigned instead (decisions R87 and R89).
+- [ ] **R77: the SignPath action's pin.** The release workflow submits signing requests with
+  `signpath/github-action-submit-signing-request`, which declares no licence. It's accepted as
+  SignPath's own integration, pinned to commit `a2c5b60` (decisions R77 and R87). The pin is
+  still `a2c5b60`, or a newer pin was reviewed before it went in.
+- [ ] **Usability results.** `docs/ux/usability-results.md` holds the sessions from
+  `docs/ux/usability-test-plan.md`, and they meet the targets of 90% task success and a SUS score
+  of 80, or the owner accepts the misses (decision R85).
 - [ ] **R76: full third-party notices.** The release's `THIRD-PARTY-NOTICES.md` carries the full
   licence text and copyright line of every shipped package, the Windows App SDK licence terms, and
   the self-contained .NET runtime pack's `LICENSE.TXT` and `THIRD-PARTY-NOTICES.TXT` (decision R76,
@@ -294,17 +328,19 @@ release's record.
   and "Check the OWNER-TODO guard", and a dry run of the release workflow passes on it too.
 - [ ] **The owner approves the merge to main and the tag.** The release commit reaches `main`
   through a pull request the owner approves, and only the owner pushes the `v*` tag.
-- [ ] **SignPath signing approved.** An approver approves both signing requests, `binaries` and
-  `catalog`, for each architecture, after checking that they come from the tag's run.
+- [ ] **Signed releases: SignPath signing approved.** An approver approves both signing requests,
+  `binaries` and `catalog`, for each architecture, after checking that they come from the tag's
+  run.
 - [ ] **Notices and SBOM attached.** Each zip in the draft holds `THIRD-PARTY-NOTICES.md` and the
   `sbom` folder, and `SHA256SUMS` is attached.
-- [ ] **Attribution line present.** The draft's notes open with
+- [ ] **Signed releases: attribution line present.** The draft's notes open with
   `Free code signing provided by SignPath.io, certificate by SignPath Foundation.`
 - [ ] **Defender gate clean.** The draft release's `win-x64` zip passes the
-  [Defender release gate](#defender-release-gate) on both VMs, and both reports are attached. The
+  [Defender release gate](#defender-release-gate) on both VMs, its `win-arm64` zip passes the
+  gate's static scan (step 5) on both, and both reports are attached. The
   gate comes this late because the zip it needs exists only once the tag's run has built the draft.
-- [ ] **OR14: the first signed build on a clean machine.** Before the first release is published,
-  unzip its build on a clean machine, such as one of the
+- [ ] **OR14: the first signed build on a clean machine.** Before the first signed release is
+  published (decision R89), unzip its build on a clean machine, such as one of the
   [Defender release gate's VMs](#the-vms) restored to its clean snapshot, and check that
   HiveMind starts and accepts its broker. Windows builds the SignPath certificate chain from its
   cache only, and could fail closed if an intermediate certificate isn't cached there (threat model
@@ -313,3 +349,10 @@ release's record.
 
 After publishing, a download can be checked as the code signing policy describes, and its
 provenance with `gh attestation verify <zip> --repo cwgilgalad/HiveMind`.
+
+On the day the first release is published, the owner applies to SignPath Foundation from the
+project mailbox, `hivemindregedit@protonmail.com`. Once SignPath approves, the settings in
+[SignPath setup](#signpath-setup) are made and the next release is signed. If no other release is
+due by then, a point release of the same code ships signed. The unsigned release's assets are never
+replaced in place, because that would break their checksums and attestations for anyone who
+already downloaded them (decision R89).

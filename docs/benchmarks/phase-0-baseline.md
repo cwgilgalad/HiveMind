@@ -7,8 +7,12 @@ result, expanding a wide key) and its `startup` command (cold start and memory).
 
 Every CI number on this page comes from a GitHub-hosted `windows-latest` runner on image
 `windows-2025-vs2026` version 20261123.321 (Windows Server 2025, OS version 10.0.26100, 4
-processors). Each row names its CI run. The owner fills in the owner laptop rows from runs on their
-own laptop.
+processors). Each row names its CI run.
+
+The owner laptop rows come from two runs of the `budget` command on 2026-12-01, a few minutes
+apart, on the owner's laptop: a 2015 dual-core laptop processor with 4 logical processors, about
+12 GB of RAM, a SATA SSD, and Windows 11 23H2 (OS version 10.0.22631). See
+[The owner laptop](#the-owner-laptop) and decision R86.
 
 ## Full scan and first result
 
@@ -16,9 +20,11 @@ own laptop.
 |---|---|---|---|---|---|
 | CI, before Task 19 (a separate walk for each top-level key), CI run 46219328553 | 555,387 | 964,193 | 29.038 | 46.1 | FAIL (scan over 20 s; first result within 250 ms) |
 | CI, after Task 19 (one shared walk, a worker per processor), CI run 46591538612 | 555,412 | 964,209 | 18.534 | 39.1 | PASS (scan within 20 s; first result within 250 ms) |
-| Owner laptop | | | | | |
+| Owner laptop, run 1 | 386,098 | 657,579 | 19.629 | 310.2 | FAIL (scan within 20 s; first result over 250 ms) |
+| Owner laptop, run 2 | 386,098 | 657,579 | 17.968 | 220.4 | PASS (scan within 20 s; first result within 250 ms) |
 
-The before run counted 751 inaccessible keys and the after run 749.
+The before run counted 751 inaccessible keys and the after run 749. Both laptop runs counted 907,
+with 4 workers, and a peak of 44 and 42 open keys.
 
 Every CI run of the Task 19 code, in order:
 
@@ -83,7 +89,8 @@ split a wide key's listing between workers by index range instead.
 | CI, CI run 46590909393 | 10,000 | 0.2 / 0.2 | 18.6 / 21.4 | PASS |
 | CI, CI run 46591538612 | 10,000 | 0.2 / 0.2 | 17.0 / 22.3 | PASS |
 | CI, CI run 46592847086 | 10,000 | 0.2 / 0.3 | 17.7 / 22.6 | PASS |
-| Owner laptop | | | | |
+| Owner laptop, run 1 | 10,000 | 0.6 / 0.9 | 73.1 / 84.2 | PASS |
+| Owner laptop, run 2 | 10,000 | 0.7 / 0.7 | 68.9 / 74.8 | PASS |
 
 The `budget` command builds a throwaway app hive with one key that has 10,000 direct subkeys, then
 opens that key five times. Each time it lists the subkey names with `RegEnumKeyExW`, and records
@@ -101,7 +108,7 @@ part of the budget, that the UI never blocks, can't be measured until Phase 1 bu
 | CI, CI run 46590909393 | 5 | 194.0 / 178.3 / 194.0 | 87.9 / 88.0 | 88.1 | PASS |
 | CI, CI run 46591538612 | 5 | 232.2 / 232.2 / 235.6 | 87.8 / 87.9 | 88.0 | PASS |
 | CI, CI run 46592847086 | 5 | 202.2 / 193.9 / 202.2 | 88.0 / 88.2 | 88.2 | PASS |
-| Owner laptop | | | | | |
+| Owner laptop | Not measured (decision R86) | | | | |
 
 The `startup` command starts the published app (`artifacts/publish/win-x64/HiveMind.exe`,
 self-contained and compiled ReadyToRun) five times, one after another. Each run is timed from the
@@ -112,7 +119,8 @@ Read these rows with three things in mind:
 
 - **They are warm starts.** On CI the UI smoke tests start the same app just before this step, so
   its files are already in the file cache. A first start after a reboot will be slower. The owner
-  laptop row should be measured after a restart, once Windows has settled.
+  laptop's cold start is measured after a restart, once Windows has settled, on the first Phase 1
+  build (milestone M1), which has a tree and a value list worth timing (decision R86).
 - **The window is empty.** The Phase 0 shell shows a window and nothing else. The memory budget is
   for typical use, which needs the tree, the value list and search from Phase 1.
 - **The CI rows all measure the same app.** The changes between them (the broker, below, and this
@@ -223,7 +231,24 @@ A GitHub-hosted runner is not the "typical Windows 11 machine (8 cores, SSD)" th
 budget names. It is a virtual machine running Windows Server, with 4 processors instead of 8 and a
 registry shaped by build tools instead of desktop apps. Its rows are reference points for spotting
 a regression, and the timings vary a lot from run to run (see above). They say nothing final about
-the budgets. The owner laptop rows are the closer match to the spec's machine.
+the budgets.
+
+## The owner laptop
+
+The owner's laptop runs Windows 11 with a desktop's registry, but it's slower than the spec's
+typical machine: 2 cores and 4 logical processors, where the scan budget names 8 cores. Its
+registry is also smaller than the CI runner's, with about 386,000 keys against 555,000. A budget
+it meets, the spec's machine should meet too.
+
+- **Full scan:** both runs came within 20 s (19.6 s and 18.0 s), with little room to spare.
+- **First result:** the first run missed the 250 ms budget (310.2 ms), and the second met it
+  (220.4 ms). Two runs can't say why they differ, or which is typical. The first result has no
+  machine class in the spec, so on this laptop it's a real miss.
+- **Expand:** well within the budget in both runs.
+
+Phase 1 measures its real search (milestone M3) on this laptop as well as on CI. If the first
+result still misses 250 ms here, M3's plan decides between changing the search order and naming
+a machine class for that budget, as the scan budget does (decision R86).
 
 ## Other commands
 

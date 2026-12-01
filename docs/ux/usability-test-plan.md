@@ -6,6 +6,12 @@ Windows admins, and it checks them against the usability goal in spec section 2.
 
 The owner runs the sessions and writes the results in `docs/ux/usability-results.md`.
 
+**When:** as soon as the owner can find the participants. Phase 1 doesn't wait for them (decision
+R85). Its first milestone builds the tree, the value list and the address bar, which these tasks
+hardly test. The results should arrive before milestones M2 and M3 build Pending changes and
+Search everything, and they must arrive before the first release. If they come after those
+screens are built, run the same tasks on the build instead of the mockups.
+
 ## Goal and success criteria
 
 Do admins understand the main window, Search everything and Pending changes well enough to find,
@@ -181,4 +187,4 @@ The owner writes the results in `docs/ux/usability-results.md`. Suggested conten
 - the decisions taken, for example a design change before Phase 1 or "no change"
 
 If either target is missed, fix the design and repeat the affected tasks with new participants
-before Phase 1 UI work starts.
+before the screens they cover are built (decision R85).

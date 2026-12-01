@@ -80,6 +80,9 @@ CC BY 4.0.
 
 Release binaries will be signed through SignPath Foundation's free program for open-source
 projects. Signed releases will carry this line: *Free code signing provided by SignPath.io,
-certificate by SignPath Foundation.* No binaries are published yet.
+certificate by SignPath Foundation.* No binaries are published yet. The first release will ship
+unsigned, with checksums and build attestations, and without admin edits: HiveMind's admin broker
+accepts only a signed app, so an unsigned build never elevates. SignPath signing follows as soon
+as SignPath approves the project (decision R89).
 See the [code signing policy](CODE_SIGNING_POLICY.md) for roles, what gets signed and how to
 verify a file.
