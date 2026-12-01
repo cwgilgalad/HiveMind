@@ -1178,6 +1178,12 @@ The file is updated and committed at every task boundary.
   requests to `main` and on pushes to it. The mockups never ship, and their attribute text comes
   from the mockups' own pages, so the alert couldn't be exploited. Fixing it was cheaper than
   dismissing it, and it keeps the alert list empty, so a new alert stands out.
+- **Follow-up (2026-12-01, PR #6):** the first fix only moved the alert. CodeQL's check on the pull
+  request flagged the same rule on the `<use>` element's `href`, which still took the page's
+  attribute text. `placeIcons` now takes each link from a table built from the `ICONS` names and
+  leaves an unknown name alone, so no page text reaches the markup or a URL. Every name the pages
+  use is in `ICONS`, and headless Edge renders the three pages to byte-identical DOMs before and
+  after the change.
 - **Cost if wrong:** while CodeQL isn't required, a pull request with a new alert can still merge.
   Making it required is one ruleset change, which the owner makes (handoff section 7). If the
   default setup misses something a custom query would catch, a workflow file can replace it.

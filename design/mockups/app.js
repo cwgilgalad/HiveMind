@@ -105,16 +105,21 @@
     document.body.insertBefore(box.firstChild, document.body.firstChild);
   }
   /* Pages write <i data-i="name"></i>; this swaps each for the inline SVG. It builds the SVG with
-     DOM calls, not markup, so the page's attribute text is never parsed as HTML. */
+     DOM calls, not markup, and takes each link from a table of the ICONS names, so the page's
+     attribute text is never parsed as HTML or used as a URL. An unknown name is left alone. */
   function placeIcons() {
     var NS = 'http://www.w3.org/2000/svg';
+    var links = {};
+    Object.keys(ICONS).forEach(function (k) { links[k] = '#i-' + k; });
     $$('i[data-i]').forEach(function (i) {
+      var name = i.getAttribute('data-i');
+      if (!Object.prototype.hasOwnProperty.call(links, name)) return;
       var s = document.createElementNS(NS, 'svg');
       s.setAttribute('class', 'i' + (i.className ? ' ' + i.className : ''));
       s.setAttribute('aria-hidden', 'true');
       s.setAttribute('focusable', 'false');
       var u = document.createElementNS(NS, 'use');
-      u.setAttribute('href', '#i-' + i.getAttribute('data-i'));
+      u.setAttribute('href', links[name]);
       s.appendChild(u);
       i.parentNode.replaceChild(s, i);
     });
