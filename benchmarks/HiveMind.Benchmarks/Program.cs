@@ -213,7 +213,8 @@ internal static class Program
 
     private static int ProcessHandleCount()
     {
-        // Finalizers release whatever the walk dropped, so a leak is a handle still open after them.
+        // Finalizers release what the runtime let go of (timers, wait handles). The walk's keys are
+        // raw handles with no finalizer, so one it left open still counts here.
         GC.Collect();
         GC.WaitForPendingFinalizers();
         GC.Collect();

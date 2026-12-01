@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
@@ -28,13 +29,20 @@ public sealed record WalkResult(long Keys, long Values, long Inaccessible, TimeS
 
 /// <summary>
 /// Walks a registry tree depth first with <c>RegEnumKeyExW</c> and <c>RegEnumValueW</c>, and only
-/// reads. Every subkey is opened with <c>KEY_READ</c> and <c>REG_OPTION_OPEN_LINK</c>, so a symbolic
-/// link counts as one key with one value and is never followed. No failure on a single key throws:
-/// the registry can change while the walk runs.
+/// reads. Every subkey is opened with <c>KEY_QUERY_VALUE | KEY_ENUMERATE_SUB_KEYS</c> and
+/// <c>REG_OPTION_OPEN_LINK</c>, so a symbolic link counts as one key with one value and is never
+/// followed. No failure on a single key throws: the registry can change while the walk runs.
 /// </summary>
+/// <remarks>
+/// The keys a walk opens are raw handles that the walk itself closes, so a handle it failed to close
+/// stays open and the self-check's handle count sees it; no finalizer tidies up after the walk.
+/// </remarks>
 public static class Win32RegistryWalker
 {
     private const uint OpenLink = (uint)REG_OPEN_CREATE_OPTIONS.REG_OPTION_OPEN_LINK;
+
+    // Least privilege: list values and subkeys, nothing else. KEY_READ would add READ_CONTROL and KEY_NOTIFY.
+    private const REG_SAM_FLAGS ReadAccess = REG_SAM_FLAGS.KEY_QUERY_VALUE | REG_SAM_FLAGS.KEY_ENUMERATE_SUB_KEYS;
 
     // The documented limits, in characters, plus the terminating null.
     private const int MaxKeyNameBuffer = 255 + 1;
@@ -59,11 +67,24 @@ public static class Win32RegistryWalker
     public static WalkResult Walk(SafeRegistryHandle root, string? matchToken, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(root);
-        var start = Stopwatch.GetTimestamp();
-        var open = new OpenKeyCounter();
-        var walker = new Walker(matchToken, start, open, pool: null);
-        walker.Run(new Frame(root, owner: null), cancellationToken);
-        return new WalkResult(walker.Keys, walker.Values, walker.Inaccessible, Stopwatch.GetElapsedTime(start), walker.FirstMatch, open.Peak);
+        var held = false;
+        try
+        {
+            // Keeps the root's handle valid for the walk, which uses it raw.
+            root.DangerousAddRef(ref held);
+            var start = Stopwatch.GetTimestamp();
+            var open = new OpenKeyCounter();
+            var walker = new Walker(matchToken, start, open, pool: null);
+            walker.Run(new Frame(new HKEY(root.DangerousGetHandle()), owner: null), cancellationToken);
+            return new WalkResult(walker.Keys, walker.Values, walker.Inaccessible, Stopwatch.GetElapsedTime(start), walker.FirstMatch, open.Peak);
+        }
+        finally
+        {
+            if (held)
+            {
+                root.DangerousRelease();
+            }
+        }
     }
 
     /// <summary>
@@ -96,7 +117,28 @@ public static class Win32RegistryWalker
             ArgumentNullException.ThrowIfNull(root, nameof(roots));
         }
 
-        return new WorkPool(matchToken, maxDegreeOfParallelism).Run(roots, cancellationToken);
+        // Keeps each root's handle valid for the walk, which uses them raw.
+        var raw = new HKEY[roots.Count];
+        var held = 0;
+        try
+        {
+            while (held < roots.Count)
+            {
+                var added = false;
+                roots[held].DangerousAddRef(ref added);
+                raw[held] = new HKEY(roots[held].DangerousGetHandle());
+                held++;
+            }
+
+            return new WorkPool(matchToken, maxDegreeOfParallelism).Run(raw, cancellationToken);
+        }
+        finally
+        {
+            for (var i = 0; i < held; i++)
+            {
+                roots[i].DangerousRelease();
+            }
+        }
     }
 
     /// <summary>Lists the names of a key's subkeys.</summary>
@@ -129,7 +171,7 @@ public static class Win32RegistryWalker
     /// <returns>The open key, or null if it wouldn't open for any reason.</returns>
     internal static SafeRegistryHandle? TryOpenSubKey(SafeRegistryHandle parent, string name)
     {
-        var status = PInvoke.RegOpenKeyEx(parent, name, OpenLink, REG_SAM_FLAGS.KEY_READ, out var key);
+        var status = PInvoke.RegOpenKeyEx(parent, name, OpenLink, ReadAccess, out var key);
         if (status == WIN32_ERROR.ERROR_SUCCESS)
         {
             return key;
@@ -162,12 +204,12 @@ public static class Win32RegistryWalker
         /// <summary>True while a worker is waiting with nothing on the pile for it.</summary>
         public bool WantsWork => _demand > 0;
 
-        public WalkResult Run(IReadOnlyList<SafeRegistryHandle> roots, CancellationToken cancellationToken)
+        public WalkResult Run(HKEY[] roots, CancellationToken cancellationToken)
         {
             var start = Stopwatch.GetTimestamp();
 
             // Pushed in reverse, so the first root comes off the pile first.
-            for (var i = roots.Count - 1; i >= 0; i--)
+            for (var i = roots.Length - 1; i >= 0; i--)
             {
                 _pile.Push(new Frame(roots[i], owner: null));
             }
@@ -341,9 +383,10 @@ public static class Win32RegistryWalker
     /// One worker's state. The buffers live on the heap and only grow, so deep trees cost no stack.
     /// With a <see cref="WorkPool"/>, the worker hands subkeys to it whenever another worker waits.
     /// </summary>
-    private sealed class Walker(string? matchToken, long start, OpenKeyCounter open, WorkPool? pool)
+    private sealed unsafe class Walker(string? matchToken, long start, OpenKeyCounter open, WorkPool? pool)
     {
         private readonly string? _matchToken = matchToken;
+        private readonly SearchValues<string>? _match = matchToken is null ? null : SearchValues.Create([matchToken], StringComparison.OrdinalIgnoreCase);
         private readonly List<Frame> _stack = [];
         private char[] _keyName = new char[MaxKeyNameBuffer];
         private char[] _valueName = new char[InitialValueNameBuffer];
@@ -430,8 +473,20 @@ public static class Win32RegistryWalker
         private void Enter(Frame frame)
         {
             _stack.Add(frame);
-            SizeBuffers(frame.Handle);
-            frame.Incomplete |= !ReadValues(frame.Handle);
+            if (!QueryKey(frame.Handle, out var subKeys, out var values))
+            {
+                // Unknown counts: list both, exactly as if the key had some of each.
+                frame.Incomplete |= !ReadValues(frame.Handle);
+                return;
+            }
+
+            // A listing that would only return ERROR_NO_MORE_ITEMS is skipped; nothing is left uncounted.
+            if (values > 0)
+            {
+                frame.Incomplete |= !ReadValues(frame.Handle);
+            }
+
+            frame.Listed = subKeys == 0;
         }
 
         private void Leave()
@@ -469,11 +524,10 @@ public static class Win32RegistryWalker
             }
 
             frame.NextSubKey++;
-            var name = _keyName.AsSpan(0, nameLength);
-            CheckMatch(name);
+            CheckMatch(_keyName.AsSpan(0, nameLength));
 
             // Access denied, or deleted since the listing (ERROR_FILE_NOT_FOUND): counted, not followed.
-            if (TryOpenSubKey(frame.Handle, new string(name)) is not { } key)
+            if (!OpenSubKey(frame.Handle, nameLength, out var key))
             {
                 Inaccessible++;
                 return true;
@@ -485,14 +539,40 @@ public static class Win32RegistryWalker
             return true;
         }
 
-        // A first guess only: another process can lengthen a name or a value before the listing reaches it.
-        private void SizeBuffers(SafeRegistryHandle key)
+        /// <summary>
+        /// Opens the subkey whose name <see cref="EnumKey"/> just put in the name buffer, straight
+        /// from the buffer: no string is made for it. A symbolic link opens as the link itself.
+        /// </summary>
+        private bool OpenSubKey(HKEY parent, int nameLength, out HKEY key)
         {
-            uint classLength = 0;
-            var status = PInvoke.RegQueryInfoKey(key, default, ref classLength, out _, out var maxSubKeyName, out _, out _, out var maxValueName, out var maxData, out _, out _);
+            // A successful listing leaves room for the null and writes one; this makes sure of it.
+            _keyName[nameLength] = '\0';
+            HKEY opened;
+            WIN32_ERROR status;
+            fixed (char* name = _keyName)
+            {
+                status = PInvoke.RegOpenKeyEx(parent, name, OpenLink, ReadAccess, &opened);
+            }
+
+            key = opened;
+            return status == WIN32_ERROR.ERROR_SUCCESS;
+        }
+
+        /// <summary>
+        /// Reads a key's subkey and value counts, and sizes the buffers from its longest names and
+        /// data. The sizes are a first guess only: another process can lengthen a name or a value
+        /// before the listing reaches it.
+        /// </summary>
+        /// <returns>False if the query failed; the counts are then unknown.</returns>
+        private bool QueryKey(HKEY key, out uint subKeys, out uint values)
+        {
+            uint keyCount, maxSubKeyName, valueCount, maxValueName, maxData;
+            var status = PInvoke.RegQueryInfoKey(key, default, null, null, &keyCount, &maxSubKeyName, null, &valueCount, &maxValueName, &maxData, null, null);
+            subKeys = keyCount;
+            values = valueCount;
             if (status != WIN32_ERROR.ERROR_SUCCESS)
             {
-                return;
+                return false;
             }
 
             Grow(ref _keyName, maxSubKeyName + 1L, MaxKeyNameBuffer);
@@ -501,10 +581,12 @@ public static class Win32RegistryWalker
             {
                 Grow(ref _data, maxData, Array.MaxLength);
             }
+
+            return true;
         }
 
         /// <returns>False if the listing stopped early on an error.</returns>
-        private bool ReadValues(SafeRegistryHandle key)
+        private bool ReadValues(HKEY key)
         {
             for (uint index = 0; ; index++)
             {
@@ -534,12 +616,17 @@ public static class Win32RegistryWalker
             }
         }
 
-        private WIN32_ERROR EnumKey(SafeRegistryHandle key, uint index, out int nameLength)
+        private WIN32_ERROR EnumKey(HKEY key, uint index, out int nameLength)
         {
             for (var attempt = 1; ; attempt++)
             {
                 var length = (uint)_keyName.Length;
-                var status = PInvoke.RegEnumKeyEx(key, index, _keyName, ref length, default);
+                WIN32_ERROR status;
+                fixed (char* name = _keyName)
+                {
+                    status = PInvoke.RegEnumKeyEx(key, index, name, &length, null, default, null, null);
+                }
+
                 if (status == WIN32_ERROR.ERROR_MORE_DATA && attempt < MaxAttempts && Grow(ref _keyName, _keyName.Length * 2L, MaxKeyNameBuffer))
                 {
                     continue;
@@ -550,24 +637,32 @@ public static class Win32RegistryWalker
             }
         }
 
-        private WIN32_ERROR EnumValue(SafeRegistryHandle key, uint index, out int nameLength, out uint type, out int dataLength)
+        private WIN32_ERROR EnumValue(HKEY key, uint index, out int nameLength, out uint type, out int dataLength)
         {
             for (var attempt = 1; ; attempt++)
             {
                 var nameCapacity = (uint)_valueName.Length;
                 var dataSize = 0u;
-                type = 0;
+                var valueType = 0u;
                 WIN32_ERROR status;
-                if (_matchToken is null)
+                fixed (char* name = _valueName)
                 {
-                    // Counting only: null type and data pointers, so no value data is read.
-                    status = PInvoke.RegEnumValue(key, index, _valueName, ref nameCapacity, default);
+                    if (_matchToken is null)
+                    {
+                        // Counting only: null type and data pointers, so no value data is read.
+                        status = PInvoke.RegEnumValue(key, index, name, &nameCapacity, null, null, null, null);
+                    }
+                    else
+                    {
+                        dataSize = (uint)_data.Length;
+                        fixed (byte* data = _data)
+                        {
+                            status = PInvoke.RegEnumValue(key, index, name, &nameCapacity, null, &valueType, data, &dataSize);
+                        }
+                    }
                 }
-                else
-                {
-                    dataSize = (uint)_data.Length;
-                    status = PInvoke.RegEnumValue(key, index, _valueName, ref nameCapacity, out type, _data, ref dataSize);
-                }
+
+                type = valueType;
 
                 if (status == WIN32_ERROR.ERROR_MORE_DATA && attempt < MaxAttempts)
                 {
@@ -589,7 +684,7 @@ public static class Win32RegistryWalker
 
         private void CheckMatch(ReadOnlySpan<char> text)
         {
-            if (_matchToken is not null && text.Contains(_matchToken, StringComparison.OrdinalIgnoreCase))
+            if (_match is not null && text.ContainsAny(_match))
             {
                 FirstMatch ??= Stopwatch.GetElapsedTime(start);
             }
@@ -639,9 +734,9 @@ public static class Win32RegistryWalker
     /// <summary>An open key on a walk's stack or pile, and how far its subkey listing has got.</summary>
     /// <param name="handle">The key.</param>
     /// <param name="owner">The walk's counter if the walk opened the key and must close it; null for a root.</param>
-    private sealed class Frame(SafeRegistryHandle handle, OpenKeyCounter? owner)
+    private sealed class Frame(HKEY handle, OpenKeyCounter? owner)
     {
-        public SafeRegistryHandle Handle { get; } = handle;
+        public HKEY Handle { get; } = handle;
 
         public uint NextSubKey { get; set; }
 
@@ -655,7 +750,7 @@ public static class Win32RegistryWalker
         {
             if (owner is not null)
             {
-                Handle.Dispose();
+                _ = PInvoke.RegCloseKey(Handle);
                 owner.Closed();
             }
         }

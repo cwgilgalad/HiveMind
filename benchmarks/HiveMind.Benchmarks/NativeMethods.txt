@@ -1,4 +1,5 @@
 RegOpenKeyEx
+RegCloseKey
 RegEnumKeyEx
 RegEnumValue
 RegQueryInfoKey
