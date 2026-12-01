@@ -1125,6 +1125,22 @@ The file is updated and committed at every task boundary.
   "The rule" change, and the first release waits until the signer has built up some reputation. If
   marking the zip turns out to need something else on a VM, only the runbook changes.
 
+### R80: CI fails when a test leaves a hive folder behind
+
+- **Decision:** both Windows CI jobs get a step, "Check no test hive was left behind". It runs after
+  the tests (in the `windows` job, after the benchmark self-check too) and fails if any
+  `HiveMind-Hive-*` folder is left in the temp folder. This closes the check R49 parked for the
+  final review.
+- **Why:** `TempHive.Dispose` never throws. If a test leaves a handle open, the hive stays loaded,
+  the folder can't be deleted, and the test still passes. Only `TempHiveTests` checked for the
+  folder, and only for its own hives. A hosted runner starts with an empty temp folder, so any such
+  folder at the end of a job came from that job. The laptop had one, from a benchmark run stopped
+  during Task 19 before its cleanup ran; it was unloaded, and it has been deleted.
+- **Cost if wrong:** if Windows takes longer than `TempHive`'s two-second retry to release a
+  hive's files on a busy runner, the step fails on a slow unload rather than a leak. The step lists
+  each folder it finds, so a rerun tells the two apart. If it turns out to be flaky, the step can be
+  dropped without affecting anything else.
+
 ## Task log
 
 ### Task 1: Solution skeleton, standards and dev setup (done)
@@ -2159,3 +2175,56 @@ Task 19 was added by ruling R72 and isn't in the plan, so the plan has no checkb
   - decide whether to gate win-arm64;
   - rehearse the gate on a dry run;
   - confirm R79's SmartScreen ruling.
+
+### Phase 0 wrap-up
+
+- **Where it stands:** Tasks 1 to 19 are done. Task 20, the permissions audit, is parked until the
+  first release (R73). The work is on `phase-0/foundations`, 59 commits ahead of `main`, and isn't
+  merged. The merge waits for the owner.
+- **Final review, inline (R18):**
+  - **Seams between tasks.** Every key is 32 bytes end to end, from `KeyDerivation` to
+    `RecordCipher`, `StreamCipher` and the journal. `WithMasterKeyStore_CreatesAndReloads` chains
+    DPAPI, the master-key file and the store keys. The App and the broker don't talk to each other
+    yet; Phase 1 adds the pipe.
+  - **R36, read again.** The faulted-writer path is correct: when a write or flush throws, the
+    flag is set inside the lock, and every later append checks it first. It's still untested, and
+    OR13 gives that test to Phase 1, before the broker writes the machine journal.
+  - **R49.** Closed by R80, which adds a CI check for leftover test hives.
+  - **R14 and R67's check names.** The policy test confirms that every check the threat model
+    cites exists, and no "later in Phase 0" marker is left.
+  - **Markers.** No `OWNER-TODO` marker is left (R44). `HiveMind.App.exe` appears only in the spec,
+    the plan and the threat model's note about the spec.
+  - **OR27, the settings re-check.** Everything R46 turned on is still on:
+    - private vulnerability reporting;
+    - secret scanning with push protection;
+    - Dependabot alerts and security updates;
+    - the "Protect main" ruleset: no deletion, no force push, a pull request required, the three
+      required checks, and no bypass list.
+
+    Default workflow permissions are read-only. Secret scanning's non-provider patterns and
+    validity checks are off; R46 didn't include them.
+- **How the branch reaches `main`:** the ruleset requires a pull request. A merge commit keeps
+  every commit this log cites. A squash or a rebase would leave those hashes pointing at commits
+  that aren't on `main`.
+- **Offered to the owner (R18):** a separate review agent on the whole branch before the merge.
+- **For the owner, everything Phase 0 left open:**
+  1. Check that the `hivemindregedit@protonmail.com` mailbox works (R74).
+  2. SignPath: apply, then set up the project, the two artifact configurations, the policy, the
+     secret and the variable (Task 13). Decide R77.
+  3. Turn on CodeQL's default setup, or ask for a workflow file instead (R69, OR26).
+  4. Confirm OR1, no elevation from a user-writable folder, when Phase 1 starts (R69).
+  5. Review the mockups in `design/mockups/index.html`, then run 3 to 5 sessions with
+     `docs/ux/usability-test-plan.md` and write `docs/ux/usability-results.md`. Spec 6.9 asks for
+     it before Phase 1's UI work.
+  6. Fill in the laptop rows in `docs/benchmarks/phase-0-baseline.md`. Measure the cold start
+     after a reboot.
+  7. Try the per-user dev-certificate path once (R58).
+  8. For the Defender gate:
+     - build the two VMs;
+     - decide whether to gate win-arm64;
+     - rehearse the gate on a dry run;
+     - confirm R79.
+  9. At the first release: R76's full notices, the version bump and SECURITY.md's supported
+     versions.
+  10. Optionally, delete the first dry run's artifacts, or let them expire around 2026-12-08.
+  11. Choose how the branch reaches `main`.

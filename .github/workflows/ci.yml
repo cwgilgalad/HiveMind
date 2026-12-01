@@ -133,6 +133,19 @@ jobs:
       - name: Benchmark self-check
         # Walks a 10,000-key test hive and fails unless every key and value is counted.
         run: dotnet run -c Release --no-build --project benchmarks/HiveMind.Benchmarks -- self-check
+      - name: Check no test hive was left behind
+        # Decision R49: an app hive unloads only when every handle to it is closed, so a test that
+        # forgets one leaves its HiveMind-Hive-* folder in the temp folder without failing. A hosted
+        # runner starts fresh, so any such folder came from this job's tests or benchmark self-check.
+        shell: pwsh
+        run: |
+          $temp = [System.IO.Path]::GetTempPath()
+          $left = @(Get-ChildItem -LiteralPath $temp -Directory -Filter 'HiveMind-Hive-*' -ErrorAction Stop)
+          if ($left.Count -gt 0) {
+            $left | ForEach-Object { Write-Host "  $($_.FullName)" }
+            throw "$($left.Count) test hive folder(s) were left in $temp (decision R49)."
+          }
+          Write-Host "No test hive folder was left in $temp."
       - name: Budget check (informational)
         # Walks the runner's live registry, reading only, against the spec section 12.1 budgets. A hosted
         # runner is not the spec's reference machine, so a FAIL here never fails the build.
@@ -468,6 +481,17 @@ jobs:
       - name: Test
         # The UI tests need the published programs; only the windows job publishes and runs them.
         run: dotnet test HiveMind.slnx -c Release --no-build --filter "FullyQualifiedName!~UITests" --logger trx --results-directory artifacts/test-results
+      - name: Check no test hive was left behind
+        # Decision R49, as in the windows job: any HiveMind-Hive-* folder came from this job's tests.
+        shell: pwsh
+        run: |
+          $temp = [System.IO.Path]::GetTempPath()
+          $left = @(Get-ChildItem -LiteralPath $temp -Directory -Filter 'HiveMind-Hive-*' -ErrorAction Stop)
+          if ($left.Count -gt 0) {
+            $left | ForEach-Object { Write-Host "  $($_.FullName)" }
+            throw "$($left.Count) test hive folder(s) were left in $temp (decision R49)."
+          }
+          Write-Host "No test hive folder was left in $temp."
 
   dco:
     # Developer Certificate of Origin check for pull requests from forks (CONTRIBUTING.md).
