@@ -1141,6 +1141,19 @@ The file is updated and committed at every task boundary.
   each folder it finds, so a rerun tells the two apart. If it turns out to be flaky, the step can be
   dropped without affecting anything else.
 
+### R81: Phase 0 reaches `main` by a pull request with a merge commit
+
+- **Decision:** the owner chose, on 2026-12-01, to open a pull request from `phase-0/foundations`
+  to `main`, wait for `linux-tests`, `windows` and `windows-arm64-tests`, and merge it with a merge
+  commit. No tag and no release follow (R75). The owner also declined a separate review agent, so
+  the inline final review (R18) stands.
+- **Why:** the ruleset requires a pull request. A merge commit keeps every commit this log cites
+  reachable from `main`; a squash or a rebase would not. The pull request also carries the plan
+  and the laptop handoff, the two `docs/owner-decisions` commits that pull request #1 didn't
+  include.
+- **Cost if wrong:** a merge can only be undone by a revert commit on `main`. Phase 1 starts from
+  `main` either way.
+
 ## Task log
 
 ### Task 1: Solution skeleton, standards and dev setup (done)
@@ -2205,8 +2218,9 @@ Task 19 was added by ruling R72 and isn't in the plan, so the plan has no checkb
     validity checks are off; R46 didn't include them.
 - **How the branch reaches `main`:** the ruleset requires a pull request. A merge commit keeps
   every commit this log cites. A squash or a rebase would leave those hashes pointing at commits
-  that aren't on `main`.
+  that aren't on `main`. The owner chose a merge commit (R81).
 - **Offered to the owner (R18):** a separate review agent on the whole branch before the merge.
+  The owner declined it (R81).
 - **For the owner, everything Phase 0 left open:**
   1. Check that the `hivemindregedit@protonmail.com` mailbox works (R74).
   2. SignPath: apply, then set up the project, the two artifact configurations, the policy, the
@@ -2227,4 +2241,4 @@ Task 19 was added by ruling R72 and isn't in the plan, so the plan has no checkb
   9. At the first release: R76's full notices, the version bump and SECURITY.md's supported
      versions.
   10. Optionally, delete the first dry run's artifacts, or let them expire around 2026-12-08.
-  11. Choose how the branch reaches `main`.
+  11. How the branch reaches `main`: settled by R81.
