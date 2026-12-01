@@ -14,7 +14,8 @@ The file is updated and committed at every task boundary.
 - One agent per plan task (R1). It works test-first, checks itself against the plan's Review Focus,
   ticks the plan's checkboxes, commits, pushes and watches CI. Before the next task starts, the
   controller inspects the diff and the test results.
-- Task order (R14): 1–11, 14, 16, 17, 18, 12, 13, 15, then wrap-up.
+- Task order (R14, with R72 adding Task 19): 1–11, 14, 16, 17, 18, 19, 12, 13, 15, then wrap-up.
+  Task 20 (R73) waits for the first release (R75).
 - Before Task 1, every pair of tasks that shares a file or an interface was checked for conflicts.
   What that check found became R3, R7, R9, R13, R14, R15, R16 and R17.
 
@@ -946,6 +947,102 @@ The file is updated and committed at every task boundary.
   distribution, the affected packages need replacing. For the Windows App SDK that would mean
   revisiting the spec's UI framework.
 
+### R71: A menu bar and tooltips (owner request)
+
+- **Decision:** the owner asked for the menus of a full-featured open-source program, and for
+  tooltips. Spec 6.2 drew no menu bar, so it now has one:
+  - **Layout:** its own row under the tab title bar.
+  - **Menus:** seven, in this order: File, Edit, View, Go, Favorites, Tools, Help.
+  - **Coverage:** every command in the 6.8 keyboard table and every user-facing feature in 6.2 to
+    6.7 and 6.11 can be reached from a menu.
+  - **regedit habits:** regedit's commands stay in regedit's menus.
+  - **Item list:** the full list, with shortcut, spec section and phase for each item, is the
+    Menus table in `design/mockups/README.md`. Spec 6.2 gives the rules and points to that table.
+    If the two disagree, the spec wins and the table is corrected.
+
+  Spec 6.2 also gains a tooltip rule, which follows WCAG 2.2 SC 1.4.13 and never uses the `title`
+  attribute. The usability test plan's observation sheet gets a "Path used" column (menu, shortcut,
+  command palette, mouse), so the sessions show whether people use the menus.
+- **Why:** admins coming from regedit expect its menus (principle 6). A menu bar lets people find
+  every command without first learning the shortcuts or the command palette. Tooltips are how
+  "explain in place" (principle 2) works for icon-only buttons. Keeping the full item list in one
+  table, with the spec pointing at it, means only one copy needs updating.
+- **Cost if wrong:** the usability sessions may show that the menu bar crowds the window. Phase 1
+  can then turn it into a compact menu button, and the commands and the table stay the same.
+
+### R72: Performance (owner request)
+
+- **Decision:** the owner asked to optimize performance. There are two parts.
+  - **The mockups (Task 18):**
+    - No framework and no build step; one shared stylesheet and one shared script.
+    - Under 150 KB without the screenshots.
+    - The screenshot script fails if any page takes more than 1000 ms to load.
+  - **The product (new Task 19, in Phase 0, before Task 12):** a performance pass against spec 12.1
+    on the code that exists:
+    - the benchmark walker, which Phase 1's scanner starts from;
+    - ReadyToRun for the broker;
+    - new measurements for cold start, memory, and expanding a key with 10,000 subkeys.
+
+    The main target is the full scan. The Task 14 baseline missed its budget: 29.0 s against 20 s
+    on a 4-processor CI runner (run 46219328553).
+  - **Rules for both parts:**
+    - The work and the answers stay the same.
+    - The live registry is only read.
+    - Tracked numbers come from CI only (R16).
+- **Why:** Phase 0 has no product code that reads the registry, so the walker is the only thing to
+  speed up. Settling its parallel design now shapes the scanner before Phase 1 writes it. Measuring
+  cold start and memory now catches the WinUI shell growing heavier early.
+- **Cost if wrong:** one extra task. If a 4-processor runner can't reach 20 s, the baseline
+  document says where the time goes instead of bending the budget, and the budget is checked again
+  on an 8-core machine.
+
+### R73: The permissions audit waits for the first release (owner request)
+
+- **Decision:** the owner asked to make sure all admin and other security permissions are good.
+  The owner then asked to hold that work until HiveMind has a first release on GitHub. So far it
+  has only been a read-only look at the repository settings, and nothing was changed. It becomes
+  Task 20, after the first release, and covers two things:
+  - the GitHub settings, where every change is asked first (handoff section 7);
+  - a review of every elevation, token, ACL and privilege the code uses.
+- **Why:** this was the owner's call. Permissions start to matter to users when there is something
+  to install.
+- **Cost if wrong:** a problem found later costs more to fix. The threat model (Task 17) already
+  lists the known permission risks and gives each one an owner, so no known item is waiting on the
+  audit.
+
+### R74: The project contact address
+
+- **Decision:** `hivemindregedit@protonmail.com` is the project's contact address, as the owner
+  stated on 2026-11-30. It replaces the OWNER-TODO markers (R44):
+  - In `CODE_OF_CONDUCT.md`, it is the enforcement contact.
+  - In `SECURITY.md`, it is the private fallback alongside GitHub's private vulnerability
+    reporting.
+
+  The threat model's OR30 is resolved.
+- **Why:** Contributor Covenant 2.1 needs a private address for reports. Reporters without a GitHub
+  account need a security channel too. A project mailbox keeps the owner's personal address out of
+  the repository.
+- **Cost if wrong:** if nobody reads the mailbox, conduct and security reports go unanswered.
+  Checking it is on the owner's list.
+
+### R75: No release until HiveMind is a finished product
+
+- **Decision:** the owner first approved a release. `CODE_SIGNING_POLICY.md` promises no binary
+  releases until SignPath approves the project, so that release would have been a source-only
+  pre-release. When asked about a test build instead, the owner chose to keep working until
+  HiveMind is a finished product ready for an actual release. As a result:
+  - There is no Phase 0 release, no source-only release and no test build.
+  - The first GitHub release ships a finished product with SignPath-signed binaries.
+  - The earlier go-ahead no longer applies. A pull request to `main`, a merge, a tag or a release
+    is asked first again (handoff section 7).
+  - Task 13 builds the SignPath-ready release workflow and its dry run, with no source-only mode.
+  - Task 20 (R73) waits for that first release.
+- **Why:** Phase 0 builds an empty window and a broker self-test. Releasing that gives users
+  nothing to use, and an unsigned binary would break the signing policy.
+- **Cost if wrong:** if the owner wants an early marker release, Task 13's workflow needs a
+  source-only mode added later. That is a small change, because the notices and SBOM steps
+  already exist.
+
 ## Task log
 
 ### Task 1: Solution skeleton, standards and dev setup (done)
@@ -1584,3 +1681,61 @@ The file is updated and committed at every task boundary.
   - Task 12 settles OR29 (R70).
   - Task 13 puts OR14's clean-machine check on the release checklist.
   - The wrap-up confirms that no `later in Phase 0` marker is left.
+
+### Task 18: UX mockups and usability test plan (done)
+
+- **Commit:** `c51c69b` "design: clickable mockups and usability test plan".
+  - It adds `design/mockups/`: three pages, a shared `styles.css` and `app.js`, `screenshot.cjs`,
+    a README with the Menus table, and ten screenshots.
+  - It adds `docs/ux/usability-test-plan.md`.
+  - It ticks the plan's Task 18 steps.
+- **CI:** [46539915828](https://github.com/cwgilgalad/HiveMind/actions/runs/46539915828) is green
+  on every job. `dco` was skipped because there is no PR.
+- **Test-first evidence:**
+  - `screenshot.cjs` failed first on a copy with no pages (`ERR_FILE_NOT_FOUND`).
+  - It failed again on a copy with an injected console error, with ten failures.
+  - It then passed on the final pages.
+  - A temporary keyboard and interaction smoke test with 38 checks, not committed, found two bugs.
+    Both were fixed before the commit:
+    - A stale "dismissed" flag stopped a later tooltip from showing, so Escape fell through to
+      Back.
+    - History > Revert showed two toasts.
+- **Measurements (R72):**
+  - The mockup files total 117,679 bytes without the screenshots, against a 150 KB budget.
+  - The ten PNGs total 1,173,814 bytes.
+  - The slowest page load across the ten shots was 198 ms, against a 1000 ms budget.
+  - Playwright 1.65.1 ran from a temporary folder only (R15). Nothing from npm is in the
+    repository.
+- **Local run:** 173 passed and 9 skipped, the same skips as Task 17.
+- **Deviations from the brief, accepted at inspection:**
+  - There are ten screenshots, not six, because the menu and tooltip shots were added for R71.
+  - The tooltip shot shows two tips at once, because the script copies the first into a static
+    element hidden from screen readers. The page itself shows one tip at a time, and the README
+    says so.
+  - The search shots show the starting counts, because streaming starts 2.5 s after the page
+    loads.
+  - The dark theme's `--border-strong` and `--tip-border` moved to `#7a7a7a`, to reach 3:1
+    non-text contrast.
+  - Features from later phases appear without phase labels, as R71 says. The README's Menus table
+    gives each item's phase.
+  - The spec's sample text is kept verbatim, including the "in: HKLM\SYSTEM" chip shown next to
+    "scanning HKU...". Phase 1 settles the wording when it builds those screens.
+- **Checked inline:**
+  - **Screenshots.** The menu, tooltip and pending-changes screenshots were read:
+    - The menu bar sits under the title bar, and Edit > New opens a submenu with Key and the six
+      value types.
+    - The Back button's tooltip shows "Back (Alt+Left)" on keyboard focus.
+    - The ghost-row tooltip explains where the setting comes from and that one click stages it.
+    - Risk is shown as an icon plus text.
+    - "Apply (admin)" carries the shield.
+  - **Menus table.** It has about 120 rows covering all seven menus. Every shortcut in the spec's
+    6.8 table appears in it, and regedit's commands are in regedit's menus.
+  - **Sample data** is generic: CONTOSO, WS-0142, APP-0007, CHG-1042.
+  - **Hygiene.** Only the mockups, the test plan and the plan's checkboxes changed. No personal
+    data appears. The commit uses the noreply identity.
+- **Changed at inspection:** spec 6.2 gains the menu bar and tooltip rules (R71), and its
+  wireframe gains the menu row.
+- **For the owner:**
+  - Review the mockups by opening `design/mockups/index.html`.
+  - Run 3 to 5 sessions with `docs/ux/usability-test-plan.md`.
+  - Write `docs/ux/usability-results.md`. Spec 6.9 asks for it before Phase 1 UI work.
