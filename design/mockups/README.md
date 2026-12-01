@@ -2,8 +2,8 @@
 
 These pages are the Phase 0 design check from spec section 6.9: clickable mockups of the main
 window, Search everything and Pending changes. They exist for the short usability test in
-[`docs/ux/usability-test-plan.md`](../../docs/ux/usability-test-plan.md), and they fix the visual
-direction before any Phase 1 UI work starts.
+[`docs/ux/usability-test-plan.md`](../../docs/ux/usability-test-plan.md), and they're the visual
+direction Phase 1's UI starts from (decision R85).
 
 They are mockups, not product code. Nothing here reads or writes the registry, and none of it ships.
 
