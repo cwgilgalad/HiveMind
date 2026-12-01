@@ -1154,6 +1154,165 @@ The file is updated and committed at every task boundary.
 - **Cost if wrong:** a merge can only be undone by a revert commit on `main`. Phase 1 starts from
   `main` either way.
 
+### R82: The project mailbox works
+
+- **Decision:** on 2026-12-01 the owner confirmed that `hivemindregedit@protonmail.com` receives
+  mail. That closes the check R74 left on the wrap-up's owner list. On the same day the owner left
+  the rest of that list (items 2 to 10) to the controller's judgment. R83 to R88 record those
+  calls.
+- **Why:** `SECURITY.md` and the Code of Conduct send reports to this address, so it has to work
+  before anyone relies on it.
+- **Cost if wrong:** none. If the mailbox stops working, both files change to a new address.
+
+### R83: CodeQL's default setup is on
+
+- **Decision:** CodeQL code scanning runs with GitHub's default setup and its default query suite,
+  for GitHub Actions, C# and JavaScript/TypeScript. It was turned on on 2026-12-01 under the
+  owner's go-ahead (R82), which settles OR26. Its first run on `main` passed and raised one alert,
+  `js/xss-through-dom` in `design/mockups/app.js`: `placeIcons` put text from the page's
+  attributes back into the page as HTML. It now builds each icon with DOM calls, and the three
+  mockup pages render the same icons as before. CodeQL isn't a required check; the "Protect main"
+  ruleset keeps its three.
+- **Why:** spec 12.3 lists CodeQL among the pull request checks, and code scanning is free for a
+  public repository. The default setup needs no workflow file to maintain, and it runs on pull
+  requests to `main` and on pushes to it. The mockups never ship, and their attribute text comes
+  from the mockups' own pages, so the alert couldn't be exploited. Fixing it was cheaper than
+  dismissing it, and it keeps the alert list empty, so a new alert stands out.
+- **Cost if wrong:** while CodeQL isn't required, a pull request with a new alert can still merge.
+  Making it required is one ruleset change, which the owner makes (handoff section 7). If the
+  default setup misses something a custom query would catch, a workflow file can replace it.
+
+### R84: OR1 confirmed: no elevation from a user-writable folder
+
+- **Decision:** the threat model's proposal for OR1 stands, settled on the owner's go-ahead (R82)
+  rather than at the start of Phase 1. Phase 1's launch path:
+  - resolves the install folder's final path, and checks that only Administrators, SYSTEM and
+    TrustedInstaller can write to it, its files or the folders above it, and that nothing on the
+    path is a reparse point;
+  - accepts the verify-then-launch gap for a folder that passes, such as Program Files or an MSIX
+    install;
+  - never starts the broker from a folder that fails. It says why in an InfoBar and offers
+    read-only use or a per-machine install instead;
+  - warns when an elevated HiveMind process that it didn't start, such as the App run as
+    administrator or `hm.exe` in an admin shell, runs from a folder that fails the check.
+
+  So the portable ZIP (UX-09) elevates only when an administrator has put it in an admin-only
+  folder. Extracted under the user's profile, in Downloads or on removable media, it browses,
+  searches and edits what the user can already reach, and asks for nothing more. OR4, the
+  environment settings that reach the broker, stays a Phase 1 decision (R69).
+- **Why:** in a user-writable folder, code at the user's level can swap the broker or a DLL it
+  loads after any check, and the user then sees a genuine HiveMind UAC prompt. No amount of
+  checking closes that. In an admin-only folder, anyone who can swap the files already has the
+  rights the broker would give them.
+- **Cost if wrong:** portable users who expect one UAC prompt get an InfoBar instead. If that
+  proves too strict, Phase 1 could copy the broker into an admin-only folder at its first
+  elevation, which is a per-machine install by another name.
+
+### R85: Phase 1 starts from the mockups; the usability sessions run when admins can be found
+
+- **Decision:** the mockups in `design/mockups/` stand as Phase 1's starting design. The usability
+  sessions in `docs/ux/usability-test-plan.md` still happen, on the mockups, as soon as the owner
+  can find 3 to 5 admins. Phase 1 doesn't wait for them:
+  - M1's screens (the tree, the value list and the address bar) can be built first, since the
+    plan's five tasks hardly test them.
+  - The results should arrive before M2's Pending changes and M3's Search everything are built,
+    since the tasks test those screens most. If they arrive later, the same tasks run on the
+    build.
+  - They must arrive before the first release. The release checklist gets an item for
+    `docs/ux/usability-results.md`.
+
+  This departs from spec 6.9, which puts the test before any Phase 1 UI work.
+- **Why:** the sessions need admins who didn't work on HiveMind, and only the owner can recruit
+  them. The controller can't run them. Holding all of Phase 1 for them would stop work that the
+  test doesn't cover.
+- **Cost if wrong:** if the sessions find a problem in the main window's layout, M1's UI is
+  reworked. M1 is read-only, so that rework is smaller than it would be after M2 or M3.
+
+### R86: The owner laptop's benchmark rows
+
+- **Decision:** the "Owner laptop" rows in `docs/benchmarks/phase-0-baseline.md` come from two runs
+  of the `budget` command on 2026-12-01, a few minutes apart. The laptop is described there in
+  words only: a 2015 dual-core laptop processor with 4 logical processors, about 12 GB of RAM, a
+  SATA SSD, and Windows 11 23H2 (OS version 10.0.22631). The `budget` command only reads the live
+  registry; its expand test uses a throwaway app hive, and no hive folder was left behind.
+  - **Full scan:** 386,098 keys and 657,579 values, in 19.629 s and 17.968 s. Both runs are within
+    the 20 s budget, but with little room, on a machine with 2 cores where the spec names 8.
+  - **First result:** 310.2 ms, then 220.4 ms. The first run missed the 250 ms budget.
+  - **Expand 10,000 subkeys:** first rows in under 1 ms and all names in under 85 ms in both runs,
+    well within the budget.
+  - **Cold start:** no laptop row. The `startup` command times the Phase 0 shell, which is an empty
+    window, and the row was meant to be measured after a restart. The laptop's cold start is
+    measured on the first Phase 1 build (M1), which has a tree and a value list worth timing.
+
+  CI stays the record for spotting regressions (R16). Phase 1 measures its real search (M3) on
+  this laptop as well as on CI. If the first result still misses 250 ms here, M3's plan decides
+  between changing the search order and naming a machine class for that budget, as the scan
+  budget does.
+- **Why:** the CI runner is Windows Server with a build machine's registry. The laptop is a real
+  Windows 11 desktop, and a slower one than the spec's typical machine, so what passes here should
+  pass there. The missed first result is the finding these rows exist for.
+- **Cost if wrong:** two runs say little about the spread. The same walker on CI took between
+  10.9 s and 18.5 s, so one slow laptop run could be noise. Phase 1 adds more runs.
+
+### R87: Signing: SignPath waits for a release, R77 is accepted, R58 closes untried
+
+- **Decision:**
+  - **No SignPath application yet.** SignPath Foundation's terms say that the project "must
+    already be released in the form that should be signed", and that executables need "a certain
+    verifiable reputation". HiveMind has no release, so an application now would fail. Task 13's
+    SignPath setup (the project, the two artifact configurations, the policy, the secret and the
+    variable) waits for approval, as before.
+  - **That clashes with R75 and `CODE_SIGNING_POLICY.md`.** They promise that the first release
+    ships SignPath-signed binaries, and that there are no binary releases before SignPath
+    approves. Both can't hold. Nothing has to change while there's no release, but the owner
+    chooses one way out before the first release:
+    1. **Ask SignPath first (recommended).** One email from the project address: the source is
+       public, CI and a signed dry run work, and there's no release yet. Does the project qualify,
+       or what release would? If it qualifies, nothing changes.
+    2. **Release without signatures first, then apply.** The zips ship with `SHA256SUMS` and
+       GitHub's build attestations. The broker trusts only a signed App (the peer verifier checks
+       the signature, the publisher and the catalog), so an unsigned build never elevates. It
+       browses, searches and edits only what the user can already reach. `CODE_SIGNING_POLICY.md`,
+       R75 and the release workflow change, and the workflow needs an unsigned mode.
+    3. **A paid code-signing certificate or signing service instead of SignPath.** It costs money
+       every year and an identity check, and the workflow's signing steps change.
+  - **R77: accepted.** The release workflow keeps `signpath/github-action-submit-signing-request`
+    as SignPath's own integration, pinned to `a2c5b60`. The release checklist's R77 item now only
+    checks that the pin hasn't changed without a review.
+  - **R58: closed without the run.** The per-user dev-certificate path stays untried. The
+    development guide says so.
+- **Why:** an application that the terms rule out would only use up the project's first contact.
+  The choice between the three options affects the release workflow and the signing policy,
+  which are the owner's promises to users, so it isn't the controller's to make. The SignPath
+  action's author is the service that will hold the key anyway, and the pin stops its code
+  changing underneath, so a licence for it adds nothing. R58's run would put a trusted root
+  certificate on the owner's own machine, for a path only contributors without admin rights use.
+  CI already tests the machine-store path, which shares every line except the store name and the
+  trust prompt.
+- **Cost if wrong:** if SignPath does take projects with no release, the first release waits for
+  their review either way, so asking now only saves time. If the per-user path is broken, a
+  contributor finds out on first use, and the guide's warning points them at the machine-store
+  path.
+
+### R88: The Defender gate: VMs at release time, win-arm64 by a static scan
+
+- **Decision:**
+  - **The two VMs are built when the first release is prepared, not now.** The gate runs only
+    before a release. VMs built now would have stale snapshots by then, and this laptop has no
+    Hyper-V (Windows 11 Home), so they need another machine or a cloud VM. The rehearsal on a dry
+    run moves with them: it runs on the first release candidate's dry run.
+  - **win-arm64 is gated by a static scan on the x64 VMs.** After the gate, each VM extracts the
+    `win-arm64` zip, marked as downloaded, and runs a custom Defender scan of that folder.
+    `Get-MpThreatDetection` must still print nothing. The behaviour scenarios run on x64 only.
+    `docs/release/release-process.md` says how.
+  - **R79 stands.** A SmartScreen warning is recorded and doesn't block a release; a Defender
+    detection does.
+- **Why:** Defender's signature and cloud checks look at a file's contents, which don't depend on
+  the processor the file is built for. Only the scenarios need an ARM64 machine, and one would
+  cost money for a single run before each release.
+- **Cost if wrong:** a behaviour detection that shows up only on ARM64 would reach users before
+  the gate saw it. If that happens once, an ARM64 VM joins the gate.
+
 ## Task log
 
 ### Task 1: Solution skeleton, standards and dev setup (done)
@@ -2242,3 +2401,24 @@ Task 19 was added by ruling R72 and isn't in the plan, so the plan has no checkb
      versions.
   10. Optionally, delete the first dry run's artifacts, or let them expire around 2026-12-08.
   11. How the branch reaches `main`: settled by R81.
+- **How that list was settled (2026-12-01):** the owner confirmed item 1 and left items 2 to 10 to
+  the controller's judgment.
+  1. The mailbox works (R82).
+  2. No SignPath application until there's a release, which clashes with R75. The owner picks a
+     way out before the first release (R87). R77 is accepted (R87).
+  3. CodeQL's default setup is on (R83).
+  4. OR1 is confirmed (R84).
+  5. Phase 1 starts from the mockups. The usability sessions run when the owner can find admins:
+     before M2's and M3's screens are built if possible, and before the first release in any case
+     (R85).
+  6. The laptop's scan and expand rows are in. Its cold start moves to the M1 build (R86).
+  7. The per-user dev-certificate path closes untried (R87).
+  8. The Defender VMs and the rehearsal wait for the first release. win-arm64 gets a static scan,
+     and R79 stands (R88).
+  9. No change. The release checklist already holds R76's notices, the version bump and
+     SECURITY.md's supported versions.
+  10. The first dry run's artifacts expire on their own, around 2026-12-08.
+  11. Phase 0 reached `main` on 2026-12-01 through pull request #2, merge commit `79d4d91` (R81).
+
+  Still the owner's: the SignPath choice (R87), finding the usability participants (R85), and the
+  Defender VMs when the first release is prepared (R88).

@@ -113,7 +113,10 @@ To check the result, run `& $signtool verify /pa <file>` for a signed file, and
 `& $signtool verify /pa /c $catalog <file>` for any file in the folder.
 
 CI runs the same steps for both publish folders with `-Scope LocalMachine` on its build machine,
-then verifies every file.
+then verifies every file. The `-Scope CurrentUser` path above has never been run. It differs only
+in the certificate store and Windows' trust prompt, but if it fails for you, the `-Scope
+LocalMachine` path from an elevated PowerShell is the tested one (decision R87), and an issue
+saying what failed helps.
 
 To remove the dev certificate, delete it from your Personal (`My`), Trusted Root (`Root`) and
 Trusted Publishers (`TrustedPublisher`) stores. Windows asks you to confirm the removal from Trusted

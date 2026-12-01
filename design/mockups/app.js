@@ -104,9 +104,20 @@
     box.innerHTML = '<svg class="sprite" aria-hidden="true" focusable="false">' + s + '</svg>';
     document.body.insertBefore(box.firstChild, document.body.firstChild);
   }
-  /* Pages write <i data-i="name"></i>; this swaps each for the inline SVG. */
+  /* Pages write <i data-i="name"></i>; this swaps each for the inline SVG. It builds the SVG with
+     DOM calls, not markup, so the page's attribute text is never parsed as HTML. */
   function placeIcons() {
-    $$('i[data-i]').forEach(function (i) { i.outerHTML = svg(i.getAttribute('data-i'), i.className); });
+    var NS = 'http://www.w3.org/2000/svg';
+    $$('i[data-i]').forEach(function (i) {
+      var s = document.createElementNS(NS, 'svg');
+      s.setAttribute('class', 'i' + (i.className ? ' ' + i.className : ''));
+      s.setAttribute('aria-hidden', 'true');
+      s.setAttribute('focusable', 'false');
+      var u = document.createElementNS(NS, 'use');
+      u.setAttribute('href', '#i-' + i.getAttribute('data-i'));
+      s.appendChild(u);
+      i.parentNode.replaceChild(s, i);
+    });
   }
 
   /* ---------- Toasts: polite, self-dismissing, never take focus ---------- */

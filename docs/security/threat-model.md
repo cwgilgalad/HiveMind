@@ -491,7 +491,7 @@ nothing more is planned.
 
 | ID | Risk | Source | Owner | Plan |
 |---|---|---|---|---|
-| OR1 | **Verify, then launch.** `Verify` closes its handles before it returns, so a writer to the install folder can swap the broker, or a DLL it loads, between the check and the launch | R61 item 2; R39, R52; spec 8.1, spec 8.3 | Phase 1 (PRIV-01, the launch path) | Program Files or MSIX: accept the gap, after an ACL check. User-writable: never elevate. Detail below |
+| OR1 | **Verify, then launch.** `Verify` closes its handles before it returns, so a writer to the install folder can swap the broker, or a DLL it loads, between the check and the launch | R61 item 2; R39, R52, R84; spec 8.1, spec 8.3 | Phase 1 (PRIV-01, the launch path) | Confirmed (R84). Program Files or MSIX: accept the gap, after an ACL check. User-writable: never elevate. Detail below |
 | OR2 | The Windows App SDK initializer runs before `Main` and before the hardening. It loads `Microsoft.WindowsAppRuntime.dll` from the app folder, and that DLL's dependencies resolve in the default search order | R52; spec 8.1 | Phase 1 | Accepted for the App, which runs at the user's level. Phase 1 lists the DLL's imports and confirms each one resolves from System32 or the app folder |
 | OR3 | Before the hardening, the default search order includes the current directory and PATH. A link or file-association launch sets the current directory (AC3) | R52, R39; spec 8.1 | Phase 1, phase 2 (links) | Same import audit as OR2. Proposed: the handler registration starts the App with a fixed working directory |
 | OR4 | Environment-driven runtime configuration reaching the elevated broker: startup hooks, profiler variables and other `DOTNET_*` settings (the T1574.012 class). The user's environment is writable at medium IL. The broker must also never trust the inherited `MICROSOFT_WINDOWSAPPRUNTIME_*` variables | R52; spec 8.1, spec 8.2 | Phase 1 | Proposed: turn off startup-hook support in the broker. Evaluate the runtime's other environment knobs, and have the broker refuse to run when they're set |
@@ -516,7 +516,7 @@ nothing more is planned.
 | OR23 | The single-writer rule is enforced only on Windows (FileShare is advisory on Linux) | R34; spec 7.10 | Accepted | Linux runs tests only. The product is Windows-only |
 | OR24 | `masterkey.bin.<guid>.tmp` can be left behind after a failed save. It holds only the protector's output, and nothing sweeps it | R29; spec 7.9 | Accepted | Revisit if the folder needs a startup sweep for other reasons (working copies, spec 7.9) |
 | OR25 | Builds are set up to be deterministic, but nothing compares a rebuild with a release | spec 8.3 | A later phase | Add a rebuild-and-compare job once releases exist |
-| OR26 | CodeQL is in spec 12.3's PR checks, but no Phase 0 task sets it up | spec 12.3 | Owner decision for phase 1 | Add CodeQL code scanning |
+| OR26 | CodeQL is in spec 12.3's PR checks, but no Phase 0 task sets it up | R83; spec 12.3 | Resolved (R83) | CodeQL's default setup scans GitHub Actions, C# and JavaScript/TypeScript on pull requests to `main` and on pushes to it. It isn't a required check |
 | OR27 | Repository security settings (R46) are applied by hand, and nothing re-checks them | R46, R68; spec 12.3 | The owner | Re-check the settings at each phase wrap-up. R68 settled the Dependabot question: `.github/dependabot.yml` stays, and version updates start when it reaches `main` |
 | OR28 | On build 26100, the shell's start-up relies on C#/WinRT behaviour to preload the resource component. A new Windows App SDK component needs a UI test on a 26100+ runner | R51; spec 6.6 | Every phase that adds a component | CI: "UI smoke tests" runs on the hosted runner, and a new component adds its own launch test |
 | OR29 | WebView2 ships in the publish folder though nothing uses it: attack surface and a licence question | R54, R70; spec 7.13 | Accepted (R70) | The licence is BSD-3-Clause, an R70 override pinned to 1.0.3719.77. WebView2 stays in the publish by the owner's choice, since stripping it risks breaking WinUI at run time. WebView2Loader.dll and Microsoft.Web.WebView2.Core.dll appear in the native list that CI: "License gate, notices and SBOM" prints for each publish folder |
@@ -561,8 +561,8 @@ doesn't help with the DLLs. So phase 1 should:
 2. say why in an InfoBar
 3. offer read-only use, or a per-machine install, instead
 
-This affects portable mode (UX-09) and spec 6.6's one-prompt flow. The owner should confirm that
-choice when phase 1 starts.
+This affects portable mode (UX-09) and spec 6.6's one-prompt flow. Decision R84 confirmed it on
+2026-12-01, on the owner's go-ahead.
 
 **The same folder question applies to elevated processes HiveMind doesn't start.** Spec 6.6 lets
 the user run the App itself elevated, and spec 7.1 lets `hm.exe` and the module run privileged

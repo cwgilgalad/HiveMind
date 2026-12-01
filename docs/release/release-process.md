@@ -160,7 +160,9 @@ CI runs the gate's test mode on every build, in "Defender gate test mode (PowerS
 
 ### The VMs
 
-Two x64 VMs, one with Windows 11 and one with Windows Server 2025. Each one has:
+Two x64 VMs, one with Windows 11 and one with Windows Server 2025. They're built when the first
+release is prepared, not before, so their clean snapshots start out current (decision R88). Each
+one has:
 
 - Microsoft Defender Antivirus as its antivirus, with real-time protection and cloud-delivered
   protection on. In `Get-MpPreference`, `DisableRealtimeMonitoring` is `False` and `MAPSReporting`
@@ -173,8 +175,11 @@ Two x64 VMs, one with Windows 11 and one with Windows Server 2025. Each one has:
 - A clean snapshot, taken with Windows updated and the settings above in place, and nothing else
   installed. Every run starts from it.
 
-The VMs are x64, so they gate the `win-x64` zip. Gating the `win-arm64` zip as well needs an ARM64
-machine with Defender; whether to add one is the owner's decision.
+The VMs are x64. They run the gate's scenarios on the `win-x64` zip, and they scan the `win-arm64`
+zip's files without running them (step 5 of the run, decision R88). Defender's signature and cloud
+checks look at a file's contents, which don't depend on the processor the file is built for. Only
+the behaviour checks during the scenarios need an ARM64 machine. If a detection ever shows up only
+on ARM64, an ARM64 VM joins the gate.
 
 The checklist's [OR14 item](#release-checklist) uses these VMs too: a VM restored to its clean
 snapshot has never seen the SignPath certificate chain, so it's the clean machine OR14 needs
@@ -243,16 +248,29 @@ On each VM:
 
    `Get-MpThreatDetection` must still print nothing. Where the VM uses Defender for Endpoint, check
    that it raised no alert for the VM during the run.
-5. Attach the report (`defender-gate-report.json`, renamed for the VM) and the versions from step 1
-   to the release record, under the checklist's "Defender gate clean" item.
-6. Restore the clean snapshot, whatever the result.
+5. Scan the `win-arm64` zip. Copy in `HiveMind-<version>-win-arm64.zip` the way step 2 copies the
+   `win-x64` zip (for a dry run, the `signed-win-arm64` artifact), check that it carries the
+   Mark-of-the-Web, and extract it to `C:\ReleaseGate\win-arm64` with Extract All. Then, from the
+   elevated session:
+
+   ```powershell
+   Start-MpScan -ScanType CustomScan -ScanPath C:\ReleaseGate\win-arm64
+   Get-MpThreatDetection
+   ```
+
+   `Get-MpThreatDetection` must still print nothing. ARM64 files can't run on an x64 VM, so this
+   step checks their contents only (decision R88).
+6. Attach the report (`defender-gate-report.json`, renamed for the VM) and the versions from step 1
+   to the release record, under the checklist's "Defender gate clean" item. Note there that step 5
+   found nothing.
+7. Restore the clean snapshot, whatever the result.
 
 ### The rule
 
 Any detection blocks the release (spec 8.2), and so does a failed scenario. On either VM, that's:
 
 - a report with `"pass": false`, from a detection or a scenario that didn't exit with 0;
-- anything step 4 finds;
+- anything step 4 or step 5 finds;
 - a Defender for Endpoint alert.
 
 Resolve it, then run the gate again on both VMs from their clean snapshots. A new build needs a
@@ -274,11 +292,15 @@ release's record.
 - [ ] **R75: a finished product.** The owner has said HiveMind is finished enough for its first
   release (decision R75). Until then there's no tag, no draft and no test build.
 - [ ] **SignPath approved and configured.** SignPath has approved the project, and the settings
-  above exist.
-- [ ] **R77: the SignPath action's licence.** The release workflow submits signing requests with
-  `signpath/github-action-submit-signing-request`, which declares no licence. The owner accepts it
-  as SignPath's own integration, gets a licence for it from SignPath, or has the workflow call
-  SignPath's REST API directly instead (decision R77).
+  above exist. SignPath's terms ask for a project that's already released, so the owner first
+  settles how the first release meets them (decision R87).
+- [ ] **R77: the SignPath action's pin.** The release workflow submits signing requests with
+  `signpath/github-action-submit-signing-request`, which declares no licence. It's accepted as
+  SignPath's own integration, pinned to commit `a2c5b60` (decisions R77 and R87). The pin is
+  still `a2c5b60`, or a newer pin was reviewed before it went in.
+- [ ] **Usability results.** `docs/ux/usability-results.md` holds the sessions from
+  `docs/ux/usability-test-plan.md`, and they meet the targets of 90% task success and a SUS score
+  of 80, or the owner accepts the misses (decision R85).
 - [ ] **R76: full third-party notices.** The release's `THIRD-PARTY-NOTICES.md` carries the full
   licence text and copyright line of every shipped package, the Windows App SDK licence terms, and
   the self-contained .NET runtime pack's `LICENSE.TXT` and `THIRD-PARTY-NOTICES.TXT` (decision R76,
@@ -301,7 +323,8 @@ release's record.
 - [ ] **Attribution line present.** The draft's notes open with
   `Free code signing provided by SignPath.io, certificate by SignPath Foundation.`
 - [ ] **Defender gate clean.** The draft release's `win-x64` zip passes the
-  [Defender release gate](#defender-release-gate) on both VMs, and both reports are attached. The
+  [Defender release gate](#defender-release-gate) on both VMs, its `win-arm64` zip passes the
+  gate's static scan (step 5) on both, and both reports are attached. The
   gate comes this late because the zip it needs exists only once the tag's run has built the draft.
 - [ ] **OR14: the first signed build on a clean machine.** Before the first release is published,
   unzip its build on a clean machine, such as one of the
