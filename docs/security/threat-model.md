@@ -33,7 +33,7 @@ says plainly what exists today and what is still planned.
 **In scope:**
 
 - the processes in spec 7.1:
-  - `HiveMind.App.exe`
+  - `HiveMind.exe`, the App (spec 7.1 names it `HiveMind.App.exe`)
   - `HiveMind.Broker.exe`
   - `HiveMind.Remote.exe` (phase 4)
   - `hm.exe` and the PowerShell module (phase 2)
@@ -105,7 +105,7 @@ boundary that the flows below it cross.
 ===================== TB1  user <-> medium IL (interactive desktop) ======================
                                       v  |
   knowledge packs (data) ---TB5--> +----------------------------------+
-  plugins, ALC (phase 1) ---TB5--> | HiveMind.App.exe                 |--> hive working copies
+  plugins, ALC (phase 1) ---TB5--> | HiveMind.exe                     |--> hive working copies
                                    | medium IL, asInvoker             |    (phase 2, owner-only
   per-user store <-------TB6-----> | verifies the broker image before |    ACL, plaintext)
   %LOCALAPPDATA%\HiveMind          | it asks UAC to start it          |
@@ -130,8 +130,8 @@ boundary that the flows below it cross.
                                    +----------------------------------+
 
 ===================== TB4  local <-> remote ==============================================
-  HiveMind.App.exe --(phase 2) RegConnectRegistry----------------------------> remote hosts
-  HiveMind.App.exe --> HiveMind.Remote.exe --(phase 4) WinRM or SSH, Kerberos or Negotiate,
+  HiveMind.exe     --(phase 2) RegConnectRegistry----------------------------> remote hosts
+  HiveMind.exe     --> HiveMind.Remote.exe --(phase 4) WinRM or SSH, Kerberos or Negotiate,
                        (unelevated worker)    never CredSSP, optional JEA ---> remote hosts
 ```
 

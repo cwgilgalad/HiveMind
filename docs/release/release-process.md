@@ -205,8 +205,18 @@ On each VM:
      within a day of the run, or start a fresh dry run. It's dev-signed, so it never counts for a
      release.
 
-   Unzip the release candidate to `C:\ReleaseGate\win-x64`, and copy the gate's folder to
-   `C:\ReleaseGate\release-gate`.
+   Before unzipping it, make sure the zip carries the mark Windows puts on a download
+   (Mark-of-the-Web), so Defender and SmartScreen treat its files the way they treat a user's
+   copy. Some of Defender's cloud checks, such as block at first sight, apply only to files from
+   the internet (decision R79). A zip downloaded through a browser in the VM has the mark already.
+   Add it to a zip copied in some other way:
+
+   ```powershell
+   Set-Content -LiteralPath <the zip> -Stream Zone.Identifier -Value '[ZoneTransfer]', 'ZoneId=3'
+   ```
+
+   Unzip it to `C:\ReleaseGate\win-x64` with File Explorer's Extract All, which carries the mark
+   onto every file, and copy the gate's folder to `C:\ReleaseGate\release-gate`.
 3. Run the gate from a standard (not elevated) Windows PowerShell, so `HiveMind.exe` runs the way
    people run it:
 
@@ -215,7 +225,10 @@ On each VM:
    ```
 
    `-ExecutionPolicy Bypass` applies to this one process: Windows 11's default policy runs no
-   script. Answer the UAC prompt for the broker's self-test, and declining it fails the gate. The
+   script. Answer the UAC prompt for the broker's self-test, and declining it fails the gate. If
+   SmartScreen warns first ("Windows protected your PC"), choose More info, then Run anyway, and
+   record the warning in the release record. A new signer has no reputation yet, so a SmartScreen
+   warning isn't a detection and doesn't block the release by itself (decision R79). The
    alternative is to run the gate from an elevated session, which shows no prompt but starts
    `HiveMind.exe` elevated as well. Use it only when the prompt can't be answered, and say so in
    the release record. If the gate stops with an error reading Defender, run it again from an
@@ -279,8 +292,6 @@ release's record.
   security fixes.
 - [ ] **CI green.** Every CI job passes on the release commit, including "Check the SignPath guard"
   and "Check the OWNER-TODO guard", and a dry run of the release workflow passes on it too.
-- [ ] **Defender gate clean.** The draft release's `win-x64` zip passes the
-  [Defender release gate](#defender-release-gate) on both VMs, and both reports are attached.
 - [ ] **The owner approves the merge to main and the tag.** The release commit reaches `main`
   through a pull request the owner approves, and only the owner pushes the `v*` tag.
 - [ ] **SignPath signing approved.** An approver approves both signing requests, `binaries` and
@@ -289,6 +300,9 @@ release's record.
   `sbom` folder, and `SHA256SUMS` is attached.
 - [ ] **Attribution line present.** The draft's notes open with
   `Free code signing provided by SignPath.io, certificate by SignPath Foundation.`
+- [ ] **Defender gate clean.** The draft release's `win-x64` zip passes the
+  [Defender release gate](#defender-release-gate) on both VMs, and both reports are attached. The
+  gate comes this late because the zip it needs exists only once the tag's run has built the draft.
 - [ ] **OR14: the first signed build on a clean machine.** Before the first release is published,
   unzip its build on a clean machine, such as one of the
   [Defender release gate's VMs](#the-vms) restored to its clean snapshot, and check that

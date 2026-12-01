@@ -1107,6 +1107,24 @@ The file is updated and committed at every task boundary.
   artifacts until they expire, seven days after 2026-12-01; deleting them sooner is the owner's
   call.
 
+### R79: The Defender gate runs on files that carry Mark-of-the-Web
+
+- **Decision:** the gate's runbook has the release candidate carry the mark Windows puts on a
+  download (Mark-of-the-Web) before it's unzipped. A zip downloaded through a browser in the VM has
+  it already, and a copied zip gets it from one `Set-Content -Stream Zone.Identifier` line. File
+  Explorer's Extract All then carries it onto every file. If SmartScreen warns before the broker's
+  UAC prompt, the person running the gate chooses Run anyway and records the warning in the release
+  record. A SmartScreen warning doesn't block the release by itself; a Defender detection still
+  does.
+- **Why:** users download HiveMind, so their copy carries the mark, and Defender treats such files
+  differently: block at first sight sends only files from the internet to its cloud backend. A
+  copied, unmarked zip could pass a gate that a user's download would fail. SmartScreen warns about
+  any signer with no reputation yet, which a first release can't avoid, so treating the warning as a
+  blocker would hold every first release for a reason the project can't fix.
+- **Cost if wrong:** if the owner wants a SmartScreen warning to block, the runbook's step 3 and
+  "The rule" change, and the first release waits until the signer has built up some reputation. If
+  marking the zip turns out to need something else on a VM, only the runbook changes.
+
 ## Task log
 
 ### Task 1: Solution skeleton, standards and dev setup (done)
@@ -2061,3 +2079,83 @@ Task 19 was added by ruling R72 and isn't in the plan, so the plan has no checkb
   - R77;
   - R76's full notices;
   - at the first release, the version bump and SECURITY.md's supported versions.
+
+### Task 15: Defender release gate (done)
+
+- **Commit:** `69ced93` "build: Defender release-gate harness and runbook".
+  - It adds `eng/release-gate/Invoke-DefenderGate.ps1`. The gate records its start time and
+    Defender's versions, then runs each scenario in name order. It collects `Get-MpThreatDetection`
+    entries and events 1116 and 1117 since the start, and writes a JSON report. It exits 1 on any
+    detection or on any scenario that exits with something other than 0.
+  - It adds two scenarios: `01-launch-shell.ps1` (start `HiveMind.exe`, wait for its window, close
+    it) and `02-broker-self-test.ps1` (`HiveMind.Broker.exe --self-test` through
+    `Start-Process -Verb RunAs`).
+  - It adds two test-data files: `no-detections.json` and `one-detection.json`
+    (`Test:Synthetic`).
+  - It adds two CI steps, "Defender gate test mode (PowerShell 7)" and "Defender gate test mode
+    (Windows PowerShell 5.1)". Each checks both exit codes and the report's shape.
+  - It adds a "Defender release gate" section to `docs/release/release-process.md`, covering the
+    VMs, the run and the rule.
+  - The threat model's D row and OR14 now cite the gate and its CI steps, and the last "later in
+    Phase 0" markers are gone.
+- **CI:** [46676509265](https://github.com/cwgilgalad/HiveMind/actions/runs/46676509265) is green.
+  Under PowerShell 7 the gate exited with 0 and 1, and under Windows PowerShell 5.1 with 0 and 1.
+- **Test-first evidence:** the CI step bodies ran locally before the gate existed, and both shells
+  failed with the script missing. Afterwards both shells passed.
+- **Local run:** 210 passed and 9 skipped. Only test mode ran on the laptop. The real gate, the
+  scenarios, Defender's cmdlets and both executables were read, never run.
+- **Deviations, accepted at inspection:**
+  - The report also holds `defender: {productVersion, signatureVersion}`, which is `null` in test
+    mode.
+  - CI checks the report's shape as well as the exit codes, under both PowerShells.
+  - Scenario 01 fails when `HiveMind.exe` exits with 0 before it shows a window, so a program that
+    quits at once can't pass.
+  - In real mode the gate refuses a missing scenario folder, or one with no scenarios.
+  - The runbook adds several steps:
+    - `-ExecutionPolicy Bypass`;
+    - running from a standard session, with an elevated one as a recorded fallback;
+    - checking for exclusions;
+    - a `Start-MpScan` check after the run;
+    - "only the draft zip's run counts";
+    - an ARM64 note.
+  - The two historical "Task 15" mentions in this log stay as they were written.
+- **Checked inline:**
+  - **Brief.** Every interface item and both scenarios match it.
+  - **The gate fails closed.**
+    - Any error stops it with exit code 1.
+    - A scenario that throws counts as exit code 1, and `$LASTEXITCODE` is reset before each
+      scenario.
+    - A threat whose name can't be looked up still counts, under its ID.
+    - Only "no matching events" counts as an empty log. Any other error reading the log stops the
+      gate.
+  - **Scenarios.** Scenario 01 never leaves the process running. Scenario 02 fails on an unknown
+    exit code. The broker's manifest is `requireAdministrator`, and its `--self-test` exists.
+  - **CI.** The two steps write their reports to `RUNNER_TEMP` and reset `$LASTEXITCODE` after the
+    expected failure. No existing step moved.
+  - **Hygiene.** The scripts are ASCII with CRLF. The commit uses the noreply identity, with no
+    Signed-off-by. `release.yml` is unchanged, and no tag or release exists.
+- **Changed at inspection:**
+  - **The checklist's order.** "Defender gate clean" sat before the owner's merge and tag, but it
+    needs the draft's zip, which only the tag's run builds. It now comes after "Attribution line
+    present" and before OR14, and says why.
+  - **R79.** The runbook has the zip carry Mark-of-the-Web, through a browser download or one
+    `Set-Content` line, and has it unzipped with Extract All. A SmartScreen warning is recorded,
+    not blocking.
+  - **The threat model's exe name.** Scope and both diagrams said `HiveMind.App.exe`. The published
+    file is `HiveMind.exe`, so they now say that, and the scope notes that spec 7.1 still uses the
+    old name. The diagrams keep their alignment.
+- **Open, not blocking Phase 0:**
+  - **The real gate hasn't run.** That's by rule: nothing runs Defender or the executables on the
+    laptop. Its first run is on the owner's VMs, ideally a dry-run rehearsal.
+  - **The standard session may not have enough access.** It's unverified whether a standard
+    session can call `Get-MpThreatDetection` and read Defender's log. If it can't, the gate stops
+    with 1, and the runbook says to rerun it elevated and record that.
+  - **The gate doesn't wait for late detections.** Step 4 of the runbook (a `Start-MpScan` custom
+    scan and a recheck) covers late detections and any detection made during the copy.
+  - **Defender for Endpoint alerts are checked by hand.**
+  - **The win-arm64 zip isn't gated.** That needs an ARM64 machine with Defender.
+- **For the owner:**
+  - build the two VMs (Windows 11 and Windows Server 2025) with clean snapshots;
+  - decide whether to gate win-arm64;
+  - rehearse the gate on a dry run;
+  - confirm R79's SmartScreen ruling.
