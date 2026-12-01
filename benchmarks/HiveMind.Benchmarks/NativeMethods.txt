@@ -1,0 +1,9 @@
+RegOpenKeyEx
+RegCloseKey
+RegEnumKeyEx
+RegEnumValue
+RegQueryInfoKey
+REG_OPEN_CREATE_OPTIONS
+REG_VALUE_TYPE
+HKEY_LOCAL_MACHINE
+HKEY_USERS
