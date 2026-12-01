@@ -2478,7 +2478,8 @@ Task 19 was added by ruling R72 and isn't in the plan, so the plan has no checkb
   9. No change. The release checklist already holds R76's notices, the version bump and
      SECURITY.md's supported versions.
   10. The first dry run's artifacts expire on their own, around 2026-12-08.
-  11. Phase 0 reached `main` on 2026-12-01 through pull request #2, merge commit `79d4d91` (R81).
+  11. Phase 0 reached `main` on 2026-12-01 through pull request #2, merge commit `0c5da3c` (R81;
+      the hash is the one after the same day's history rewrite, R92 in the Phase 1 log).
 
   Still the owner's: finding the usability participants (R85), and the Defender VMs when the first
   release is prepared (R88). The SignPath choice (R87) is no longer outstanding: the owner settled

@@ -11,6 +11,13 @@ updates:
         update-types:
           - minor
           - patch
+    ignore:
+      # Roslyn is pinned to the compiler in SDK 10.0.100 (see Directory.Packages.props). A newer
+      # version makes the analyzers fail to load on the older allowed SDKs (CS9057).
+      - dependency-name: 'Microsoft.CodeAnalysis.Common'
+      - dependency-name: 'Microsoft.CodeAnalysis.CSharp'
+      - dependency-name: 'Microsoft.CodeAnalysis.CSharp.Workspaces'
+      - dependency-name: 'Microsoft.CodeAnalysis.Workspaces.Common'
 
   - package-ecosystem: github-actions
     directory: /

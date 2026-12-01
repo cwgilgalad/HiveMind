@@ -3,9 +3,13 @@
 **A modern, safety-first Registry editor for Windows.**
 Instant search, keys that explain themselves, and changes you can preview, audit and undo.
 
-> **Status: design phase.** There is no code yet. Start with the
-> [design spec](docs/superpowers/specs/2026-11-24-hivemind-design.md) and the
-> [competitive feature audit](docs/superpowers/specs/2026-11-24-hivemind-feature-audit.md).
+> **Status: Phase 0 (foundations) is done, and Phase 1 (v0.1, "Find & Understand") is next.**
+> The code so far is groundwork: the crypto and journal core, peer verification, the CI and
+> license gates, and an empty app shell. There's nothing to use yet, and there's no release until
+> HiveMind is a finished product. Start with the
+> [design spec](docs/superpowers/specs/2026-11-24-hivemind-design.md), the
+> [competitive feature audit](docs/superpowers/specs/2026-11-24-hivemind-feature-audit.md) and the
+> [Phase 1 plan](docs/superpowers/plans/2026-12-01-phase-1-overview.md).
 
 ## Why
 
@@ -51,7 +55,7 @@ registry need: Windows Server admins first, then power users, developers and inc
 
 ## Get the code on your machine
 
-Once the GitHub repository exists, clone it from a terminal on your laptop:
+Clone the repository from a terminal:
 
 ```powershell
 gh repo clone cwgilgalad/HiveMind
