@@ -161,6 +161,60 @@ jobs:
             $files | Where-Object { $_.Name -like 'HiveMind*' } | Sort-Object Name |
               ForEach-Object { Write-Host "  $($_.Name): $($_.Length) bytes" }
           }
+      # The Defender release gate (eng/release-gate, spec 8.2) runs on the release VMs
+      # (docs/release/release-process.md). Test mode runs no scenario and asks Defender nothing: it reads
+      # canned detections, and these steps check its exit codes and its report under each PowerShell
+      # the VMs might use. Reports go to RUNNER_TEMP, never a publish folder.
+      - name: Defender gate test mode (PowerShell 7)
+        shell: pwsh
+        run: |
+          $cases = @(
+            @{ Data = 'no-detections'; ExitCode = 0; Detections = 0; Pass = $true }
+            @{ Data = 'one-detection'; ExitCode = 1; Detections = 1; Pass = $false }
+          )
+          foreach ($case in $cases) {
+            $report = Join-Path $env:RUNNER_TEMP "defender-gate-ps7-$($case.Data).json"
+            pwsh -NoProfile -File eng/release-gate/Invoke-DefenderGate.ps1 -PublishDirectory artifacts/publish/win-x64 -DetectionsJsonPath "eng/release-gate/test-data/$($case.Data).json" -ReportPath $report
+            $exitCode = $LASTEXITCODE
+            Write-Host "$($case.Data).json: exit code $exitCode"
+            if ($exitCode -ne $case.ExitCode) { throw "With $($case.Data).json the gate should exit with $($case.ExitCode); it exited with $exitCode." }
+            $json = ConvertFrom-Json -InputObject ([System.IO.File]::ReadAllText($report))
+            if ($json.detections -isnot [array] -or $json.detections.Count -ne $case.Detections) {
+              throw "The report's detections should be an array of $($case.Detections); it is $(ConvertTo-Json -InputObject $json.detections -Compress)."
+            }
+            if ($case.Detections -eq 1 -and ($json.detections[0].threat -cne 'Test:Synthetic' -or $json.detections[0].resources -isnot [array] -or $json.detections[0].resources.Count -ne 1)) {
+              throw "The report's detection should be Test:Synthetic with an array of one resource; it is $(ConvertTo-Json -InputObject $json.detections[0] -Compress)."
+            }
+            if ($json.scenarios -isnot [array] -or $json.scenarios.Count -ne 0) { throw 'Test mode runs no scenario, so the report should hold an empty scenarios array.' }
+            if ($json.pass -ne $case.Pass -or $null -ne $json.defender) { throw "The report should hold pass $($case.Pass) and defender null; it holds pass $($json.pass) and defender $($json.defender)." }
+          }
+          # GitHub ends the step with exit $LASTEXITCODE, which the expected failure above left at 1.
+          $global:LASTEXITCODE = 0
+      - name: Defender gate test mode (Windows PowerShell 5.1)
+        shell: powershell
+        run: |
+          $cases = @(
+            @{ Data = 'no-detections'; ExitCode = 0; Detections = 0; Pass = $true }
+            @{ Data = 'one-detection'; ExitCode = 1; Detections = 1; Pass = $false }
+          )
+          foreach ($case in $cases) {
+            $report = Join-Path $env:RUNNER_TEMP "defender-gate-ps51-$($case.Data).json"
+            powershell -NoProfile -ExecutionPolicy Bypass -File eng/release-gate/Invoke-DefenderGate.ps1 -PublishDirectory artifacts/publish/win-x64 -DetectionsJsonPath "eng/release-gate/test-data/$($case.Data).json" -ReportPath $report
+            $exitCode = $LASTEXITCODE
+            Write-Host "$($case.Data).json: exit code $exitCode"
+            if ($exitCode -ne $case.ExitCode) { throw "With $($case.Data).json the gate should exit with $($case.ExitCode); it exited with $exitCode." }
+            $json = ConvertFrom-Json -InputObject ([System.IO.File]::ReadAllText($report))
+            if ($json.detections -isnot [array] -or $json.detections.Count -ne $case.Detections) {
+              throw "The report's detections should be an array of $($case.Detections); it is $(ConvertTo-Json -InputObject $json.detections -Compress)."
+            }
+            if ($case.Detections -eq 1 -and ($json.detections[0].threat -cne 'Test:Synthetic' -or $json.detections[0].resources -isnot [array] -or $json.detections[0].resources.Count -ne 1)) {
+              throw "The report's detection should be Test:Synthetic with an array of one resource; it is $(ConvertTo-Json -InputObject $json.detections[0] -Compress)."
+            }
+            if ($json.scenarios -isnot [array] -or $json.scenarios.Count -ne 0) { throw 'Test mode runs no scenario, so the report should hold an empty scenarios array.' }
+            if ($json.pass -ne $case.Pass -or $null -ne $json.defender) { throw "The report should hold pass $($case.Pass) and defender null; it holds pass $($json.pass) and defender $($json.defender)." }
+          }
+          # GitHub ends the step with exit $LASTEXITCODE, which the expected failure above left at 1.
+          $global:LASTEXITCODE = 0
       - name: License gate, notices and SBOM
         # Spec 8.3. Reads the publish folders and writes only under artifacts/ (the notices and
         # artifacts/sbom/), before signing. The log lists every package with its licence and each

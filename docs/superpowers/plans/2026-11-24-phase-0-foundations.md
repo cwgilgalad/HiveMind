@@ -1788,22 +1788,22 @@ git commit -m "perf: registry enumeration benchmarks and budget baseline"
 - `02-broker-self-test.ps1` runs `HiveMind.Broker.exe --self-test` with
   `Start-Process -Verb RunAs -Wait -PassThru` and returns its exit code.
 
-- [ ] **Step 1: Write the script, the scenarios and the test-data files**
+- [x] **Step 1: Write the script, the scenarios and the test-data files**
 
 `one-detection.json` holds one detection object, threat `Test:Synthetic`, whose resources point at
 `HiveMind.exe`.
 
-- [ ] **Step 2: Run test mode to verify the logic**
+- [x] **Step 2: Run test mode to verify the logic**
 
 Run (Windows): `pwsh eng/release-gate/Invoke-DefenderGate.ps1 -PublishDirectory artifacts/publish/win-x64 -DetectionsJsonPath eng/release-gate/test-data/no-detections.json`
 Expected: exit 0. With `one-detection.json`: exit 1.
 
-- [ ] **Step 3: Add both test-mode runs to CI**
+- [x] **Step 3: Add both test-mode runs to CI**
 
 In the `windows` job, run both test-mode commands and assert their exit codes (0 and 1). The real
 gate runs on VMs (Step 4).
 
-- [ ] **Step 4: Document the VM gate** in `docs/release/release-process.md`
+- [x] **Step 4: Document the VM gate** in `docs/release/release-process.md`
 
 Cover:
 - **VMs:** Windows 11 and Windows Server 2025, with Defender real-time and cloud-delivered
@@ -1812,7 +1812,7 @@ Cover:
   release checklist.
 - **The rule:** any detection blocks the release (spec §8.2).
 
-- [ ] **Step 5: Push, verify and commit**
+- [x] **Step 5: Push, verify and commit**
 
 ```bash
 git add eng/release-gate docs/release/release-process.md .github

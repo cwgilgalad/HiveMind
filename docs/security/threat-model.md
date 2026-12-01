@@ -19,14 +19,13 @@ says plainly what exists today and what is still planned.
 
 - **Phase** says where a mitigation stands:
   - "0 (built)": on the branch now
-  - "0 (Task 15, later in Phase 0)": a check the Phase 0 plan adds before Phase 0 closes
   - "planned (phase N)": designed in the spec, not built
   - "N/A": the category doesn't apply, for the reason given
 - **Verification** names a test as `Class.Method` (or just `Class`), a step of the CI workflow as
   `CI:` followed by the step's name in double quotes, exactly as `.github/workflows/ci.yml` writes
   it, or a step or job of the release workflow the same way after `Release:`, exactly as
-  `.github/workflows/release.yml` writes it. A later-Phase-0 check is named the way the plan names
-  it. A planned mitigation says "none yet" and the phase that owes the check.
+  `.github/workflows/release.yml` writes it. A planned mitigation says "none yet" and the phase
+  that owes the check.
 - Threats are named by class only. This document is public and holds no working exploit.
 
 ## Scope
@@ -344,7 +343,7 @@ There's no silent self-update.
 | T | A release file is altered in transit, on the host, or after extraction | Authenticode on every PE file, and a signed catalog listing every file, which HiveMind checks at run time. Checksums and attestations. Per-machine installs under Program Files. A user-writable install leaves a gap (OR1) | spec 8.3, spec 12.3; R61 | 0 (built): the dev-signed chain | CI: "Sign win-x64 and its catalog (PowerShell 7)", CI: "Verify signatures and catalogs" |
 | R | A user can't tell whether a binary came from the project | SemVer tags, the SBOM and attestations, and the signed catalog. The release workflow accepts only a `vMAJOR.MINOR.PATCH` tag, with an optional pre-release label | spec 12.3 | 0 (built): the SBOM, from every CI build, and the release workflow's tag check and attestations | CI: "License gate, notices and SBOM", Release: "Decide the release mode", Release: "Attest the build provenance" |
 | I | The installed product reports on its users (update checks, telemetry) | No telemetry, no phoning home, no silent self-update. Updating is the user's choice | spec 12.3, spec 12.4, spec 8.2 | planned (phase 1) | none yet (phase 1, from the first release) |
-| D | Defender or another security product blocks HiveMind, so users can't install or run it | EDR-conscious design: documented APIs, no LOLBins, no injection (spec 8.2). The Defender gate runs on a VM before each release | spec 8.2 | 0 (built): the analyzers; 0 (Task 15, later in Phase 0): the gate | `BannedNativeApiAnalyzerTests.DllImport_EntryPointAlias_ReportsHM0001`, "Defender release gate" (Task 15, later in Phase 0) |
+| D | Defender or another security product blocks HiveMind, so users can't install or run it | EDR-conscious design: documented APIs, no LOLBins, no injection (spec 8.2). The Defender release gate (`eng/release-gate`) runs on Windows 11 and Windows Server 2025 VMs before each release, under the release checklist in `docs/release/release-process.md`, and any detection blocks the release. The harness is built; each run happens at release time | spec 8.2 | 0 (built): the analyzers, and the gate's harness, whose test mode CI runs on every build. The gate itself runs at each release | `BannedNativeApiAnalyzerTests.DllImport_EntryPointAlias_ReportsHM0001`, CI: "Defender gate test mode (PowerShell 7)", CI: "Defender gate test mode (Windows PowerShell 5.1)" |
 | E | An installer or update path runs attacker code elevated, for example a DLL planted next to a downloaded installer | No self-update. MSIX installs to a protected location (phase 2). Proposed for the MSI (phase 5): no custom actions that load from the download folder. A portable ZIP must not elevate from a user-writable folder (OR1) | spec 12.3, spec 8.1 | planned (phase 1), planned (phase 2), planned (phase 5) | none yet (phases 1, 2 and 5) |
 
 ## Abuse cases
@@ -505,7 +504,7 @@ nothing more is planned.
 | OR11 | A junction used as the install folder resolves to its target and passes; only a junction inside the folder fails | R61 item 5; spec 8.3 | Phase 1 | OR1's ACL check runs on the resolved final path, so an admin-only check can't be fooled by a junction (`PeerVerifierTests.PeerReachedThroughJunction_FailsNotInInstallDirectory` covers the inner case) |
 | OR12 | Sharing violation (error 32) from an updater or antivirus makes `Verify` refuse the genuine peer now and then | R61 item 1; spec 8.3 | Phase 1 | The caller sets a short, bounded retry and shows an InfoBar. It never falls back to trusting the file |
 | OR13 | The faulted-writer path has no unit test. The next `OpenForAppend` or `Verify` catches the damage | R36; spec 7.10 | Phase 1 | Add a test before the broker writes the machine journal |
-| OR14 | Cache-only chain building could fail closed on a SignPath-signed build if an intermediate isn't cached. That loses the feature, not security | R59; spec 8.3 | The owner, at the first release | The release-checklist item "OR14: the first signed build on a clean machine" in `docs/release/release-process.md`: verify the first SignPath-signed build on a clean machine, such as one of Task 15's Defender VMs |
+| OR14 | Cache-only chain building could fail closed on a SignPath-signed build if an intermediate isn't cached. That loses the feature, not security | R59; spec 8.3 | The owner, at the first release | The release-checklist item "OR14: the first signed build on a clean machine" in `docs/release/release-process.md`: verify the first SignPath-signed build on a clean machine, such as one of the Defender release gate's VMs (the "Defender release gate" section of that page) restored to its clean snapshot |
 | OR15 | On ARM64 nothing runs past the signature check: not the signer, catalog signature or catalog lookup | R60; spec 8.3 | The phase that ships ARM64 (phase 1, UX-09) | Add a signed ARM64 smoke check |
 | OR16 | Removing whole records from the end of the per-user journal leaves a valid, shorter journal, and same-user code can rewrite its own journal | spec 7.10; R33 | Phase 1 | Event Log anchors and the machine journal catch it for privileged actions |
 | OR17 | Any process can write Application log entries under the "HiveMind" source, and the log is broadly readable | spec 7.10 | Phase 4 | Phase 1 writes summaries only. Phase 4's admin-only `HiveMind/Audit` channel replaces it |

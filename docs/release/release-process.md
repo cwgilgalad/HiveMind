@@ -2,8 +2,8 @@
 
 HiveMind is built, signed and released by one GitHub Actions workflow,
 [`.github/workflows/release.yml`](../../.github/workflows/release.yml). This page covers how it
-decides between a dry run and a release, how to run a dry run, the SignPath setup it needs, and the
-checklist that comes before every release.
+decides between a dry run and a release, how to run a dry run, the SignPath setup it needs, the
+Defender release gate, and the checklist that comes before every release.
 
 Two rules come first:
 
@@ -133,9 +133,130 @@ Until the variable is set, a release run stops at "Check SignPath is configured"
 `SignPath is not configured; refusing to publish unsigned binaries.` CI's "Check the SignPath
 guard" step tests that message on every build.
 
+## Defender release gate
+
+Every release runs a scripted scenario suite on VMs with Microsoft Defender, and any detection
+blocks the release until it's resolved (spec 8.2). The gate is
+[`eng/release-gate/Invoke-DefenderGate.ps1`](../../eng/release-gate/Invoke-DefenderGate.ps1). It
+records when it starts and Defender's versions, runs each scenario in `eng/release-gate/scenarios`
+in name order, collects every Defender detection since the start, and writes a JSON report. It
+exits with 0 only when every scenario exits with 0 and Defender detected nothing.
+
+- `01-launch-shell.ps1` starts `HiveMind.exe`, waits up to 30 s for its main window, closes it and
+  checks that it exits. It stops the program and fails if no window appears, or if the program is
+  still running 10 s after the close.
+- `02-broker-self-test.ps1` runs `HiveMind.Broker.exe --self-test` elevated, so Windows shows a UAC
+  prompt.
+
+The detections come from `Get-MpThreatDetection` (entries first detected since the start) and from
+events 1116 (malware detected) and 1117 (action taken) in the
+`Microsoft-Windows-Windows Defender/Operational` log. One detection usually appears more than once
+in the report.
+
+CI runs the gate's test mode on every build, in "Defender gate test mode (PowerShell 7)" and
+"Defender gate test mode (Windows PowerShell 5.1)". Test mode reads canned detections from
+`eng/release-gate/test-data`, runs no scenario and asks Defender nothing. Its report holds
+`"defender": null`, and it never counts for a release.
+
+### The VMs
+
+Two x64 VMs, one with Windows 11 and one with Windows Server 2025. Each one has:
+
+- Microsoft Defender Antivirus as its antivirus, with real-time protection and cloud-delivered
+  protection on. In `Get-MpPreference`, `DisableRealtimeMonitoring` is `False` and `MAPSReporting`
+  isn't `0`.
+- No Defender exclusion: `ExclusionPath`, `ExclusionProcess` and `ExclusionExtension` in
+  `Get-MpPreference` are empty.
+- Defender for Endpoint, where it's available (spec 8.2).
+- Windows PowerShell 5.1, which every Windows has. The gate also runs on PowerShell 7, but doesn't
+  need it.
+- A clean snapshot, taken with Windows updated and the settings above in place, and nothing else
+  installed. Every run starts from it.
+
+The VMs are x64, so they gate the `win-x64` zip. Gating the `win-arm64` zip as well needs an ARM64
+machine with Defender; whether to add one is the owner's decision.
+
+The checklist's [OR14 item](#release-checklist) uses these VMs too: a VM restored to its clean
+snapshot has never seen the SignPath certificate chain, so it's the clean machine OR14 needs
+(threat model OR14).
+
+### Running the gate
+
+On each VM:
+
+1. Restore the clean snapshot. In an elevated Windows PowerShell, update Defender's signatures and
+   check the VM:
+
+   ```powershell
+   Update-MpSignature
+   Get-MpComputerStatus | Select-Object AMProductVersion, AntivirusSignatureVersion, AntivirusSignatureLastUpdated
+   Get-MpPreference | Select-Object DisableRealtimeMonitoring, MAPSReporting, ExclusionPath, ExclusionProcess, ExclusionExtension
+   Get-MpThreatDetection
+   ```
+
+   Record the product and signature versions. The preferences must be as above, and
+   `Get-MpThreatDetection` must print nothing.
+2. Copy in the release candidate and, from the release commit, the `eng/release-gate` folder:
+   - **A release:** `HiveMind-<version>-win-x64.zip` from the draft release, checked against its
+     `SHA256SUMS`. Only this run counts for the release, because only this zip carries the
+     SignPath signatures.
+   - **A dry run,** to rehearse the gate before the tag: the `signed-win-x64` artifact of the
+     release workflow's dry run. A dry run keeps it for one day (decision R78), so copy it in
+     within a day of the run, or start a fresh dry run. It's dev-signed, so it never counts for a
+     release.
+
+   Unzip the release candidate to `C:\ReleaseGate\win-x64`, and copy the gate's folder to
+   `C:\ReleaseGate\release-gate`.
+3. Run the gate from a standard (not elevated) Windows PowerShell, so `HiveMind.exe` runs the way
+   people run it:
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File C:\ReleaseGate\release-gate\Invoke-DefenderGate.ps1 -PublishDirectory C:\ReleaseGate\win-x64 -ReportPath C:\ReleaseGate\defender-gate-report.json
+   ```
+
+   `-ExecutionPolicy Bypass` applies to this one process: Windows 11's default policy runs no
+   script. Answer the UAC prompt for the broker's self-test, and declining it fails the gate. The
+   alternative is to run the gate from an elevated session, which shows no prompt but starts
+   `HiveMind.exe` elevated as well. Use it only when the prompt can't be answered, and say so in
+   the release record. If the gate stops with an error reading Defender, run it again from an
+   elevated session and record that too.
+4. A few minutes after the gate ends, check from the elevated session that nothing was detected
+   outside the gate's window, such as during the copy, or late:
+
+   ```powershell
+   Start-MpScan -ScanType CustomScan -ScanPath C:\ReleaseGate\win-x64
+   Get-MpThreatDetection
+   ```
+
+   `Get-MpThreatDetection` must still print nothing. Where the VM uses Defender for Endpoint, check
+   that it raised no alert for the VM during the run.
+5. Attach the report (`defender-gate-report.json`, renamed for the VM) and the versions from step 1
+   to the release record, under the checklist's "Defender gate clean" item.
+6. Restore the clean snapshot, whatever the result.
+
+### The rule
+
+Any detection blocks the release (spec 8.2), and so does a failed scenario. On either VM, that's:
+
+- a report with `"pass": false`, from a detection or a scenario that didn't exit with 0;
+- anything step 4 finds;
+- a Defender for Endpoint alert.
+
+Resolve it, then run the gate again on both VMs from their clean snapshots. A new build needs a
+new run.
+
+If a detection looks like a false positive, dispute it through Microsoft's submission portal,
+<https://www.microsoft.com/en-us/wdsi/filesubmission>, as a software developer. Note the
+submission and Microsoft's answer in the release record. The release still waits until the gate
+runs clean.
+
+Never add a Defender exclusion to get past the gate, on the VMs or in anything HiveMind tells its
+users. An exclusion hides exactly what users would see.
+
 ## Release checklist
 
-Every item is done, or the release waits. Task 15 adds the Defender gate's procedure here.
+Every item is done, or the release waits. The ticked checklist, with what its items attach, is the
+release's record.
 
 - [ ] **R75: a finished product.** The owner has said HiveMind is finished enough for its first
   release (decision R75). Until then there's no tag, no draft and no test build.
@@ -158,7 +279,8 @@ Every item is done, or the release waits. Task 15 adds the Defender gate's proce
   security fixes.
 - [ ] **CI green.** Every CI job passes on the release commit, including "Check the SignPath guard"
   and "Check the OWNER-TODO guard", and a dry run of the release workflow passes on it too.
-- [ ] **Defender gate clean (Task 15).** The release candidate passes the Defender release gate.
+- [ ] **Defender gate clean.** The draft release's `win-x64` zip passes the
+  [Defender release gate](#defender-release-gate) on both VMs, and both reports are attached.
 - [ ] **The owner approves the merge to main and the tag.** The release commit reaches `main`
   through a pull request the owner approves, and only the owner pushes the `v*` tag.
 - [ ] **SignPath signing approved.** An approver approves both signing requests, `binaries` and
@@ -168,7 +290,8 @@ Every item is done, or the release waits. Task 15 adds the Defender gate's proce
 - [ ] **Attribution line present.** The draft's notes open with
   `Free code signing provided by SignPath.io, certificate by SignPath Foundation.`
 - [ ] **OR14: the first signed build on a clean machine.** Before the first release is published,
-  unzip its build on a clean machine, such as one of Task 15's Defender VMs, and check that
+  unzip its build on a clean machine, such as one of the
+  [Defender release gate's VMs](#the-vms) restored to its clean snapshot, and check that
   HiveMind starts and accepts its broker. Windows builds the SignPath certificate chain from its
   cache only, and could fail closed if an intermediate certificate isn't cached there (threat model
   OR14).
