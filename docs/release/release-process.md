@@ -7,9 +7,11 @@ Defender release gate, and the checklist that comes before every release.
 
 Two rules come first:
 
-- **There are no binary releases until SignPath approves the project.** The
-  [code signing policy](../../CODE_SIGNING_POLICY.md) says so, and this page follows it: a release
-  signs only through SignPath Foundation, and the workflow refuses to publish anything else.
+- **The first release ships unsigned, and signing follows as soon as SignPath approves**
+  (decision R89). SignPath asks for a project that's already released, so the first release's zips
+  carry no Authenticode signatures, only `SHA256SUMS` and build provenance attestations, and an
+  unsigned build never elevates. Every release after SignPath's approval signs only through
+  SignPath Foundation. The [code signing policy](../../CODE_SIGNING_POLICY.md) says so too.
 - **Nothing is released until HiveMind is a finished product** (decision R75). Until then, the
   workflow runs only as a dry run.
 
@@ -68,6 +70,12 @@ without the `v` names the release's files. A dry run uses the version `0.0.0-dry
   is SignPath Foundation, and every file must verify against the catalog. Any failure stops the
   release, so nothing unsigned is published.
 - Upload the signed folder as `signed-win-x64` or `signed-win-arm64`.
+
+The workflow has no path for an unsigned release yet. The first release needs one (decision R89):
+a separate mode, chosen explicitly, that skips the SignPath steps and "Verify the SignPath
+signatures", still runs the `OWNER-TODO` check, the checksums and the attestations, and marks the
+release as unsigned. It's built during release preparation and proven by a dry run, not before.
+The SignPath path above stays as it is.
 
 **Publish the draft release** (`publish`, a release only; every dry run skips it):
 
@@ -203,8 +211,8 @@ On each VM:
    `Get-MpThreatDetection` must print nothing.
 2. Copy in the release candidate and, from the release commit, the `eng/release-gate` folder:
    - **A release:** `HiveMind-<version>-win-x64.zip` from the draft release, checked against its
-     `SHA256SUMS`. Only this run counts for the release, because only this zip carries the
-     SignPath signatures.
+     `SHA256SUMS`. Only this run counts for the release, because only this zip is the build the
+     release ships.
    - **A dry run,** to rehearse the gate before the tag: the `signed-win-x64` artifact of the
      release workflow's dry run. A dry run keeps it for one day (decision R78), so copy it in
      within a day of the run, or start a fresh dry run. It's dev-signed, so it never counts for a
@@ -291,9 +299,13 @@ release's record.
 
 - [ ] **R75: a finished product.** The owner has said HiveMind is finished enough for its first
   release (decision R75). Until then there's no tag, no draft and no test build.
-- [ ] **SignPath approved and configured.** SignPath has approved the project, and the settings
-  above exist. SignPath's terms ask for a project that's already released, so the owner first
-  settles how the first release meets them (decision R87).
+- [ ] **First release only: the unsigned mode.** The release workflow's unsigned mode exists, and
+  a dry run of it passed. The draft's notes say the build is unsigned, that Windows SmartScreen
+  will warn, and how to check a download: its hash against `SHA256SUMS` with `Get-FileHash`, and
+  `gh attestation verify <zip> --repo cwgilgalad/HiveMind`. They don't carry the attribution line
+  (decision R89).
+- [ ] **Signed releases: SignPath approved and configured.** SignPath has approved the project,
+  and the settings above exist. The first release ships unsigned instead (decisions R87 and R89).
 - [ ] **R77: the SignPath action's pin.** The release workflow submits signing requests with
   `signpath/github-action-submit-signing-request`, which declares no licence. It's accepted as
   SignPath's own integration, pinned to commit `a2c5b60` (decisions R77 and R87). The pin is
@@ -316,18 +328,19 @@ release's record.
   and "Check the OWNER-TODO guard", and a dry run of the release workflow passes on it too.
 - [ ] **The owner approves the merge to main and the tag.** The release commit reaches `main`
   through a pull request the owner approves, and only the owner pushes the `v*` tag.
-- [ ] **SignPath signing approved.** An approver approves both signing requests, `binaries` and
-  `catalog`, for each architecture, after checking that they come from the tag's run.
+- [ ] **Signed releases: SignPath signing approved.** An approver approves both signing requests,
+  `binaries` and `catalog`, for each architecture, after checking that they come from the tag's
+  run.
 - [ ] **Notices and SBOM attached.** Each zip in the draft holds `THIRD-PARTY-NOTICES.md` and the
   `sbom` folder, and `SHA256SUMS` is attached.
-- [ ] **Attribution line present.** The draft's notes open with
+- [ ] **Signed releases: attribution line present.** The draft's notes open with
   `Free code signing provided by SignPath.io, certificate by SignPath Foundation.`
 - [ ] **Defender gate clean.** The draft release's `win-x64` zip passes the
   [Defender release gate](#defender-release-gate) on both VMs, its `win-arm64` zip passes the
   gate's static scan (step 5) on both, and both reports are attached. The
   gate comes this late because the zip it needs exists only once the tag's run has built the draft.
-- [ ] **OR14: the first signed build on a clean machine.** Before the first release is published,
-  unzip its build on a clean machine, such as one of the
+- [ ] **OR14: the first signed build on a clean machine.** Before the first signed release is
+  published (decision R89), unzip its build on a clean machine, such as one of the
   [Defender release gate's VMs](#the-vms) restored to its clean snapshot, and check that
   HiveMind starts and accepts its broker. Windows builds the SignPath certificate chain from its
   cache only, and could fail closed if an intermediate certificate isn't cached there (threat model
@@ -336,3 +349,10 @@ release's record.
 
 After publishing, a download can be checked as the code signing policy describes, and its
 provenance with `gh attestation verify <zip> --repo cwgilgalad/HiveMind`.
+
+On the day the first release is published, the owner applies to SignPath Foundation from the
+project mailbox, `hivemindregedit@protonmail.com`. Once SignPath approves, the settings in
+[SignPath setup](#signpath-setup) are made and the next release is signed. If no other release is
+due by then, a point release of the same code ships signed. The unsigned release's assets are never
+replaced in place, because that would break their checksums and attestations for anyone who
+already downloaded them (decision R89).

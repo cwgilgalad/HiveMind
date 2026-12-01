@@ -1293,6 +1293,8 @@ The file is updated and committed at every task boundary.
   their review either way, so asking now only saves time. If the per-user path is broken, a
   contributor finds out on first use, and the guide's warning points them at the machine-store
   path.
+- **Settled:** R89 (2026-12-01). The owner chose option 2: the first release ships unsigned, and
+  SignPath signing follows as soon as SignPath approves.
 
 ### R88: The Defender gate: VMs at release time, win-arm64 by a static scan
 
@@ -1312,6 +1314,58 @@ The file is updated and committed at every task boundary.
   cost money for a single run before each release.
 - **Cost if wrong:** a behaviour detection that shows up only on ARM64 would reach users before
   the gate saw it. If that happens once, an ARM64 VM joins the gate.
+
+### R89: The first release ships unsigned; signing follows as soon as SignPath approves
+
+- **Decision:** on 2026-12-01 the owner chose R87's option 2, in these words: "Ship the first
+  release unsigned and then sign it as soon as possible afterward."
+  - **R75 still holds.** The first release still waits until the owner says HiveMind is a finished
+    product. R89 decides only how that release ships, so R75's line that it ships SignPath-signed
+    binaries no longer applies.
+  - **What the first release ships.** Its zips carry no Authenticode signatures. They come with
+    `SHA256SUMS` and GitHub's build provenance attestations, which `release.yml` already
+    produces. The release notes say plainly that the build is unsigned and that Windows
+    SmartScreen will warn. They also say how to check a download: its SHA-256 hash against
+    `SHA256SUMS`, with `Get-FileHash`, and its provenance with
+    `gh attestation verify <zip> --repo cwgilgalad/HiveMind`. The SignPath attribution line
+    doesn't appear on an unsigned release.
+  - **Unsigned builds never elevate.** The peer verifier stays exactly as it is: no bypass, and no
+    "trust unsigned" switch. So the first release browses, searches and edits only what the user
+    can already reach. Phase 1's design must show this plainly, for example with an InfoBar saying
+    that admin edits arrive with the signed release, instead of an elevation attempt that fails.
+    Phase 1's planning carries this.
+  - **The release workflow gets an unsigned mode.** It's an explicit, separate path that skips the
+    SignPath steps and the SignPath signature check. It still runs the OWNER-TODO guard, the
+    checksums and the attestations, and it marks the release as unsigned. The SignPath path stays
+    as it is, for later. The unsigned mode is built during release preparation and proven by a dry
+    run. It isn't built now: nothing is released before R75, and a release can't be tested yet.
+  - **Signing follows as soon as possible.** On the day the first release is published, the owner
+    applies to SignPath Foundation from the project mailbox, `hivemindregedit@protonmail.com`.
+    Once SignPath approves, the settings in the "SignPath setup" section of
+    `docs/release/release-process.md` are made, and the next release is signed. If no other
+    release is due by then, a point release of the same code ships signed. The unsigned release's
+    assets are never replaced in place, because that would break their checksums and attestations
+    for anyone who already downloaded them.
+  - **OR14 moves** to the first signed release, whose build is the one checked on a clean machine.
+  - **OR32 is new.** The threat model records what an unsigned release costs: users can't check an
+    Authenticode signature, SmartScreen warnings teach people to click through, and a repackaged
+    copy hosted elsewhere is harder to spot.
+  - **This departs from spec 8.3.** Its "Until approval" bullet says "no binary releases. CI
+    builds stay internal, and developers use a local test certificate." Its "Attribution" bullet
+    says releases carry the SignPath line, and its "Runtime verification" bullets say each release
+    ships a signed catalog, and that the UI and the broker check each other's Authenticode
+    signature. The first release ships no signatures, no signed catalog and no attribution line.
+    The peer checks still run, and fail, which is why it never elevates.
+    `CODE_SIGNING_POLICY.md`, the README, the development guide, the release process and the
+    threat model now say so.
+- **Why:** it's the owner's choice. SignPath's terms ask for a project that's "already released in
+  the form that should be signed", and for executables with "a certain verifiable reputation". A
+  public release with checksums and attestations is the free route that meets them, and it doesn't
+  hold the first release back any further. Keeping the peer verifier as it is means the unsigned
+  release opens no new way to elevate. Never replacing its assets keeps every check on them honest.
+- **Cost if wrong:** early users get no admin edits, and see SmartScreen warnings, until the signed
+  release. If SignPath declines anyway, the project falls back to R87's option 3, a paid
+  certificate or signing service, and the unsigned mode carries releases meanwhile.
 
 ## Task log
 
@@ -2420,5 +2474,6 @@ Task 19 was added by ruling R72 and isn't in the plan, so the plan has no checkb
   10. The first dry run's artifacts expire on their own, around 2026-12-08.
   11. Phase 0 reached `main` on 2026-12-01 through pull request #2, merge commit `79d4d91` (R81).
 
-  Still the owner's: the SignPath choice (R87), finding the usability participants (R85), and the
-  Defender VMs when the first release is prepared (R88).
+  Still the owner's: finding the usability participants (R85), and the Defender VMs when the first
+  release is prepared (R88). The SignPath choice (R87) is no longer outstanding: the owner settled
+  it the same day, as R89.
