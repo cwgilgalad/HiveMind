@@ -7,8 +7,8 @@
 .DESCRIPTION
     Runs "dotnet publish" for src\HiveMind.Broker and then src\HiveMind.App with the given runtime
     identifier and configuration. Both programs land in -OutputDirectory, next to each other. The
-    app goes second so its ReadyToRun copies of the shared HiveMind assemblies replace the broker's
-    plain ones.
+    app goes second, so its copies of the shared HiveMind assemblies replace the broker's. Both
+    projects publish ReadyToRun, so the folder holds one precompiled copy of each.
 
     Each project is restored first, in locked mode, without a runtime identifier: its
     RuntimeIdentifiers property already covers win-x64 and win-arm64, and a restore given -r would

@@ -68,6 +68,14 @@ open before, never the reverse, so the narrower mask can only lower the inaccess
 the change is lost in the spread between runs: on the same image, runs counted 751 and 805
 inaccessible keys with `KEY_READ`, and between 749 and 801 with the narrower mask.
 
+**A known limit: one very wide key.** The `self-check` command also walks a test hive whose one key
+has 10,000 direct subkeys and nothing below them. There, four workers are slower than one on every
+CI run of the Task 19 code: on CI run 46593908445 they took 205.1 ms against 113.1 ms. A worker
+hands over a subkey only after opening it itself, and each of these subkeys holds a single value,
+so the handover costs more than the work it hands over. The full-scan rows above already include
+whatever wide keys the live registry has. Phase 1's scanner starts from this walker, and it should
+split a wide key's listing between workers by index range instead.
+
 ## Expand a key with 10,000 subkeys
 
 | Environment | Subkeys | First 100 names, median / max (ms) | All names, median / max (ms) | Budget pass/fail |

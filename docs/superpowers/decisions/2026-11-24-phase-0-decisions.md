@@ -1739,3 +1739,96 @@ The file is updated and committed at every task boundary.
   - Review the mockups by opening `design/mockups/index.html`.
   - Run 3 to 5 sessions with `docs/ux/usability-test-plan.md`.
   - Write `docs/ux/usability-results.md`. Spec 6.9 asks for it before Phase 1 UI work.
+
+### Task 19: Performance pass against spec 12.1 (done)
+
+Task 19 was added by ruling R72 and isn't in the plan, so the plan has no checkboxes for it.
+
+- **Commits:**
+
+  | Commit | Subject |
+  |---|---|
+  | `f93dc89` | perf(benchmarks): share registry subtrees across walk workers |
+  | `e967b5e` | perf(benchmarks): cheaper per-key reads |
+  | `f73b08c` | ci: cold-start, memory and wide-key measurements |
+  | `4ce1ce4` | build: ReadyToRun for the broker |
+  | `63b1c90` | docs(benchmarks): Task 19 measurements |
+  | `74a334c` | docs(benchmarks): add the docs commit's CI run |
+
+- **CI:** all six runs are green. The last is
+  [46593908445](https://github.com/cwgilgalad/HiveMind/actions/runs/46593908445). `dco` was
+  skipped because there is no PR.
+- **Full scan (the main target):**
+
+  | | CI run | Full scan | First result | Budget |
+  |---|---|---|---|---|
+  | Before | 46219328553 | 29.038 s | 46.1 ms | FAIL |
+  | After | 46591538612 | 18.534 s | 39.1 ms | PASS |
+
+  - Every Task 19 run is within the 20 s budget, on CI's 4-processor runner.
+  - Runs of the same walker ranged from 10.9 s to 18.5 s, and two came within 2 s of the budget.
+  - The spec's machine has 8 cores, so the owner's laptop row is the real test.
+- **What changed in the walker:**
+  - **One shared walk.** One shared pile, with a worker per processor. A worker hands the
+    next subkeys of the shallowest key on its stack to waiting workers. Most of the speed-up came
+    from this change.
+  - **Cheaper reads.** Keys open with `KEY_QUERY_VALUE | KEY_ENUMERATE_SUB_KEYS` instead of
+    `KEY_READ`. One `RegQueryInfoKeyW` per key, `SearchValues`, and raw handles opened straight
+    from the name buffer.
+  - **Peak open keys:** 33 to 37 on the live CI scans.
+- **The same answers:**
+  - The `self-check` command proves exact counts on the 10,000-key fixture and on a new wide
+    fixture (one key with 10,000 subkeys). It covers `Walk`, `WalkParallel(1)` and
+    `WalkParallel(4)`.
+  - A cancelled 4-worker walk leaves the process handle count unchanged.
+  - Test-first evidence:
+    - The self-check failed against a stub that threw `NotImplementedException`.
+    - It also failed with one `RegCloseKey` skipped, a handle-leak mutation.
+    - It passed three times in a row on the final code.
+- **New measurements, all informational:**
+  - **Expand 10,000 subkeys:** the first 100 names took 0.2 ms and all names about 18 ms, against
+    150 ms and 500 ms.
+  - **Cold start:** medians of 178 to 232 ms, against 1.5 s. These are warm starts, because CI's UI
+    smoke tests launch the app just before.
+  - **Working set:** about 88 MB, against 300 MB, for an empty window.
+  - **Publish sizes:** printed after publishing.
+  - **Broker ReadyToRun:** `HiveMind.Broker.dll` grew from 5,120 to 20,480 bytes. Nothing measures
+    its start yet, because the app doesn't start the broker.
+- **Rules kept:**
+  - The live registry was only read.
+  - Neither the app nor the broker was started on the laptop.
+  - Every tracked number names its CI run (R16).
+  - No packages were added and no lock file changed.
+  - `src/` changed only by the broker's `PublishReadyToRun` property.
+  - The spec, the plan and the threat model are untouched.
+- **Local run:** 173 passed and 9 skipped, the same skips as before.
+- **Deviations, accepted at inspection:**
+  - The doc's "after" row is CI run 46591538612, the last run that changed code. A doc can't hold
+    the numbers of the run its own commit triggers. `74a334c` added the docs run as one more sample.
+  - The `startup` command lives in `BudgetCheck.cs` and `Program.cs`, the brief's file list.
+  - The brief named the app `HiveMind.App.exe`, but the published file is `HiveMind.exe`.
+  - The startup report also gives the peak working set. The pass rule uses the working set sampled
+    2 s after the window appears, as spec 12.1 asks.
+- **Checked inline:**
+  - **Work-sharing pool.** The lock guards only the pile. Every handed-over key is closed after a
+    cancellation or a failure. A root is never closed. The roots' `SafeRegistryHandle`s are
+    add-ref'd for the walk.
+  - **Same work.** No key, value or `REG_SZ` search is skipped. A `RegQueryInfoKeyW` count of zero
+    only skips a listing that would return nothing.
+  - **CI.** The new steps are informational (`continue-on-error`), and the startup step runs before
+    "Check the app left its folder alone", so that check covers it.
+  - **Hygiene.** The privacy and non-ASCII greps came back clean. The commits use the noreply
+    identity.
+- **Changed at inspection:**
+  - **The publish script.** `eng/Publish-HiveMind.ps1` no longer calls the broker's copies of the
+    shared assemblies "plain". Both projects now publish ReadyToRun.
+  - **The baseline doc.** It records a known limit. On the wide fixture, four workers are slower
+    than one on every CI run (205.1 ms against 113.1 ms on CI run 46593908445). A worker opens a
+    subkey before handing it over, and each of these subkeys is a leaf.
+- **For Phase 1:**
+  - The scanner starts from this walker. It should split a very wide key's listing between workers
+    by index range.
+  - The tree view has to show that expanding a key never blocks the UI, which Task 19 couldn't
+    measure.
+- **For the owner:** fill in the laptop rows in `docs/benchmarks/phase-0-baseline.md` (full scan,
+  expand, cold start and memory). Measure the cold start after a reboot.
