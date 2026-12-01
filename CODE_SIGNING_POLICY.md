@@ -26,9 +26,13 @@ explanations. HiveMind sends no telemetry.
 - the release catalog (`HiveMind.cat`), which lists the SHA-256 hash of every file in a release
 ## How releases are signed
 
-Signing will run in a GitHub Actions workflow, `release.yml`, that builds from checked-in source
-and submits the build to SignPath. It uses two artifact configurations, `binaries` and `catalog`,
-and the signing policy `release-signing`. The workflow is still to come.
+Signing runs in a GitHub Actions workflow, `release.yml`, that builds from checked-in source and
+submits the build to SignPath. It uses two artifact configurations, `binaries` and `catalog`, and
+the signing policy `release-signing`. Until SignPath approves the project, the workflow is run only
+as a dry run, which signs with a throwaway test certificate and publishes nothing, and a release run
+stops before signing anything while SignPath isn't configured. The
+[release process](docs/release/release-process.md) describes the workflow and the checklist that
+comes before every release.
 
 ## How to verify a download
 

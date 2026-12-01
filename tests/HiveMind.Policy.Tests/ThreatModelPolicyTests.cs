@@ -65,7 +65,7 @@ public sealed partial class ThreatModelPolicyTests
         var withoutCheck = ThreatModelLines()
             .Select(SplitRow)
             .Where(row => row is { Length: 6 } && BuiltRegex().IsMatch(row[4]))
-            .Where(row => !TestNameRegex().IsMatch(row[5]) && !CiStepRegex().IsMatch(row[5]))
+            .Where(row => !TestNameRegex().IsMatch(row[5]) && !CiStepRegex().IsMatch(row[5]) && !ReleaseStepRegex().IsMatch(row[5]))
             .Select(row => row[1])
             .ToList();
 
@@ -95,22 +95,14 @@ public sealed partial class ThreatModelPolicyTests
 
     // Every CI step the document names, written as CI: "Step name", is a step in the CI workflow.
     [Fact]
-    public void ThreatModel_NamedCiSteps_Exist()
-    {
-        var steps = RepoFiles.ReadLines(".github/workflows/ci.yml")
-            .Select(line => StepNameRegex().Match(line))
-            .Where(match => match.Success)
-            .Select(match => match.Groups["name"].Value)
-            .ToHashSet(StringComparer.Ordinal);
+    public void ThreatModel_NamedCiSteps_Exist() =>
+        Assert.Empty(MissingSteps(CiStepRegex(), ".github/workflows/ci.yml"));
 
-        var missing = CiStepRegex().Matches(File.ReadAllText(RepoFiles.Path(ThreatModelPath)))
-            .Select(match => match.Groups["name"].Value)
-            .Distinct()
-            .Where(name => !steps.Contains(name))
-            .ToList();
-
-        Assert.Empty(missing);
-    }
+    // Every release step the document names, written as Release: "Step name", is a step or job in
+    // the release workflow.
+    [Fact]
+    public void ThreatModel_NamedReleaseSteps_Exist() =>
+        Assert.Empty(MissingSteps(ReleaseStepRegex(), ".github/workflows/release.yml"));
 
     [Fact]
     public void ThreatModel_IsAscii()
@@ -121,6 +113,23 @@ public sealed partial class ThreatModelPolicyTests
     }
 
     private static string[] ThreatModelLines() => RepoFiles.ReadLines(ThreatModelPath);
+
+    // The names the document cites with the given pattern that aren't a step or job name in the
+    // given workflow.
+    private static List<string> MissingSteps(Regex citation, string workflow)
+    {
+        var steps = RepoFiles.ReadLines(workflow)
+            .Select(line => StepNameRegex().Match(line))
+            .Where(match => match.Success)
+            .Select(match => match.Groups["name"].Value)
+            .ToHashSet(StringComparer.Ordinal);
+
+        return citation.Matches(File.ReadAllText(RepoFiles.Path(ThreatModelPath)))
+            .Select(match => match.Groups["name"].Value)
+            .Distinct()
+            .Where(name => !steps.Contains(name))
+            .ToList();
+    }
 
     // The lines under the one "### " heading in the given "## " section whose text is the given
     // name. A numbering prefix such as "E1. " or "AC3. " and backticks are ignored, as is case.
@@ -173,6 +182,9 @@ public sealed partial class ThreatModelPolicyTests
 
     [GeneratedRegex("CI: \"(?<name>[^\"]+)\"")]
     private static partial Regex CiStepRegex();
+
+    [GeneratedRegex("Release: \"(?<name>[^\"]+)\"")]
+    private static partial Regex ReleaseStepRegex();
 
     [GeneratedRegex(@"^\s*(-\s+)?name:\s*(?<name>.+?)\s*$")]
     private static partial Regex StepNameRegex();

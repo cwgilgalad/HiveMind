@@ -48,6 +48,48 @@ jobs:
           global-json-file: global.json
       - name: Check the build machine
         run: pwsh -File eng/Setup-DevMachine.ps1 -CheckOnly
+      - name: Check the SignPath guard
+        # The release workflow's real signing path starts with this guard (docs/release/release-process.md).
+        # With no SignPath organization ID it must refuse with exit code 1 and exactly one line on
+        # stderr; with one it must pass.
+        shell: pwsh
+        run: |
+          $expected = 'SignPath is not configured; refusing to publish unsigned binaries.'
+          $stderr = Join-Path $env:RUNNER_TEMP 'signpath-guard-stderr.txt'
+          pwsh -NoProfile -File eng/release/Assert-SignPathConfigured.ps1 -OrganizationId "" 2> $stderr
+          $exitCode = $LASTEXITCODE
+          $message = "$(Get-Content -LiteralPath $stderr -Raw)".TrimEnd("`r", "`n")
+          Write-Host "No organization ID: exit code $exitCode, stderr: $message"
+          if ($exitCode -ne 1 -or $message -cne $expected) {
+            throw "With no organization ID the guard should exit with 1 and write '$expected' to stderr."
+          }
+          pwsh -NoProfile -File eng/release/Assert-SignPathConfigured.ps1 -OrganizationId "example"
+          $exitCode = $LASTEXITCODE
+          Write-Host "Organization ID 'example': exit code $exitCode"
+          if ($exitCode -ne 0) { throw "With an organization ID the guard should exit with 0; it exited with $exitCode." }
+      - name: Check the OWNER-TODO guard
+        # The release workflow's build job runs this guard first (R44, R74). A folder holding a file
+        # with the marker must fail with a message naming the file and line; this repository must pass.
+        shell: pwsh
+        run: |
+          $folder = Join-Path $env:RUNNER_TEMP 'owner-todo-guard'
+          New-Item -ItemType Directory -Force -Path $folder | Out-Null
+          # The marker is built from two strings, so this file never holds it.
+          $marker = '<!-' + '- OWNER-TODO: publish a contact address -->'
+          Set-Content -LiteralPath (Join-Path $folder 'SECURITY.md') -Value '# Security', $marker -Encoding utf8
+          $stderr = Join-Path $env:RUNNER_TEMP 'owner-todo-guard-stderr.txt'
+          pwsh -NoProfile -File eng/release/Assert-NoOwnerTodo.ps1 -Root $folder 2> $stderr
+          $exitCode = $LASTEXITCODE
+          $message = "$(Get-Content -LiteralPath $stderr -Raw)".TrimEnd("`r", "`n")
+          Write-Host "A folder with a marker: exit code $exitCode, stderr:"
+          Write-Host $message
+          if ($exitCode -ne 1 -or -not $message.Contains('SECURITY.md:2:', [StringComparison]::Ordinal)) {
+            throw "With a marker the guard should exit with 1 and name SECURITY.md:2 on stderr."
+          }
+          pwsh -NoProfile -File eng/release/Assert-NoOwnerTodo.ps1 -Root .
+          $exitCode = $LASTEXITCODE
+          Write-Host "This repository: exit code $exitCode"
+          if ($exitCode -ne 0) { throw "The repository holds an OWNER-TODO marker, or the guard failed; it exited with $exitCode." }
       - name: Restore
         run: dotnet restore HiveMind.slnx --locked-mode
       - name: Build

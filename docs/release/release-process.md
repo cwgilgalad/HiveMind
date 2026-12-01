@@ -1,0 +1,173 @@
+# Release process
+
+HiveMind is built, signed and released by one GitHub Actions workflow,
+[`.github/workflows/release.yml`](../../.github/workflows/release.yml). This page covers how it
+decides between a dry run and a release, how to run a dry run, the SignPath setup it needs, and the
+checklist that comes before every release.
+
+Two rules come first:
+
+- **There are no binary releases until SignPath approves the project.** The
+  [code signing policy](../../CODE_SIGNING_POLICY.md) says so, and this page follows it: a release
+  signs only through SignPath Foundation, and the workflow refuses to publish anything else.
+- **Nothing is released until HiveMind is a finished product** (decision R75). Until then, the
+  workflow runs only as a dry run.
+
+## Dry run or release
+
+The workflow-level `DRY_RUN` value is `false` only for a push of a `v*` tag, or for a manual run
+with the `dry_run` box unchecked. Every other run is a dry run.
+
+| How the run starts | `DRY_RUN` | What happens |
+|---|---|---|
+| A push to a `phase-*/**` branch that changes `release.yml`, `eng/signing/**`, `eng/release/**` or `eng/Publish-HiveMind.ps1` | `true` | Dry run |
+| A pull request that changes one of those paths | `true` | Dry run |
+| A manual run with the default input (`dry_run` checked), on any branch or tag | `true` | Dry run |
+| A manual run with `dry_run` unchecked | `false` | A release, but only on a `v*` tag: on a branch, "Decide the release mode" fails the run |
+| A push of a `v*` tag | `false` | A release |
+
+A job's `if:` can't read `env`, so the first step of the build job, "Decide the release mode",
+passes the value on as the job output `dry_run`, and the sign and publish jobs read
+`needs.build.outputs.dry_run`. Every gate is fail-safe: the SignPath steps and the publish job run
+only when the value is exactly `false`, and the dry-run steps run whenever it isn't. The publish
+job checks `DRY_RUN` again before it does anything.
+
+In a release, "Decide the release mode" also checks the tag. It accepts only
+`vMAJOR.MINOR.PATCH`, with an optional pre-release label such as `v1.0.0-rc.1`, and the version
+without the `v` names the release's files. A dry run uses the version `0.0.0-dryrun.<run number>`.
+
+## What each job does
+
+**Build, test and publish** (`build`, read-only):
+
+1. Decide the release mode, as above.
+2. Fail if any tracked file holds an `OWNER-TODO` HTML comment marker (decisions R44 and R74),
+   with `eng/release/Assert-NoOwnerTodo.ps1`. This runs in dry runs too.
+3. Restore with `--locked-mode`. In a release, check that the version the build stamps (from
+   `Directory.Build.props`) matches the tag.
+4. Build and test, as CI does, without the trust fixtures and the UI tests, which CI runs.
+5. Publish `win-x64` and `win-arm64`, run the licence gate (`eng/Invoke-LicenseGate.ps1`, with
+   the release's version in the SBOMs), and upload the publish folders as `unsigned-win-x64` and
+   `unsigned-win-arm64`, and the notices and SBOMs as `notices-and-sbom`.
+
+**Sign win-x64** and **Sign win-arm64** (`sign`, one runner per architecture):
+
+- **Dry run.** Download the unsigned folder, make a throwaway dev certificate on the runner, and
+  dev-sign HiveMind's own programs and libraries with `eng/signing/Invoke-DevSign.ps1`, exactly as
+  CI does.
+- **Release.** "Check SignPath is configured" stops the run, before anything goes to SignPath,
+  unless the repository variable `SIGNPATH_ORGANIZATION_ID` is set
+  (`eng/release/Assert-SignPathConfigured.ps1`). Then the unsigned folder goes to SignPath with
+  the artifact configuration `binaries`, and the signed folder comes back.
+- **Both.** Add `LICENSE`, `THIRD-PARTY-NOTICES.md` and the `sbom` folder, then build the catalog,
+  `HiveMind.cat`, over every file with `eng/signing/New-ReleaseCatalog.ps1`. The catalog comes
+  after the binaries are signed, because signing changes a file. A dry run signs the catalog with
+  the dev certificate; a release sends it to SignPath with the artifact configuration `catalog`.
+- **Verify.** A dry run checks the dev signatures as CI does. A release runs "Verify the SignPath
+  signatures": every first-party PE file and the catalog must have a `Valid` signature whose signer
+  is SignPath Foundation, and every file must verify against the catalog. Any failure stops the
+  release, so nothing unsigned is published.
+- Upload the signed folder as `signed-win-x64` or `signed-win-arm64`.
+
+**Publish the draft release** (`publish`, a release only; every dry run skips it):
+
+1. Zip each signed folder as `HiveMind-<version>-<rid>.zip`. Each zip holds the signed files,
+   `HiveMind.cat`, `LICENSE`, `THIRD-PARTY-NOTICES.md` and the SBOMs, all listed in the catalog.
+2. Write `SHA256SUMS`.
+3. Attest the build provenance of each zip with `actions/attest-build-provenance`, from the public
+   repository only.
+4. Create a **draft** release with both zips and `SHA256SUMS`. Its notes open with the attribution
+   line `Free code signing provided by SignPath.io, certificate by SignPath Foundation.` The owner
+   reviews the draft and publishes it by hand.
+
+Only this job can write to the repository (`contents: write`, `id-token: write` and
+`attestations: write`). The workflow grants nothing at its top level.
+
+## Running a dry run
+
+Until the workflow is on `main`, GitHub offers no "Run workflow" button for it, so a dry run starts
+from a push or a pull request:
+
+1. Push a commit that changes one of the paths in the table above to a `phase-*/**` branch, or
+   open a pull request that does.
+2. Find the run and watch it:
+
+   ```powershell
+   gh run list --repo cwgilgalad/HiveMind --workflow release.yml --limit 5
+   gh run watch <run id> --repo cwgilgalad/HiveMind --exit-status
+   ```
+
+3. Expect "Build, test and publish", "Sign win-x64" and "Sign win-arm64" to pass, and "Publish the
+   draft release" to be skipped.
+4. Expect these artifacts on the run, each kept for seven days: `unsigned-win-x64`,
+   `unsigned-win-arm64`, `notices-and-sbom`, `signed-win-x64` and `signed-win-arm64`. The signed
+   ones carry a dev certificate made on the runner and trusted nowhere else, so they're for
+   checking the workflow, not for anyone to run.
+5. Expect no release: `gh release list --repo cwgilgalad/HiveMind` prints nothing new.
+
+Once the workflow is on `main`, a dry run can also start by hand, from the Actions tab or with
+`gh workflow run release.yml -f dry_run=true`. Leave the box checked.
+
+## SignPath setup
+
+SignPath Foundation's program for open-source projects signs HiveMind's releases. These settings
+are made after SignPath approves the project, and not before:
+
+- **Project:** `hivemind`, linked to this GitHub repository, so SignPath accepts signing requests
+  only from its Actions runs.
+- **Artifact configuration `binaries`:** a zip whose first-party PE files are signed with
+  Authenticode: every file named `HiveMind.exe`, `HiveMind.*.exe`, `HiveMind.dll` or
+  `HiveMind.*.dll`, in any folder. These are the patterns that `Invoke-DevSign.ps1` and the
+  workflow's verification use. Every other file, from Microsoft or a third party, passes through
+  unchanged.
+- **Artifact configuration `catalog`:** a zip holding `HiveMind.cat`, which is signed as a catalog
+  file.
+- **Signing policy:** `release-signing`, with the approvers that the code signing policy names.
+  Each signing request waits for an approver.
+- **Repository secret:** `SIGNPATH_API_TOKEN`, the API token of the SignPath user that submits
+  signing requests.
+- **Repository variable:** `SIGNPATH_ORGANIZATION_ID`, the SignPath organization ID.
+
+Until the variable is set, a release run stops at "Check SignPath is configured" with
+`SignPath is not configured; refusing to publish unsigned binaries.` CI's "Check the SignPath
+guard" step tests that message on every build.
+
+## Release checklist
+
+Every item is done, or the release waits. Task 15 adds the Defender gate's procedure here.
+
+- [ ] **R75: a finished product.** The owner has said HiveMind is finished enough for its first
+  release (decision R75). Until then there's no tag, no draft and no test build.
+- [ ] **SignPath approved and configured.** SignPath has approved the project, and the settings
+  above exist.
+- [ ] **R76: full third-party notices.** The release's `THIRD-PARTY-NOTICES.md` carries the full
+  licence text and copyright line of every shipped package, the Windows App SDK licence terms, and
+  the self-contained .NET runtime pack's `LICENSE.TXT` and `THIRD-PARTY-NOTICES.TXT` (decision R76,
+  threat model OR31). The notices CI writes today list each package and its licence only, so the
+  release waits until this is built.
+- [ ] **The version matches the tag.** The release commit sets `VersionPrefix` and `VersionSuffix`
+  in `Directory.Build.props` to the tag's version. "Check the version matches the tag" fails the
+  release otherwise.
+- [ ] **SECURITY.md: supported versions.** The release commit updates "Supported versions" in
+  `SECURITY.md`, which says today that no version has been released, to name the version that gets
+  security fixes.
+- [ ] **CI green.** Every CI job passes on the release commit, including "Check the SignPath guard"
+  and "Check the OWNER-TODO guard", and a dry run of the release workflow passes on it too.
+- [ ] **Defender gate clean (Task 15).** The release candidate passes the Defender release gate.
+- [ ] **The owner approves the merge to main and the tag.** The release commit reaches `main`
+  through a pull request the owner approves, and only the owner pushes the `v*` tag.
+- [ ] **SignPath signing approved.** An approver approves both signing requests, `binaries` and
+  `catalog`, for each architecture, after checking that they come from the tag's run.
+- [ ] **Notices and SBOM attached.** Each zip in the draft holds `THIRD-PARTY-NOTICES.md` and the
+  `sbom` folder, and `SHA256SUMS` is attached.
+- [ ] **Attribution line present.** The draft's notes open with
+  `Free code signing provided by SignPath.io, certificate by SignPath Foundation.`
+- [ ] **OR14: the first signed build on a clean machine.** Before the first release is published,
+  unzip its build on a clean machine, such as one of Task 15's Defender VMs, and check that
+  HiveMind starts and accepts its broker. Windows builds the SignPath certificate chain from its
+  cache only, and could fail closed if an intermediate certificate isn't cached there (threat model
+  OR14).
+- [ ] **Publish the draft.** The owner reads the draft once more and publishes it.
+
+After publishing, a download can be checked as the code signing policy describes, and its
+provenance with `gh attestation verify <zip> --repo cwgilgalad/HiveMind`.

@@ -1,0 +1,464 @@
+name: Release
+
+# The release workflow (docs/release/release-process.md, CODE_SIGNING_POLICY.md). Every run is a dry
+# run unless a v* tag is pushed, or the owner starts it by hand with dry_run set to false. A dry run
+# builds, tests, publishes and signs with a throwaway dev certificate on the runner, exactly as CI
+# does, uploads the signed folders as artifacts, and never reaches SignPath or the publish job.
+# A release signs through SignPath Foundation and publishes a draft GitHub release for the owner to
+# review. Nothing is released until the product is finished (decision R75).
+
+on:
+  push:
+    tags:
+      - 'v*'
+    # Path filters apply to branch pushes only; a tag push always runs.
+    branches:
+      - 'phase-*/**'
+    paths:
+      - .github/workflows/release.yml
+      - eng/signing/**
+      - eng/release/**
+      - eng/Publish-HiveMind.ps1
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - eng/signing/**
+      - eng/release/**
+      - eng/Publish-HiveMind.ps1
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Dry run (sign with a throwaway dev certificate and publish nothing)
+        type: boolean
+        default: true
+
+# No job inherits any permission; each job asks for what it needs.
+permissions: {}
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+  DOTNET_NOLOGO: '1'
+  # 'false' only for a v* tag push, or a manual run with dry_run unchecked; 'true' for everything
+  # else, including a manual run on a tag with the default input. The env context isn't available
+  # in a job's if, so the build job passes this value on as its dry_run output, and the sign and
+  # publish jobs read needs.build.outputs.dry_run. Anything but the exact string 'false' is a dry run.
+  DRY_RUN: ${{ !((github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) || (github.event_name == 'workflow_dispatch' && inputs.dry_run == false)) }}
+
+jobs:
+  build:
+    name: Build, test and publish
+    runs-on: windows-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    outputs:
+      dry_run: ${{ steps.mode.outputs.dry_run }}
+      version: ${{ steps.mode.outputs.version }}
+      tag: ${{ steps.mode.outputs.tag }}
+      unsigned-win-x64: ${{ steps.upload-win-x64.outputs.artifact-id }}
+      unsigned-win-arm64: ${{ steps.upload-win-arm64.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Decide the release mode
+        # A release builds only from a SemVer tag, vMAJOR.MINOR.PATCH with an optional pre-release
+        # label, and names its files after it. A dry run gets the version 0.0.0-dryrun.<run number>.
+        id: mode
+        shell: pwsh
+        env:
+          REF: ${{ github.ref }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          if ($env:DRY_RUN -cne 'true' -and $env:DRY_RUN -cne 'false') { throw "DRY_RUN should be true or false; it is '$env:DRY_RUN'." }
+          if ($env:DRY_RUN -ceq 'false') {
+            $semver = '^v(?<version>(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?)$'
+            if ($env:REF_TYPE -cne 'tag' -or $env:REF_NAME -cnotmatch $semver) {
+              throw "A release runs only on a vMAJOR.MINOR.PATCH tag; this run is on $env:REF."
+            }
+            $version = ([regex]::Match($env:REF_NAME, $semver)).Groups['version'].Value
+            $tag = $env:REF_NAME
+          }
+          else {
+            $version = "0.0.0-dryrun.$env:RUN_NUMBER"
+            $tag = ''
+          }
+          Write-Host "Dry run: $env:DRY_RUN. Version: $version. Tag: $(if ($tag) { $tag } else { 'none' })."
+          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Encoding ascii -Value "dry_run=$env:DRY_RUN", "version=$version", "tag=$tag"
+      - name: Check for OWNER-TODO markers
+        # Rulings R44 and R74: no release, and no dry run, while a tracked file holds an OWNER-TODO
+        # comment marker. CI's "Check the OWNER-TODO guard" tests the script.
+        run: pwsh -File eng/release/Assert-NoOwnerTodo.ps1 -Root .
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Restore
+        run: dotnet restore HiveMind.slnx --locked-mode
+      - name: Check the version matches the tag
+        # The binaries carry the version in Directory.Build.props, so a release commit sets it to
+        # the tag's version first (docs/release/release-process.md).
+        if: steps.mode.outputs.dry_run == 'false'
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.mode.outputs.version }}
+        run: |
+          $built = "$(& dotnet msbuild src/HiveMind.App/HiveMind.App.csproj -getProperty:Version -p:Configuration=Release)".Trim()
+          if ($LASTEXITCODE -ne 0) { throw "Reading the app's version failed with exit code $LASTEXITCODE." }
+          if ($built -cne $env:VERSION) {
+            throw "The tag is v$env:VERSION, but the build would stamp $built. Set VersionPrefix and VersionSuffix in Directory.Build.props to match the tag."
+          }
+          Write-Host "The build stamps $built, which matches the tag."
+      - name: Build
+        run: dotnet build HiveMind.slnx -c Release --no-restore
+      - name: Test
+        # As in CI, without the trust fixtures (their tests skip; CI runs them) and without the UI
+        # tests, which start the app (CI runs them against its own signed build).
+        run: dotnet test HiveMind.slnx -c Release --no-build --filter "FullyQualifiedName!~UITests"
+      - name: Publish win-x64
+        run: pwsh -File eng/Publish-HiveMind.ps1 -RuntimeIdentifier win-x64 -OutputDirectory artifacts/publish/win-x64
+      - name: Publish win-arm64
+        run: pwsh -File eng/Publish-HiveMind.ps1 -RuntimeIdentifier win-arm64 -OutputDirectory artifacts/publish/win-arm64
+      - name: License gate, notices and SBOM
+        # The same script as CI's step of this name (Task 12), with the release's version in the SBOMs.
+        env:
+          VERSION: ${{ steps.mode.outputs.version }}
+        run: pwsh -File eng/Invoke-LicenseGate.ps1 -PublishDirectory 'artifacts/publish/win-x64,artifacts/publish/win-arm64' -Version $env:VERSION
+      - name: Upload unsigned-win-x64
+        id: upload-win-x64
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unsigned-win-x64
+          path: artifacts/publish/win-x64/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Upload unsigned-win-arm64
+        id: upload-win-arm64
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unsigned-win-arm64
+          path: artifacts/publish/win-arm64/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Upload the notices and SBOMs
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: notices-and-sbom
+          path: |
+            artifacts/THIRD-PARTY-NOTICES.md
+            artifacts/sbom/
+          if-no-files-found: error
+          retention-days: 7
+
+  sign:
+    # Each architecture on its own runner. A dry run signs with a throwaway dev certificate, in the
+    # order CI's windows job uses (binaries, then the catalog). A release sends the binaries to
+    # SignPath, builds the catalog over the signed files, and sends the catalog. Both add the
+    # licence, the notices and the SBOMs before the catalog, so the catalog lists every file in the
+    # release (CODE_SIGNING_POLICY.md).
+    name: Sign ${{ matrix.rid }}
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      actions: read
+    strategy:
+      fail-fast: true
+      matrix:
+        rid: [win-x64, win-arm64]
+    env:
+      SIGNED_DIR: signed/${{ matrix.rid }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Download the unsigned files (dry run)
+        if: needs.build.outputs.dry_run != 'false'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: unsigned-${{ matrix.rid }}
+          path: signed/${{ matrix.rid }}
+      - name: Dev certificate (dry run)
+        id: cert
+        if: needs.build.outputs.dry_run != 'false'
+        shell: pwsh
+        run: |
+          $output = @(& eng/signing/New-DevCertificate.ps1 -Scope LocalMachine)
+          if ($output.Count -ne 1 -or $output[0] -isnot [string] -or $output[0] -notmatch '^[0-9A-Fa-f]{40}$') {
+            throw "New-DevCertificate.ps1 should write one thumbprint to the pipeline; it wrote $($output.Count) object(s): $output"
+          }
+          Write-Host "Thumbprint: $($output[0])"
+          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value "thumbprint=$($output[0])" -Encoding ascii
+      - name: Dev-sign the binaries (dry run)
+        if: needs.build.outputs.dry_run != 'false'
+        shell: pwsh
+        env:
+          THUMBPRINT: ${{ steps.cert.outputs.thumbprint }}
+        run: |
+          $signed = @(& eng/signing/Invoke-DevSign.ps1 -Directory $env:SIGNED_DIR -Thumbprint $env:THUMBPRINT)
+          if ($signed.Count -ne 0) { throw "Invoke-DevSign.ps1 should write nothing to the pipeline; it wrote: $signed" }
+      - name: Check SignPath is configured
+        if: needs.build.outputs.dry_run == 'false'
+        shell: pwsh
+        env:
+          SIGNPATH_ORGANIZATION_ID: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+        run: pwsh -File eng/release/Assert-SignPathConfigured.ps1 -OrganizationId "$env:SIGNPATH_ORGANIZATION_ID"
+      - name: Sign the binaries with SignPath
+        # The artifact configuration "binaries" signs HiveMind's own PE files and nothing else.
+        if: needs.build.outputs.dry_run == 'false'
+        uses: signpath/github-action-submit-signing-request@a2c5b60d9c75f073142b653c354b632eedce097b # v3.2
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: hivemind
+          signing-policy-slug: release-signing
+          artifact-configuration-slug: binaries
+          github-artifact-id: ${{ needs.build.outputs[format('unsigned-{0}', matrix.rid)] }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 1800
+          output-artifact-directory: signed/${{ matrix.rid }}
+      - name: Download the notices and SBOMs
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: notices-and-sbom
+          path: ${{ runner.temp }}/notices-and-sbom
+      - name: Add the licence, notices and SBOMs
+        shell: pwsh
+        env:
+          NOTICES_DIR: ${{ runner.temp }}/notices-and-sbom
+        run: |
+          if (-not (Test-Path -LiteralPath $env:SIGNED_DIR -PathType Container)) { throw "$env:SIGNED_DIR is missing." }
+          Copy-Item -LiteralPath LICENSE -Destination (Join-Path $env:SIGNED_DIR 'LICENSE')
+          Copy-Item -LiteralPath (Join-Path $env:NOTICES_DIR 'THIRD-PARTY-NOTICES.md') -Destination $env:SIGNED_DIR
+          Copy-Item -LiteralPath (Join-Path $env:NOTICES_DIR 'sbom') -Destination (Join-Path $env:SIGNED_DIR 'sbom') -Recurse
+          foreach ($file in 'LICENSE', 'THIRD-PARTY-NOTICES.md', 'sbom/HiveMind.App.cdx.json', 'sbom/HiveMind.Broker.cdx.json') {
+            if (-not (Test-Path -LiteralPath (Join-Path $env:SIGNED_DIR $file) -PathType Leaf)) { throw "$file is missing from $env:SIGNED_DIR." }
+          }
+      - name: Build the catalog
+        # After the binaries are signed: signing changes a file, and the catalog lists each hash.
+        shell: pwsh
+        run: |
+          $catalog = @(& eng/signing/New-ReleaseCatalog.ps1 -Directory $env:SIGNED_DIR)
+          if ($catalog.Count -ne 1 -or -not (Test-Path -LiteralPath $catalog[0] -PathType Leaf)) {
+            throw "New-ReleaseCatalog.ps1 should write one catalog path to the pipeline; it wrote: $catalog"
+          }
+          Write-Host "Catalog: $($catalog[0])"
+      - name: Dev-sign the catalog (dry run)
+        if: needs.build.outputs.dry_run != 'false'
+        shell: pwsh
+        env:
+          THUMBPRINT: ${{ steps.cert.outputs.thumbprint }}
+        run: |
+          $catalog = Join-Path $env:SIGNED_DIR 'HiveMind.cat'
+          $signtool = & eng/signing/Find-WindowsSdkTool.ps1 -Name signtool.exe
+          $ErrorActionPreference = 'Continue'
+          & $signtool sign /fd SHA256 /sha1 $env:THUMBPRINT /sm $catalog 2>&1 | ForEach-Object { "$_" }
+          $exitCode = $LASTEXITCODE
+          $ErrorActionPreference = 'Stop'
+          if ($exitCode -ne 0) { throw "signtool sign failed on the catalog with exit code $exitCode." }
+      - name: Upload the unsigned catalog
+        id: upload-catalog
+        if: needs.build.outputs.dry_run == 'false'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: catalog-${{ matrix.rid }}
+          path: signed/${{ matrix.rid }}/HiveMind.cat
+          if-no-files-found: error
+          retention-days: 7
+      - name: Sign the catalog with SignPath
+        # The artifact configuration "catalog" signs HiveMind.cat.
+        if: needs.build.outputs.dry_run == 'false'
+        uses: signpath/github-action-submit-signing-request@a2c5b60d9c75f073142b653c354b632eedce097b # v3.2
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: hivemind
+          signing-policy-slug: release-signing
+          artifact-configuration-slug: catalog
+          github-artifact-id: ${{ steps.upload-catalog.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 1800
+          output-artifact-directory: ${{ runner.temp }}/signed-catalog
+      - name: Put the signed catalog in place
+        if: needs.build.outputs.dry_run == 'false'
+        shell: pwsh
+        env:
+          SIGNED_CATALOG_DIR: ${{ runner.temp }}/signed-catalog
+        run: |
+          $files = @(Get-ChildItem -LiteralPath $env:SIGNED_CATALOG_DIR -Recurse -File)
+          if ($files.Count -ne 1 -or $files[0].Name -cne 'HiveMind.cat') {
+            throw "SignPath should return exactly HiveMind.cat; it returned: $($files.Name -join ', ')"
+          }
+          Copy-Item -LiteralPath $files[0].FullName -Destination (Join-Path $env:SIGNED_DIR 'HiveMind.cat') -Force
+      - name: Verify the dev signatures (dry run)
+        if: needs.build.outputs.dry_run != 'false'
+        shell: pwsh
+        env:
+          THUMBPRINT: ${{ steps.cert.outputs.thumbprint }}
+        run: |
+          $signtool = & eng/signing/Find-WindowsSdkTool.ps1 -Name signtool.exe
+          # As CI's "Verify signatures and catalogs": one signtool verify, failing unless signtool
+          # exits with 0 and verified every file it was given.
+          function Invoke-Verify([string[]] $Options, [string[]] $Files) {
+            $ErrorActionPreference = 'Continue'
+            $lines = @(& $signtool verify @Options @Files 2>&1 | ForEach-Object { "$_" })
+            $exitCode = $LASTEXITCODE
+            $ErrorActionPreference = 'Stop'
+            $verified = @($lines | Where-Object { $_ -like 'Successfully verified: *' }).Count
+            if ($exitCode -ne 0 -or $verified -ne $Files.Count) {
+              $lines | ForEach-Object { Write-Host $_ }
+              throw "signtool verify $($Options -join ' ') exited with $exitCode and verified $verified of $($Files.Count) file(s)."
+            }
+            return $verified
+          }
+          $firstPartyPatterns = 'HiveMind.exe', 'HiveMind.*.exe', 'HiveMind.dll', 'HiveMind.*.dll'
+          $root = (Resolve-Path -LiteralPath $env:SIGNED_DIR).ProviderPath.TrimEnd('\')
+          $catalog = Join-Path $root 'HiveMind.cat'
+          $all = @(Get-ChildItem -LiteralPath $root -Recurse -File -Force | Where-Object FullName -ne $catalog | Sort-Object FullName | ForEach-Object FullName)
+          $firstParty = @($all | Where-Object { $leaf = Split-Path -Leaf $_; @($firstPartyPatterns | Where-Object { $leaf -like $_ }).Count -gt 0 })
+          Write-Host "$($all.Count) file(s) besides the catalog, $($firstParty.Count) first-party."
+          if ($firstParty.Count -eq 0) { throw "No first-party files in $root." }
+          $verified = Invoke-Verify -Options '/pa', '/sha1', $env:THUMBPRINT -Files $firstParty
+          Write-Host "Embedded signatures (/pa /sha1): $verified of $($firstParty.Count) first-party files verified."
+          $verified = 0
+          for ($i = 0; $i -lt $all.Count; $i += 100) {
+            $verified += Invoke-Verify -Options '/pa', '/c', $catalog -Files $all[$i..([Math]::Min($i + 99, $all.Count - 1))]
+          }
+          if ($verified -ne $all.Count) { throw "Only $verified of $($all.Count) files verified against the catalog." }
+          Write-Host "Every file against the catalog (/pa /c): $verified of $($all.Count) verified."
+          $signature = Get-AuthenticodeSignature -LiteralPath $catalog
+          if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Thumbprint -ne $env:THUMBPRINT) {
+            throw "HiveMind.cat: status $($signature.Status), signer $($signature.SignerCertificate.Thumbprint); expected Valid, signed by $env:THUMBPRINT."
+          }
+          Write-Host "HiveMind.cat: status Valid, signer $env:THUMBPRINT."
+      - name: Verify the SignPath signatures
+        # Every first-party PE file and the catalog must carry a valid signature whose signer is
+        # SignPath Foundation (PeerTrustPolicy.ReleaseSigner), and every file must be in the catalog.
+        if: needs.build.outputs.dry_run == 'false'
+        shell: pwsh
+        run: |
+          $signer = 'SignPath Foundation'
+          $signtool = & eng/signing/Find-WindowsSdkTool.ps1 -Name signtool.exe
+          function Assert-SignPathSigned([string] $Path) {
+            $signature = Get-AuthenticodeSignature -LiteralPath $Path
+            $name = if ($signature.SignerCertificate) {
+              $signature.SignerCertificate.GetNameInfo([System.Security.Cryptography.X509Certificates.X509NameType]::SimpleName, $false)
+            }
+            if ($signature.Status -ne 'Valid' -or $name -cne $signer) {
+              throw "${Path}: status $($signature.Status), signer '$name'; expected Valid, signed by $signer."
+            }
+          }
+          $firstPartyPatterns = 'HiveMind.exe', 'HiveMind.*.exe', 'HiveMind.dll', 'HiveMind.*.dll'
+          $root = (Resolve-Path -LiteralPath $env:SIGNED_DIR).ProviderPath.TrimEnd('\')
+          $catalog = Join-Path $root 'HiveMind.cat'
+          $all = @(Get-ChildItem -LiteralPath $root -Recurse -File -Force | Where-Object FullName -ne $catalog | Sort-Object FullName | ForEach-Object FullName)
+          $firstParty = @($all | Where-Object { $leaf = Split-Path -Leaf $_; @($firstPartyPatterns | Where-Object { $leaf -like $_ }).Count -gt 0 })
+          if ($firstParty.Count -eq 0) { throw "No first-party files in $root." }
+          $firstParty | ForEach-Object { Assert-SignPathSigned $_ }
+          Write-Host "$($firstParty.Count) first-party file(s): status Valid, signer $signer."
+          Assert-SignPathSigned $catalog
+          Write-Host "HiveMind.cat: status Valid, signer $signer."
+          $verified = 0
+          for ($i = 0; $i -lt $all.Count; $i += 100) {
+            $batch = @($all[$i..([Math]::Min($i + 99, $all.Count - 1))])
+            $ErrorActionPreference = 'Continue'
+            $lines = @(& $signtool verify /pa /c $catalog @batch 2>&1 | ForEach-Object { "$_" })
+            $exitCode = $LASTEXITCODE
+            $ErrorActionPreference = 'Stop'
+            $count = @($lines | Where-Object { $_ -like 'Successfully verified: *' }).Count
+            if ($exitCode -ne 0 -or $count -ne $batch.Count) {
+              $lines | ForEach-Object { Write-Host $_ }
+              throw "signtool verify /pa /c exited with $exitCode and verified $count of $($batch.Count) file(s)."
+            }
+            $verified += $count
+          }
+          if ($verified -ne $all.Count) { throw "Only $verified of $($all.Count) files verified against the catalog." }
+          Write-Host "Every file against the catalog (/pa /c): $verified of $($all.Count) verified."
+      - name: Upload the signed files
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: signed-${{ matrix.rid }}
+          path: signed/${{ matrix.rid }}/
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    # Only a release reaches this job; every dry run skips it. It packages the signed folders,
+    # writes their checksums, attests them from the public repository, and creates a draft release
+    # that the owner reviews and publishes by hand.
+    name: Publish the draft release
+    needs: [build, sign]
+    if: needs.build.outputs.dry_run == 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    env:
+      VERSION: ${{ needs.build.outputs.version }}
+      TAG: ${{ needs.build.outputs.tag }}
+    steps:
+      - name: Check this run is a release
+        run: |
+          if [ "$DRY_RUN" != "false" ] || [ -z "$TAG" ] || [ -z "$VERSION" ]; then
+            echo "::error::This run is a dry run (DRY_RUN=$DRY_RUN, tag '$TAG'); nothing is published."
+            exit 1
+          fi
+          echo "Publishing $TAG as a draft release."
+      - name: Download the signed files
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: signed-*
+          path: release/signed
+      - name: Package the zips
+        # Each zip holds the signed folder as it is: the signed files, HiveMind.cat, LICENSE,
+        # THIRD-PARTY-NOTICES.md and the SBOMs, all listed in the catalog.
+        run: |
+          set -euo pipefail
+          mkdir -p release/out
+          for rid in win-x64 win-arm64; do
+            folder="release/signed/signed-$rid"
+            for file in HiveMind.exe HiveMind.cat LICENSE THIRD-PARTY-NOTICES.md sbom/HiveMind.App.cdx.json sbom/HiveMind.Broker.cdx.json; do
+              test -f "$folder/$file" || { echo "::error::$folder/$file is missing."; exit 1; }
+            done
+            (cd "$folder" && zip -r -X -q "$GITHUB_WORKSPACE/release/out/HiveMind-$VERSION-$rid.zip" .)
+          done
+          ls -l release/out
+      - name: Checksums
+        working-directory: release/out
+        run: |
+          sha256sum HiveMind-*.zip > SHA256SUMS
+          cat SHA256SUMS
+      - name: Attest the build provenance
+        # Attestations need a public repository on GitHub's free plan.
+        if: github.event.repository.private == false
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-checksums: release/out/SHA256SUMS
+      - name: Create the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          notes="$RUNNER_TEMP/release-notes.md"
+          cat > "$notes" <<'EOF'
+          Free code signing provided by SignPath.io, certificate by SignPath Foundation.
+
+          Each zip is a portable build for one architecture. Every first-party program and library,
+          and the catalog HiveMind.cat, which lists every file in the zip, is signed by SignPath
+          Foundation. See CODE_SIGNING_POLICY.md in the repository for how to check a download,
+          SHA256SUMS for the checksums, and THIRD-PARTY-NOTICES.md and the sbom folder in each zip
+          for the third-party components.
+          EOF
+          prerelease=()
+          case "$VERSION" in *-*) prerelease=(--prerelease) ;; esac
+          gh release create "$TAG" --draft --verify-tag "${prerelease[@]}" --title "HiveMind $VERSION" --notes-file "$notes" \
+            release/out/HiveMind-*.zip release/out/SHA256SUMS

@@ -11,22 +11,22 @@ says plainly what exists today and what is still planned.
     as "R61"
   - the code as committed
 - **Who keeps it current:** every phase updates the rows it touches. When a planned mitigation
-  lands, its Phase cell changes to "<phase> (built)" and its Verification cell names the test or
-  CI step that proves it. `ThreatModelPolicyTests` fails the build if a built row names neither,
-  or names a test or CI step that doesn't exist.
+  lands, its Phase cell changes to "<phase> (built)" and its Verification cell names the test,
+  CI step or release workflow step that proves it. `ThreatModelPolicyTests` fails the build if a
+  built row names none of them, or names a test or step that doesn't exist.
 
 **How to read the tables:**
 
 - **Phase** says where a mitigation stands:
   - "0 (built)": on the branch now
-  - "0 (Task 12, later in Phase 0)", and the same for Tasks 13 and 15: a check the Phase 0 plan
-    adds before Phase 0 closes
+  - "0 (Task 15, later in Phase 0)": a check the Phase 0 plan adds before Phase 0 closes
   - "planned (phase N)": designed in the spec, not built
   - "N/A": the category doesn't apply, for the reason given
-- **Verification** names a test as `Class.Method` (or just `Class`), or a step of the CI workflow
-  as `CI:` followed by the step's name in double quotes, exactly as `.github/workflows/ci.yml`
-  writes it. A later-Phase-0 check is named the way the plan names it. A planned mitigation says
-  "none yet" and the phase that owes the check.
+- **Verification** names a test as `Class.Method` (or just `Class`), a step of the CI workflow as
+  `CI:` followed by the step's name in double quotes, exactly as `.github/workflows/ci.yml` writes
+  it, or a step or job of the release workflow the same way after `Release:`, exactly as
+  `.github/workflows/release.yml` writes it. A later-Phase-0 check is named the way the plan names
+  it. A planned mitigation says "none yet" and the phase that owes the check.
 - Threats are named by class only. This document is public and holds no working exploit.
 
 ## Scope
@@ -146,7 +146,7 @@ Supply chain, from source to the user's disk:
                                      v
                     GitHub Actions "CI": contents: read, actions pinned by SHA,
                     --locked-mode restore, a dev certificate on a throwaway runner
-                                     |  release workflow (Task 13, later in Phase 0)
+                                     |  release workflow (release.yml; a dry run by default)
 ===================== TB7b  CI -> SignPath ==============================================
                                      v
                     SignPath Foundation signs PE files, scripts and the release
@@ -319,17 +319,19 @@ the PowerShell SDK over WinRM or SSH, arrives in phase 4.
 
 ### E12. The build and release pipeline (GitHub Actions, SignPath)
 
-The CI workflow exists now. The release workflow (Task 13) and SignPath signing come later. SignPath
-signs nothing until the project is approved.
+The CI workflow and the release workflow (`.github/workflows/release.yml`) exist now. The release
+workflow runs as a dry run, signed with a throwaway dev certificate, unless a `v*` tag is pushed or
+the owner starts it by hand with `dry_run` set to false. SignPath signs nothing until the project
+is approved, and nothing is released until the product is finished (R75).
 
 | STRIDE | Threat | Mitigation | Spec | Phase | Verification |
 |---|---|---|---|---|---|
 | S | A forged contributor, or a fork pull request, gets code into `main` or into a signed release | The `main` ruleset (R46): a pull request, the required checks from Actions only, no bypass, no force push. MFA. Sign-off lines are checked on fork pull requests. The signing policy names the roles that may approve a release | spec 12.3, spec 8.3; R46 | 0 (built) | CI: "Check Signed-off-by lines", `GovernancePolicyTests.CodeSigningPolicy_ContainsExactAttributionLine` |
 | T | A dependency, an action or the build itself is tampered with | Lock files restored with `--locked-mode`. Actions pinned by full SHA, `persist-credentials: false`, workflow permissions `contents: read`. Dependabot security updates. The build machine is checked before the build. The licence gate checks every package the shipped projects restore, and a package without an allowed SPDX expression needs a reviewed override pinned to its version (R70). The forbidden-binary scan checks both publish folders, and proves that no file from a build-only package ships (R41) | spec 8.3, spec 12.3 | 0 (built) | CI: "Restore", CI: "Check the build machine", CI: "License gate, notices and SBOM", `ProgramTests.CheckPackages_Violation_ReturnsOne`, `ProgramTests.CheckArtifacts_ForbiddenBinary_ReturnsOne` |
-| R | No one can prove which source produced a binary | Deterministic builds with ContinuousIntegrationBuild in Actions, SourceLink and embedded untracked sources. A CycloneDX SBOM for the App and the broker from every CI build. Checksums and build attestations (Task 13). Gap: no build is compared with a rebuild yet (OR25) | spec 8.3, spec 12.3 | 0 (built): the SBOM; 0 (Task 13, later in Phase 0): checksums and attestations | CI: "License gate, notices and SBOM", "Release workflow (SignPath-ready, with a dry run)" (Task 13, later in Phase 0) |
-| I | Signing keys or tokens leak from CI | No secrets in CI today. Dev certificates are made non-exportable on throwaway runners (R55). SignPath holds the release key, which never reaches the repository or a runner. Secret scanning and push protection are on (R46). The fork-only DCO job is read-only and passes pull request data through the environment | spec 8.3; R46, R55 | 0 (built) | CI: "Dev certificate (PowerShell 7)", CI: "Check Signed-off-by lines" |
-| D | CI is down, or SignPath approval is withheld, and no release can ship | No binary release ships until SignPath approval; CI builds stay internal. The release workflow defaults to a dry run, so it can be exercised without publishing | spec 8.3, spec 12.3 | 0 (Task 13, later in Phase 0) | "Release workflow (SignPath-ready, with a dry run)" (Task 13, later in Phase 0) |
-| E | A workflow run gains write access, or gets attacker code signed | Pull requests get read-only tokens. Fork code runs under `pull_request`, never `pull_request_target`. Only the release workflow's publish job gets write, `id-token` and attestation permissions. The release refuses unsigned output and any remaining OWNER-TODO marker (R44). SignPath approves each release | spec 12.3, spec 8.3; R44 | 0 (Task 13, later in Phase 0) | "Release workflow (SignPath-ready, with a dry run)" (Task 13, later in Phase 0) |
+| R | No one can prove which source produced a binary | Deterministic builds with ContinuousIntegrationBuild in Actions, SourceLink and embedded untracked sources. A CycloneDX SBOM for the App and the broker from every CI build. The release workflow writes SHA-256 checksums for every release zip and, from the public repository, a build provenance attestation for each; neither has run, since nothing is released yet (R75). Gap: no build is compared with a rebuild yet (OR25) | spec 8.3, spec 12.3 | 0 (built): the SBOM, the checksums and the attestations | CI: "License gate, notices and SBOM", Release: "Checksums", Release: "Attest the build provenance" |
+| I | Signing keys or tokens leak from CI | No secrets in CI today. The release workflow names one, `SIGNPATH_API_TOKEN`, which isn't set yet and reaches only its SignPath steps, which dry runs skip. Dev certificates are made non-exportable on throwaway runners (R55). SignPath holds the release key, which never reaches the repository or a runner. Secret scanning and push protection are on (R46). The fork-only DCO job is read-only and passes pull request data through the environment | spec 8.3; R46, R55 | 0 (built) | CI: "Dev certificate (PowerShell 7)", CI: "Check Signed-off-by lines" |
+| D | CI is down, or SignPath approval is withheld, and no release can ship | No binary release ships until SignPath approval; CI builds stay internal. The release workflow defaults to a dry run, so it can be exercised without publishing: a branch push, a pull request and a manual run with the default input sign with a throwaway dev certificate and skip the publish job. Only a `v*` tag push, or a manual run with `dry_run` set to false, reaches SignPath and the publish job | spec 8.3, spec 12.3 | 0 (built) | Release: "Decide the release mode", Release: "Dev-sign the binaries (dry run)", Release: "Dev-sign the catalog (dry run)" |
+| E | A workflow run gains write access, or gets attacker code signed | Pull requests get read-only tokens. Fork code runs under `pull_request`, never `pull_request_target`. The release workflow grants nothing at its top level, and only its publish job gets `contents: write`, `id-token` and attestation permissions. The release refuses unsigned output: its real signing path stops before SignPath unless SignPath is configured, and fails unless every first-party file and the catalog carry a valid SignPath Foundation signature. Its build job fails, in dry runs too, if any tracked file holds an `OWNER-TODO` HTML comment marker (R44). SignPath approves each release | spec 12.3, spec 8.3; R44 | 0 (built) | CI: "Check the SignPath guard", CI: "Check the OWNER-TODO guard", Release: "Check SignPath is configured", Release: "Verify the SignPath signatures", Release: "Check for OWNER-TODO markers" |
 
 ### E13. Distribution channels
 
@@ -338,9 +340,9 @@ There's no silent self-update.
 
 | STRIDE | Threat | Mitigation | Spec | Phase | Verification |
 |---|---|---|---|---|---|
-| S | A fake download site, or a look-alike package listing | Releases come only from the repository's GitHub Releases, signed under the published code signing policy, with checksums and attestations. The winget manifest points at those assets | spec 12.3, spec 8.3 | 0 (built): the published policy; 0 (Task 13, later in Phase 0): releases | `GovernancePolicyTests.CodeSigningPolicy_ContainsExactAttributionLine`, `GovernancePolicyTests.Readme_LinksGovernanceDocument`, "Release workflow (SignPath-ready, with a dry run)" (Task 13, later in Phase 0) |
+| S | A fake download site, or a look-alike package listing | Releases come only from the repository's GitHub Releases, signed under the published code signing policy, with checksums and attestations. The winget manifest points at those assets | spec 12.3, spec 8.3 | 0 (built): the published policy and the release workflow, which publishes only as a draft for the owner to review; no release exists yet (R75) | `GovernancePolicyTests.CodeSigningPolicy_ContainsExactAttributionLine`, `GovernancePolicyTests.Readme_LinksGovernanceDocument`, Release: "Create the draft release" |
 | T | A release file is altered in transit, on the host, or after extraction | Authenticode on every PE file, and a signed catalog listing every file, which HiveMind checks at run time. Checksums and attestations. Per-machine installs under Program Files. A user-writable install leaves a gap (OR1) | spec 8.3, spec 12.3; R61 | 0 (built): the dev-signed chain | CI: "Sign win-x64 and its catalog (PowerShell 7)", CI: "Verify signatures and catalogs" |
-| R | A user can't tell whether a binary came from the project | SemVer tags, the SBOM and attestations, and the signed catalog | spec 12.3 | 0 (built): the SBOM, from every CI build; 0 (Task 13, later in Phase 0): tags, attestations and the release | CI: "License gate, notices and SBOM", "Release workflow (SignPath-ready, with a dry run)" (Task 13, later in Phase 0) |
+| R | A user can't tell whether a binary came from the project | SemVer tags, the SBOM and attestations, and the signed catalog. The release workflow accepts only a `vMAJOR.MINOR.PATCH` tag, with an optional pre-release label | spec 12.3 | 0 (built): the SBOM, from every CI build, and the release workflow's tag check and attestations | CI: "License gate, notices and SBOM", Release: "Decide the release mode", Release: "Attest the build provenance" |
 | I | The installed product reports on its users (update checks, telemetry) | No telemetry, no phoning home, no silent self-update. Updating is the user's choice | spec 12.3, spec 12.4, spec 8.2 | planned (phase 1) | none yet (phase 1, from the first release) |
 | D | Defender or another security product blocks HiveMind, so users can't install or run it | EDR-conscious design: documented APIs, no LOLBins, no injection (spec 8.2). The Defender gate runs on a VM before each release | spec 8.2 | 0 (built): the analyzers; 0 (Task 15, later in Phase 0): the gate | `BannedNativeApiAnalyzerTests.DllImport_EntryPointAlias_ReportsHM0001`, "Defender release gate" (Task 15, later in Phase 0) |
 | E | An installer or update path runs attacker code elevated, for example a DLL planted next to a downloaded installer | No self-update. MSIX installs to a protected location (phase 2). Proposed for the MSI (phase 5): no custom actions that load from the download folder. A portable ZIP must not elevate from a user-writable folder (OR1) | spec 12.3, spec 8.1 | planned (phase 1), planned (phase 2), planned (phase 5) | none yet (phases 1, 2 and 5) |
@@ -456,13 +458,15 @@ There's no silent self-update.
     under `pull_request`, and actions are pinned (spec 12.3).
   - A dev certificate is made fresh and non-exportable on a throwaway runner, and is trusted only
     there (R55).
-  - SignPath signs only through the release workflow, with approval per release (Task 13, later in
-    Phase 0; spec 8.3).
-  - The release refuses unsigned output and OWNER-TODO markers (R44), and attestations tie each
-    file to the workflow run that built it.
+  - SignPath signs only through the release workflow (`.github/workflows/release.yml`), with
+    approval per release (spec 8.3). Branch pushes, pull requests and manual runs with the default
+    input are dry runs: they sign with a throwaway dev certificate and never reach SignPath or the
+    publish job.
+  - The release refuses unsigned output and `OWNER-TODO` comment markers (R44), and attestations
+    tie each release zip to the workflow run that built it.
 - **Residual risk, and who owns it:** a malicious change that gets merged to `main` reaches a
   signing request, so the owner's SignPath approval is the last check. The repository settings
-  aren't re-checked automatically (OR27). Owner: Task 13.
+  aren't re-checked automatically (OR27). Owner: the owner, who approves each signing request.
 
 ### AC8. A stolen journal file
 
@@ -501,7 +505,7 @@ nothing more is planned.
 | OR11 | A junction used as the install folder resolves to its target and passes; only a junction inside the folder fails | R61 item 5; spec 8.3 | Phase 1 | OR1's ACL check runs on the resolved final path, so an admin-only check can't be fooled by a junction (`PeerVerifierTests.PeerReachedThroughJunction_FailsNotInInstallDirectory` covers the inner case) |
 | OR12 | Sharing violation (error 32) from an updater or antivirus makes `Verify` refuse the genuine peer now and then | R61 item 1; spec 8.3 | Phase 1 | The caller sets a short, bounded retry and shows an InfoBar. It never falls back to trusting the file |
 | OR13 | The faulted-writer path has no unit test. The next `OpenForAppend` or `Verify` catches the damage | R36; spec 7.10 | Phase 1 | Add a test before the broker writes the machine journal |
-| OR14 | Cache-only chain building could fail closed on a SignPath-signed build if an intermediate isn't cached. That loses the feature, not security | R59; spec 8.3 | Task 13, later in Phase 0 | A release-checklist item: verify the first SignPath-signed build on a clean machine, such as one of Task 15's Defender VMs |
+| OR14 | Cache-only chain building could fail closed on a SignPath-signed build if an intermediate isn't cached. That loses the feature, not security | R59; spec 8.3 | The owner, at the first release | The release-checklist item "OR14: the first signed build on a clean machine" in `docs/release/release-process.md`: verify the first SignPath-signed build on a clean machine, such as one of Task 15's Defender VMs |
 | OR15 | On ARM64 nothing runs past the signature check: not the signer, catalog signature or catalog lookup | R60; spec 8.3 | The phase that ships ARM64 (phase 1, UX-09) | Add a signed ARM64 smoke check |
 | OR16 | Removing whole records from the end of the per-user journal leaves a valid, shorter journal, and same-user code can rewrite its own journal | spec 7.10; R33 | Phase 1 | Event Log anchors and the machine journal catch it for privileged actions |
 | OR17 | Any process can write Application log entries under the "HiveMind" source, and the log is broadly readable | spec 7.10 | Phase 4 | Phase 1 writes summaries only. Phase 4's admin-only `HiveMind/Audit` channel replaces it |
@@ -512,13 +516,13 @@ nothing more is planned.
 | OR22 | Later pack and plugin loaders could reintroduce a SHA-1 catalog lookup, because the catalog also carries SHA-1 entries | R56; spec 8.3 | Phase 1, phase 2 | Those loaders reuse the SHA-256-only lookup |
 | OR23 | The single-writer rule is enforced only on Windows (FileShare is advisory on Linux) | R34; spec 7.10 | Accepted | Linux runs tests only. The product is Windows-only |
 | OR24 | `masterkey.bin.<guid>.tmp` can be left behind after a failed save. It holds only the protector's output, and nothing sweeps it | R29; spec 7.9 | Accepted | Revisit if the folder needs a startup sweep for other reasons (working copies, spec 7.9) |
-| OR25 | Builds are set up to be deterministic, but nothing compares a rebuild with a release | spec 8.3 | Task 13, or a later phase | Add a rebuild-and-compare job once releases exist |
+| OR25 | Builds are set up to be deterministic, but nothing compares a rebuild with a release | spec 8.3 | A later phase | Add a rebuild-and-compare job once releases exist |
 | OR26 | CodeQL is in spec 12.3's PR checks, but no Phase 0 task sets it up | spec 12.3 | Owner decision for phase 1 | Add CodeQL code scanning |
 | OR27 | Repository security settings (R46) are applied by hand, and nothing re-checks them | R46, R68; spec 12.3 | The owner | Re-check the settings at each phase wrap-up. R68 settled the Dependabot question: `.github/dependabot.yml` stays, and version updates start when it reaches `main` |
 | OR28 | On build 26100, the shell's start-up relies on C#/WinRT behaviour to preload the resource component. A new Windows App SDK component needs a UI test on a 26100+ runner | R51; spec 6.6 | Every phase that adds a component | CI: "UI smoke tests" runs on the hosted runner, and a new component adds its own launch test |
 | OR29 | WebView2 ships in the publish folder though nothing uses it: attack surface and a licence question | R54, R70; spec 7.13 | Accepted (R70) | The licence is BSD-3-Clause, an R70 override pinned to 1.0.3719.77. WebView2 stays in the publish by the owner's choice, since stripping it risks breaking WinUI at run time. WebView2Loader.dll and Microsoft.Web.WebView2.Core.dll appear in the native list that CI: "License gate, notices and SBOM" prints for each publish folder |
-| OR30 | Release blocked while any OWNER-TODO marker remains (the CoC and SECURITY.md contact markers) | R44, R74; spec 12.3 | Resolved (R74) | The owner published the project contact address, `hivemindregedit@protonmail.com`, and both markers are gone. Task 13's release workflow still fails if an `<!-- OWNER-TODO` marker comes back |
-| OR31 | The notices from CI list each shipped package's licence and project, but not the full licence texts and copyright lines that MIT and BSD-3-Clause need when binaries are redistributed. The self-contained .NET runtime pack (MIT, with its own third-party notices) ships in every publish folder, but the restore's package list doesn't name it, so neither the notices nor the SBOMs list it | R76; spec 8.3 | Before the first release | The release notices carry every shipped package's licence text and copyright, the Windows App SDK licence terms, and the runtime pack's `LICENSE.TXT` and `THIRD-PARTY-NOTICES.TXT`. A release-checklist item in `docs/release/release-process.md` (Task 13) holds the release until they do |
+| OR30 | Release blocked while any OWNER-TODO marker remains (the CoC and SECURITY.md contact markers) | R44, R74; spec 12.3 | Resolved (R74) | The owner published the project contact address, `hivemindregedit@protonmail.com`, and both markers are gone. The release workflow's build job still fails if an `OWNER-TODO` HTML comment marker comes back in any tracked file (`eng/release/Assert-NoOwnerTodo.ps1`) |
+| OR31 | The notices from CI list each shipped package's licence and project, but not the full licence texts and copyright lines that MIT and BSD-3-Clause need when binaries are redistributed. The self-contained .NET runtime pack (MIT, with its own third-party notices) ships in every publish folder, but the restore's package list doesn't name it, so neither the notices nor the SBOMs list it | R76; spec 8.3 | Before the first release | The release notices carry every shipped package's licence text and copyright, the Windows App SDK licence terms, and the runtime pack's `LICENSE.TXT` and `THIRD-PARTY-NOTICES.TXT`. The release-checklist item "R76: full third-party notices" in `docs/release/release-process.md` holds the release until they do |
 
 ### OR1 in detail: verify, then launch (R61 item 2)
 

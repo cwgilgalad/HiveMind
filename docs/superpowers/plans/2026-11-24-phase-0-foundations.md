@@ -1606,7 +1606,7 @@ git commit -m "build: license gate, third-party notices, forbidden-binary scan a
 - Produces: a workflow that can publish a signed draft release, and refuses to publish anything
   unsigned.
 
-- [ ] **Step 1: Write `.github/workflows/release.yml`**
+- [x] **Step 1: Write `.github/workflows/release.yml`**
 
 **Triggers and permissions:**
 - **Triggers:**
@@ -1657,7 +1657,7 @@ git commit -m "build: license gate, third-party notices, forbidden-binary scan a
 4. Create a draft release with `gh release create --draft`. The notes include the attribution line
    verbatim.
 
-- [ ] **Step 2: Write `docs/release/release-process.md`**
+- [x] **Step 2: Write `docs/release/release-process.md`**
 
 Cover:
 - the dry-run procedure
@@ -1667,14 +1667,14 @@ Cover:
 - the release checklist: CI green, Defender gate clean (Task 15), notices and SBOM attached,
   attribution line present
 
-- [ ] **Step 3: Write `eng/release/Assert-SignPathConfigured.ps1` and test the guard in CI**
+- [x] **Step 3: Write `eng/release/Assert-SignPathConfigured.ps1` and test the guard in CI**
 
 Add a step to `ci.yml`'s `windows` job that runs
 `pwsh -File eng/release/Assert-SignPathConfigured.ps1 -OrganizationId ""` and asserts exit code 1
 plus the exact message on stderr. Run it again with `-OrganizationId "example"` and assert exit
 code 0.
 
-- [ ] **Step 4: Push and verify the dry run**
+- [x] **Step 4: Push and verify the dry run**
 
 Run: `git push` (the paths filter starts `release.yml` on the branch) and `gh run watch --repo cwgilgalad/hivemind`
 Expected:
@@ -1685,7 +1685,7 @@ Expected:
 
 After this branch merges to `main`, `gh workflow run release.yml -f dry_run=true` works too.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add .github/workflows eng/release docs/release/release-process.md
