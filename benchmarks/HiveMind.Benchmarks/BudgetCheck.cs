@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json;
@@ -10,8 +9,8 @@ namespace HiveMind.Benchmarks;
 /// <summary>
 /// The Phase 0 budget check (spec section 12.1). It walks the live registry, reading only: every
 /// top-level key of <c>HKLM</c> except <c>SAM</c> and <c>SECURITY</c>, and every top-level key of
-/// <c>HKU</c>, one walk per key, in parallel. The result is informational: the command exits 0
-/// whether or not the budgets are met.
+/// <c>HKU</c>, in one <see cref="Win32RegistryWalker.WalkParallel"/> with a worker per processor.
+/// The result is informational: the command exits 0 whether or not the budgets are met.
 /// </summary>
 internal static class BudgetCheck
 {
@@ -33,32 +32,23 @@ internal static class BudgetCheck
             using var users = new SafeRegistryHandle(HKEY.HKEY_USERS, ownsHandle: false);
             var unopened = OpenTopLevelKeys(machine, _skippedMachineKeys, roots) + OpenTopLevelKeys(users, [], roots);
 
-            var walks = new WalkResult[roots.Count];
-            var starts = new TimeSpan[roots.Count];
-            var options = new ParallelOptions { MaxDegreeOfParallelism = Environment.ProcessorCount };
-            // No buffering hands out one subtree at a time, so one big subtree doesn't hold up others.
-            var indexes = Partitioner.Create(Enumerable.Range(0, roots.Count), EnumerablePartitionerOptions.NoBuffering);
-            Parallel.ForEach(indexes, options, i =>
-            {
-                starts[i] = stopwatch.Elapsed;
-                walks[i] = Win32RegistryWalker.Walk(roots[i], MatchToken, CancellationToken.None);
-            });
+            // One walk over every root, so the workers share the big subtrees (Task 19).
+            var workers = Environment.ProcessorCount;
+            var walkStart = stopwatch.Elapsed;
+            var walk = Win32RegistryWalker.WalkParallel(roots, MatchToken, workers, CancellationToken.None);
             var fullScan = stopwatch.Elapsed;
 
-            // Each walk leaves out its own root, so the top-level keys are added here.
-            var keys = roots.Count + walks.Sum(w => w.Keys);
-            var values = walks.Sum(w => w.Values);
-            var inaccessible = unopened + walks.Sum(w => w.Inaccessible);
-            var firstResult = Enumerable.Range(0, walks.Length)
-                .Where(i => walks[i].FirstMatch is not null)
-                .Select(i => (TimeSpan?)(starts[i] + walks[i].FirstMatch!.Value))
-                .Min();
+            // The walk leaves out its roots, so the top-level keys are added here.
+            var keys = roots.Count + walk.Keys;
+            var values = walk.Values;
+            var inaccessible = unopened + walk.Inaccessible;
+            var firstResult = walk.FirstMatch is { } match ? walkStart + match : (TimeSpan?)null;
 
             var fullScanSeconds = Math.Round(fullScan.TotalSeconds, 3);
             double? firstResultMilliseconds = firstResult is { } first ? Math.Round(first.TotalMilliseconds, 1) : null;
             var pass = fullScanSeconds <= FullScanBudgetSeconds && firstResultMilliseconds <= FirstResultBudgetMilliseconds;
 
-            var json = ToJson(keys, values, inaccessible, fullScanSeconds, firstResultMilliseconds, pass);
+            var json = ToJson(keys, values, inaccessible, workers, walk.PeakOpenKeys, fullScanSeconds, firstResultMilliseconds, pass);
             if (outputPath is null)
             {
                 Console.WriteLine(json);
@@ -75,7 +65,7 @@ internal static class BudgetCheck
                 ? string.Create(CultureInfo.InvariantCulture, $"{ms} ms")
                 : "none";
             Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
-                $"keys {keys}, values {values}, inaccessible {inaccessible}, " +
+                $"keys {keys}, values {values}, inaccessible {inaccessible}, workers {workers}, peak open keys {walk.PeakOpenKeys}, " +
                 $"full scan {fullScanSeconds} s (budget {FullScanBudgetSeconds} s), " +
                 $"first result {firstResultText} (budget {FirstResultBudgetMilliseconds} ms)"));
             Console.WriteLine(pass ? "PASS" : "FAIL");
@@ -118,7 +108,7 @@ internal static class BudgetCheck
         return unopened;
     }
 
-    private static string ToJson(long keys, long values, long inaccessible, double fullScanSeconds, double? firstResultMilliseconds, bool pass)
+    private static string ToJson(long keys, long values, long inaccessible, int workers, long peakOpenKeys, double fullScanSeconds, double? firstResultMilliseconds, bool pass)
     {
         using var stream = new MemoryStream();
         using (var writer = new Utf8JsonWriter(stream, new JsonWriterOptions { Indented = true }))
@@ -130,6 +120,8 @@ internal static class BudgetCheck
             writer.WriteNumber("keys", keys);
             writer.WriteNumber("values", values);
             writer.WriteNumber("inaccessible", inaccessible);
+            writer.WriteNumber("workers", workers);
+            writer.WriteNumber("peakOpenKeys", peakOpenKeys);
             writer.WriteNumber("fullScanSeconds", fullScanSeconds);
             if (firstResultMilliseconds is { } ms)
             {
