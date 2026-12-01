@@ -28,10 +28,11 @@ Every CI run of the Task 19 code, in order:
 | 46589600061 | Cheaper reads in each key | 555,401 | 964,181 | 749 | 34 | 18.348 | 40.7 | PASS |
 | 46590909393 | None to the walker (new measurements) | 555,691 | 964,964 | 801 | 34 | 10.929 | 30.2 | PASS |
 | 46591538612 | None to the walker (broker ReadyToRun) | 555,412 | 964,209 | 749 | 35 | 18.534 | 39.1 | PASS |
+| 46592847086 | None to the walker (this page) | 555,334 | 964,208 | 797 | 37 | 12.076 | 29.7 | PASS |
 
 Each run gets a fresh virtual machine, so the counts move a little between runs, and the timings
-move a lot: the same walker took 18.3 s on one run, 10.9 s on the next and 18.5 s on the one after.
-One CI run can show whether the walker is near the budget, but not a change of a few percent.
+move a lot: the same walker took 18.3 s, 10.9 s, 18.5 s and 12.1 s on four runs in a row. One CI
+run can show whether the walker is near the budget, but not a change of a few percent.
 
 ### What Task 19 changed
 
@@ -42,8 +43,8 @@ One CI run can show whether the walker is near the budget, but not a change of a
   and walks it depth first. While another worker is waiting, it hands over the next unvisited
   subkeys of the shallowest key on its stack, so a big subtree splits near its top and every
   processor stays busy until the end. The pile only holds as many keys as there are waiting
-  workers, so the keys open at once stay few: at most 35 on any CI run. Nearly all of the speed-up
-  came from this change: the first run with it took 11.6 s, against 29.0 s before.
+  workers, so the keys open at once stay few: at most 37 on the CI runs above. Nearly all of the
+  speed-up came from this change: the first run with it took 11.6 s, against 29.0 s before.
 - **Cheaper reads in each key.** The same work, with fewer calls and fewer allocations:
   - Every key is opened with `KEY_QUERY_VALUE | KEY_ENUMERATE_SUB_KEYS` instead of `KEY_READ`. That
     drops `READ_CONTROL` and `KEY_NOTIFY`, which the walk never used.
@@ -73,6 +74,7 @@ inaccessible keys with `KEY_READ`, and between 749 and 801 with the narrower mas
 |---|---|---|---|---|
 | CI, CI run 46590909393 | 10,000 | 0.2 / 0.2 | 18.6 / 21.4 | PASS |
 | CI, CI run 46591538612 | 10,000 | 0.2 / 0.2 | 17.0 / 22.3 | PASS |
+| CI, CI run 46592847086 | 10,000 | 0.2 / 0.3 | 17.7 / 22.6 | PASS |
 | Owner laptop | | | | |
 
 The `budget` command builds a throwaway app hive with one key that has 10,000 direct subkeys, then
@@ -90,6 +92,7 @@ part of the budget, that the UI never blocks, can't be measured until Phase 1 bu
 |---|---|---|---|---|---|
 | CI, CI run 46590909393 | 5 | 194.0 / 178.3 / 194.0 | 87.9 / 88.0 | 88.1 | PASS |
 | CI, CI run 46591538612 | 5 | 232.2 / 232.2 / 235.6 | 87.8 / 87.9 | 88.0 | PASS |
+| CI, CI run 46592847086 | 5 | 202.2 / 193.9 / 202.2 | 88.0 / 88.2 | 88.2 | PASS |
 | Owner laptop | | | | | |
 
 The `startup` command starts the published app (`artifacts/publish/win-x64/HiveMind.exe`,
@@ -104,8 +107,8 @@ Read these rows with three things in mind:
   laptop row should be measured after a restart, once Windows has settled.
 - **The window is empty.** The Phase 0 shell shows a window and nothing else. The memory budget is
   for typical use, which needs the tree, the value list and search from Phase 1.
-- **Both CI rows measure the same app.** The change between them (the broker, below) doesn't touch
-  the app, so the difference between the rows comes from the runner.
+- **The CI rows all measure the same app.** The changes between them (the broker, below, and this
+  page) don't touch the app, so the differences between the rows come from the runner.
 
 ### The broker is now ReadyToRun too
 
