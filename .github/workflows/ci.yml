@@ -34,6 +34,7 @@ jobs:
           dotnet test tests/HiveMind.Core.Tests -c Release
           dotnet test tests/HiveMind.Analyzers.Tests -c Release
           dotnet test tests/HiveMind.Policy.Tests -c Release
+          dotnet test tests/HiveMind.LicenseGate.Tests -c Release
 
   windows:
     runs-on: windows-latest
@@ -118,6 +119,23 @@ jobs:
             $files | Where-Object { $_.Name -like 'HiveMind*' } | Sort-Object Name |
               ForEach-Object { Write-Host "  $($_.Name): $($_.Length) bytes" }
           }
+      - name: License gate, notices and SBOM
+        # Spec 8.3. Reads the publish folders and writes only under artifacts/ (the notices and
+        # artifacts/sbom/), before signing. The log lists every package with its licence and each
+        # folder's native binaries; any violation fails the build.
+        run: pwsh -File eng/Invoke-LicenseGate.ps1 -PublishDirectory artifacts/publish/win-x64,artifacts/publish/win-arm64
+      - name: Upload the third-party notices
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: third-party-notices
+          path: artifacts/THIRD-PARTY-NOTICES.md
+          if-no-files-found: error
+      - name: Upload the SBOMs
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom
+          path: artifacts/sbom/
+          if-no-files-found: error
       # Dev signing (docs/development.md). The x64 chain runs under PowerShell 7 and the arm64 chain
       # under Windows PowerShell 5.1, each with its own dev certificate in the machine stores (the
       # runner is elevated, so trusting the root shows no prompt). Nothing writes into a publish

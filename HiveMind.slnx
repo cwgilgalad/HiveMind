@@ -15,8 +15,12 @@
     <Project Path="tests/HiveMind.App.UITests/HiveMind.App.UITests.csproj" />
     <Project Path="tests/HiveMind.Core.Tests/HiveMind.Core.Tests.csproj" />
     <Project Path="tests/HiveMind.Interop.Tests/HiveMind.Interop.Tests.csproj" />
+    <Project Path="tests/HiveMind.LicenseGate.Tests/HiveMind.LicenseGate.Tests.csproj" />
     <Project Path="tests/HiveMind.Policy.Tests/HiveMind.Policy.Tests.csproj" />
     <Project Path="tests/HiveMind.Testing/HiveMind.Testing.csproj" />
     <Project Path="tests/HiveMind.TestKit/HiveMind.TestKit.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/HiveMind.LicenseGate/HiveMind.LicenseGate.csproj" />
   </Folder>
 </Solution>

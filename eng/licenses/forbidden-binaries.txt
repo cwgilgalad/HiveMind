@@ -1,0 +1,4 @@
+offreg.dll
+KernelTraceControl.dll
+KernelTraceControl.Win61.dll
+msdia140.dll

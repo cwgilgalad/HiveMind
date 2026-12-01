@@ -1509,7 +1509,7 @@ public static class ArtifactScanner { public static ArtifactScanResult Scan(stri
 - `forbidden-binaries.txt` lists `offreg.dll`, `KernelTraceControl.dll`,
   `KernelTraceControl.Win61.dll` and `msdia140.dll`, one per line.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```csharp
 public sealed class SpdxExpressionTests
@@ -1551,19 +1551,19 @@ Also write these tests:
   - `AllowedLicenses_MatchSpecExactly` (the six SPDX ids above)
   - `ForbiddenBinaries_ContainProprietaryRuntimeHelpers` (the four names)
 
-- [ ] **Step 2: Run the tests to verify they fail**
+- [x] **Step 2: Run the tests to verify they fail**
 
 Run: `dotnet test tests/HiveMind.LicenseGate.Tests && dotnet test tests/HiveMind.Policy.Tests --filter "FullyQualifiedName~License"`
 Expected: compile errors and missing files.
 
-- [ ] **Step 3: Implement the tool and create the `eng/licenses` files**
+- [x] **Step 3: Implement the tool and create the `eng/licenses` files**
 
-- [ ] **Step 4: Run the tests to verify they pass**
+- [x] **Step 4: Run the tests to verify they pass**
 
 Run: the same commands as Step 2
 Expected: all pass. The Windows-only native test is skipped on Linux.
 
-- [ ] **Step 5: Wire it into CI**
+- [x] **Step 5: Wire it into CI**
 
 **`linux-tests` job:** add `tests/HiveMind.LicenseGate.Tests`.
 
@@ -1582,12 +1582,12 @@ If the first CI run flags Microsoft runtime packages that publish license URLs i
 expressions, add override entries that say what each license is and why it's acceptable. List
 every override for owner review.
 
-- [ ] **Step 6: Push and verify**
+- [x] **Step 6: Push and verify**
 
 Run: `git push` and `gh run watch --repo cwgilgalad/hivemind`
 Expected: both gates exit 0, and the notices and SBOM artifacts are present.
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 ```bash
 git add tools tests/HiveMind.LicenseGate.Tests tests/HiveMind.Policy.Tests eng/licenses .config .github HiveMind.slnx
