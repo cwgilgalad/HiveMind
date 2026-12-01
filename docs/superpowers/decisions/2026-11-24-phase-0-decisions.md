@@ -924,10 +924,13 @@ The file is updated and committed at every task boundary.
   package in the shipped projects' closures (App, Broker, Core, Interop) that lacks an allowed SPDX
   expression. Each entry is pinned to the exact version, so every update is reviewed again:
   - **Ships, unused:** `Microsoft.Web.WebView2` 1.0.3719.77. The nuspec declares a licence file,
-    `LICENSE.txt`, which is BSD-3-Clause text. One native file reaches the publish output,
-    `runtimes/win-x64/native/WebView2Loader.dll`. Nothing in HiveMind uses it (R54). The owner
-    chose to keep it rather than try to strip it from the publish, which risks breaking WinUI at
-    run time.
+    `LICENSE.txt`, which is BSD-3-Clause text. Task 12 measured what reaches each publish folder:
+    two native files, `WebView2Loader.dll` and `Microsoft.Web.WebView2.Core.dll`, plus
+    `Microsoft.Web.WebView2.Core.Projection.dll`, which the build generates from WebView2's
+    metadata. This entry first said one file; it was corrected at Task 12's inspection, and the
+    override covers the whole package, so the licence call is unchanged. Nothing in HiveMind uses
+    them (R54). The owner chose to keep WebView2 rather than try to strip it from the publish,
+    which risks breaking WinUI at run time.
   - **Build time only, under the Windows SDK licence; nothing ships:**
     - `Microsoft.Windows.SDK.BuildTools` 10.0.26100.4654
     - `Microsoft.Windows.SDK.BuildTools.MSIX` 1.7.251221100
@@ -1042,6 +1045,30 @@ The file is updated and committed at every task boundary.
 - **Cost if wrong:** if the owner wants an early marker release, Task 13's workflow needs a
   source-only mode added later. That is a small change, because the notices and SBOM steps
   already exist.
+
+### R76: The release notices need more than the CI notices
+
+- **Decision:** the notices that Task 12 writes on every CI build stay as the brief describes:
+  a table of each shipped package, its version, its licence and its project, plus each override's
+  justification. They aren't enough for a binary release, so before the first release (R75) the
+  release notices must also carry:
+  - the full licence text and copyright line of every shipped package, which MIT and
+    BSD-3-Clause require when binaries are redistributed;
+  - the Windows App SDK licence terms;
+  - the self-contained .NET runtime pack's `LICENSE.TXT` (MIT) and `THIRD-PARTY-NOTICES.TXT`.
+    The runtime pack ships in every publish folder, including `coreclr.dll` and `hostfxr.dll`,
+    but it isn't in the restore's package list, so neither the notices nor the SBOMs name it.
+
+  Threat model OR31 tracks this. Task 13 adds a release-checklist item that holds the release
+  until the notices are complete, and doesn't build it. Task 13's zip uses Task 12's notices
+  until then.
+- **Why:** Phase 0 ships nothing, and the first release is a finished product. Building full
+  notices now would mean choosing where each licence text comes from (package files, nuspec URLs,
+  or copied text). That choice belongs with the release work, after the dependency list has
+  settled.
+- **Cost if wrong:** a release made without the checklist would redistribute binaries without
+  their required notices. The checklist item and OR31 both stand in its way, and the work itself
+  is small: the licence files are already in the NuGet cache and the runtime pack.
 
 ## Task log
 
@@ -1832,3 +1859,85 @@ Task 19 was added by ruling R72 and isn't in the plan, so the plan has no checkb
     measure.
 - **For the owner:** fill in the laptop rows in `docs/benchmarks/phase-0-baseline.md` (full scan,
   expand, cold start and memory). Measure the cold start after a reboot.
+
+### Task 12: Licence gate, notices, forbidden-binary scan and SBOM (done)
+
+- **Commit:** `af202ae` "build: license gate, third-party notices, forbidden-binary scan and SBOM".
+  - It adds the gate tool, `tools/HiveMind.LicenseGate`, with its tests in
+    `tests/HiveMind.LicenseGate.Tests`.
+  - It adds `eng/licenses/` (`allowed.json`, `overrides.json` with R70's ten entries, and
+    `forbidden-binaries.txt`) and `eng/Invoke-LicenseGate.ps1`, which CI calls and Task 13 can
+    call again.
+  - It pins CycloneDX 6.3.2 (Apache-2.0) as a local tool, with `rollForward` false.
+  - CI gains three steps: "License gate, notices and SBOM", "Upload the third-party notices" and
+    "Upload the SBOMs". `linux-tests` runs the gate's tests.
+- **CI:** [46598690086](https://github.com/cwgilgalad/HiveMind/actions/runs/46598690086) is green
+  on every job. `dco` was skipped because there is no PR. The gate step exited 0, and the notices
+  artifact lists the ten overrides with their licences.
+- **What the gate found on CI:**
+  - The four shipped projects restore 13 packages. Three pass on their SPDX expression
+    (BannedApiAnalyzers, CsWin32 and ProtectedData, all MIT), and the ten R70 overrides cover the
+    rest. No other package was flagged, so no new override was needed.
+  - Each publish folder holds 221 native files. 172 of them are resource-only `.mui` files, 86
+    locales times two. WebView2's are `WebView2Loader.dll` and `Microsoft.Web.WebView2.Core.dll`.
+  - The forbidden-binary scan found none of the four names.
+  - None of the 306 files in the five SDK-licence packages is in either publish folder. The check
+    compares SHA-256 hashes, so it catches a renamed copy (R41).
+  - The App SBOM lists 11 components and the broker's lists 4.
+- **Test-first evidence:**
+  - The gate's tests failed to build without the tool (CS5001), and the policy tests failed
+    without `eng/licenses`.
+  - They then passed, 23 and 5.
+  - The build-only check went red the same way (CS0117 and CS0246), then green at 29.
+- **Local run:** 207 passed and 9 skipped. The skips are the CI-only trust and UI tests, as
+  before.
+- **Deviations, accepted at inspection:**
+  - **A script instead of inline steps.** CI calls `eng/Invoke-LicenseGate.ps1`, as note 3 allowed,
+    so Task 13 reuses it. It takes the two publish folders as one comma-separated argument, since
+    `pwsh -File` passes each argument as a string.
+  - **A stronger build-only check.** `check-artifacts` gained `--overrides`,
+    `--build-only-license` and `--packages-root`. Together they match every build-only package
+    file against each publish folder by hash, whatever the files are called.
+  - **More tests than the brief named:**
+    - an override for another version doesn't apply;
+    - a forbidden binary makes `check-artifacts` return 1;
+    - three tests cover the package-file matching, and three the build-only options.
+  - **A field name.** `SpdxExpressionTests` names its field `_allowed` to meet IDE1006.
+  - **A longer notices file.** The notices gain an intro paragraph and a Notes section with each
+    override's justification.
+  - **The forbidden list's reader.** It skips blank lines and `#` comments.
+  - **The threat model.** It also cites two `ProgramTests` next to the CI step.
+- **Checked inline:**
+  - **The SPDX evaluator.** `OR`, `AND`, parentheses and `WITH` follow SPDX. A malformed expression
+    never passes, even after a passing branch.
+  - **Overrides.** An override applies only to its exact ID and version. A build-only override
+    with a `*` version is refused.
+  - **The nuspec reader.** It prohibits DTDs.
+  - **The scan fails closed.** A file that starts with `MZ` but doesn't parse is listed as native,
+    and a missing package folder fails the check rather than passing it.
+  - **Scope.** Only `src/` App, Broker, Core and Interop are checked (R66). Nothing from `tools/`
+    ships.
+  - **CI.** The new steps run after "Publish sizes" and before the signing steps, and no existing
+    step was renamed. The upload actions are pinned to the same SHA as the rest of `ci.yml`.
+  - **Threat model.** Its T and R rows for the build, its R row for distribution, AC6 and OR29 now
+    match what was built. The Task 13 and Task 15 markers are untouched.
+  - **Hygiene.** The privacy and non-ASCII greps came back clean. The commit uses the noreply
+    identity.
+- **Changed at inspection:**
+  - **Two policy tests.** `LicenseFilesPolicyTests` now pins the ten approved override IDs and
+    requires an exact version on each, so adding or loosening an override changes a test as well
+    as the file. Both failed on a copy with a `*` version and an unknown ID, and passed on the real
+    file.
+  - **R70's wording.** It now names the two WebView2 native files and the generated projection,
+    where it first said one file.
+  - **R76 and OR31.** The CI notices lack the full licence texts and the .NET runtime pack, which
+    a binary release needs. That work waits for the release.
+- **Open, not blocking Phase 0:**
+  - **The SBOMs' licence fields come from the nuspecs.** WebView2 and the four Windows App SDK
+    packages show no licence, and `SDK.BuildTools` shows "Unknown - See URL".
+  - **CycloneDX marks the build-only packages "required".** The gate proves none of their files
+    ship.
+  - **The SBOMs aren't byte-reproducible.** CycloneDX writes a random serial number and a
+    timestamp. `--no-serial-number` exists if Task 13 wants reproducible files.
+- **For the owner:** nothing new. R70 already covers the overrides, and R76's work comes with the
+  first release.
