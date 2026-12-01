@@ -36,7 +36,7 @@ This Code of Conduct applies within all community spaces, and also applies when 
 
 ## Enforcement
 
-Instances of abusive, harassing, or otherwise unacceptable behavior may be reported to the community leaders responsible for enforcement, currently the maintainer [@cwgilgalad](https://github.com/cwgilgalad), by email at <!-- OWNER-TODO: publish the project contact email here and in SECURITY.md --> **(project email address coming soon)**. Until that address is published, open a public issue that asks only for a private contact channel, with no details of the incident. All complaints will be reviewed and investigated promptly and fairly.
+Instances of abusive, harassing, or otherwise unacceptable behavior may be reported to the community leaders responsible for enforcement, currently the maintainer [@cwgilgalad](https://github.com/cwgilgalad), by email at [hivemindregedit@protonmail.com](mailto:hivemindregedit@protonmail.com). All complaints will be reviewed and investigated promptly and fairly.
 
 All community leaders are obligated to respect the privacy and security of the reporter of any incident.
 

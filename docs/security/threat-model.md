@@ -513,7 +513,7 @@ nothing more is planned.
 | OR27 | Repository security settings (R46) are applied by hand, and nothing re-checks them | R46, R68; spec 12.3 | The owner | Re-check the settings at each phase wrap-up. R68 settled the Dependabot question: `.github/dependabot.yml` stays, and version updates start when it reaches `main` |
 | OR28 | On build 26100, the shell's start-up relies on C#/WinRT behaviour to preload the resource component. A new Windows App SDK component needs a UI test on a 26100+ runner | R51; spec 6.6 | Every phase that adds a component | CI: "UI smoke tests" runs on the hosted runner, and a new component adds its own launch test |
 | OR29 | WebView2 ships in the publish folder though nothing uses it: attack surface and a licence question | R54; spec 7.13 | Task 12, later in Phase 0 | Task 12 classifies the licence and decides whether the publish can leave it out |
-| OR30 | Release blocked while any OWNER-TODO marker remains (the CoC and SECURITY.md contact markers) | R44; spec 12.3 | The owner, before the first release | Task 13's release workflow fails while `git grep OWNER-TODO` finds anything |
+| OR30 | Release blocked while any OWNER-TODO marker remains (the CoC and SECURITY.md contact markers) | R44, R74; spec 12.3 | Resolved (R74) | The owner published the project contact address, `hivemindregedit@protonmail.com`, and both markers are gone. Task 13's release workflow still fails if an `<!-- OWNER-TODO` marker comes back |
 
 ### OR1 in detail: verify, then launch (R61 item 2)
 
