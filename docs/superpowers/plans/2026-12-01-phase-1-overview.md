@@ -159,6 +159,12 @@ GUIDE-11.
   typed editors here.
 - GUIDE-01: M1 already builds the right-hand pane with the key details (VIEW-04, VIEW-05) and its
   Ctrl+I toggle; M4 fills it with guidance.
+- Two items with no feature ID of their own also land here, at the owner's request:
+  - Passphrase-encrypted exports (spec 7.9, R111), beside the sensitive-export warning (R95) that
+    offers them as its remedy. M2's `.reg` import learns to open them. Recipient-certificate
+    encryption waits for Phase 4.
+  - The Fluent UI System Icons font as a setting (R115), swapping M1's glyph dictionary. The
+    system symbol font stays the default.
 
 ## Cross-milestone interfaces M1 establishes
 
@@ -270,6 +276,7 @@ extend them; they don't rename them without updating this list.
 3. **Laptop search budget (R86).** After M3 merges: run the `budget` command on the laptop twice.
 4. **Repository settings (OR27).** Re-check the R46 settings at Phase 1 wrap-up.
 5. **Merge approvals.** Each milestone's pull request merges only with the owner's OK.
-6. **Decide the open questions** in the M1 plan's "Owner actions and open questions" list
-   (encrypted exports, the portable marker and folder layout, the menu bar after R85, where Help
-   topics points, and the icon font).
+6. **The M1 plan's open questions.** Decided on 2026-12-01 (R111 to R115): passphrase exports in
+   M4 and certificates in Phase 4, the portable layout stands, the classic menu bar stays, the
+   user guide ships inside the app, and M4 adds the Fluent icon font as an option.
+7. **M1 execution method.** Choose how M1's tasks are run before Task 1 starts.

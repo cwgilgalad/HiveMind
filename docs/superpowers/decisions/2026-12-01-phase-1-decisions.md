@@ -159,8 +159,7 @@ The M1 plan lists these under "Rulings to log", in the same order.
 - **Decision:** portable data lives in `HiveMind-data\<user SID>` beside a `HiveMind.portable`
   marker, so `DataRoot.Resolve` takes the user's SID.
 - **Why:** two admins sharing a USB copy must not share a journal or a DPAPI-wrapped master key.
-- **Cost if wrong:** a rename before the first release. The owner may still change the names
-  (open question 2 in the M1 plan).
+- **Cost if wrong:** a rename before the first release. The owner accepted the names (R112).
 
 ### R101: "You can change this key" comes from an access check
 
@@ -191,8 +190,8 @@ The M1 plan lists these under "Rulings to log", in the same order.
 
 - **Decision:** icons use `SymbolThemeFontFamily`. M1 bundles no icon font.
 - **Why:** no new dependency. Segoe Fluent Icons and Segoe MDL2 Assets ship with Windows.
-- **Cost if wrong:** a later visual pass swaps the glyphs, if the Fluent UI System Icons font the
-  spec names is wanted (open question 5 in the M1 plan).
+- **Cost if wrong:** none for M1's look. The owner wants the Fluent UI System Icons font the spec
+  names as an option, which M4 adds (R115).
 
 ### R105: Two rows join the mockups' Menus table
 
@@ -237,16 +236,87 @@ The M1 plan lists these under "Rulings to log", in the same order.
   settings, session and journal out of the runner's user profile.
 - **Cost if wrong:** test time spent copying.
 
-## Open questions for the owner
+### R111 to R115: the owner's answers to the planning questions
 
-From the M1 plan; none blocks M1's first tasks.
+The M1 plan asked the owner five questions. The owner answered them on 2026-12-01, and these
+rulings record the answers, in the order the questions were asked.
 
-1. Encrypted exports (spec 7.9): in which milestone, or in a later phase?
-2. Keep the portable marker name `HiveMind.portable` and the per-SID folder layout (R100)?
-3. After the R85 sessions: keep the classic menu bar, or move to a compact menu button?
-4. Help topics opens `docs/user-guide.md` on GitHub. Is that acceptable, or should the guide ship
-   in the ZIP?
-5. Should a later milestone bundle the Fluent UI System Icons font (MIT) (R104)?
+### R111: Encrypted exports use a passphrase in M4 and certificates in Phase 4
+
+- **Decision:** the owner left this to the planner's advice. Spec 7.9 offers two forms of export
+  encryption but gives neither a phase, and no Phase 1 feature ID owns them.
+  - **Passphrase encryption arrives in M4.** It is a choice in the export dialog and the remedy the
+    sensitive-export warning offers (R95). It uses spec 7.9's values, PBKDF2-HMAC-SHA256 with at
+    least 600,000 iterations and then AES-256-GCM, through Phase 0's `PassphraseKeyWrap` bounds and
+    `StreamCipher`'s chunked format. It adds no dependency.
+  - **M4 also lets M2's `.reg` import (SAFE-05) open an encrypted export**, after asking for its
+    passphrase. An export that nothing can open again is no use as a backup.
+  - **Recipient-certificate encryption (CMS `EnvelopedCms`) moves to Phase 4**, with the team
+    features that need certificates anyway, such as the DPAPI-NG descriptor for shared journals.
+- **Why:** the warning and its remedy belong together, and both need M4's packs to know which
+  values are sensitive. Passphrase encryption is mostly Phase 0 code. Certificate encryption also
+  needs a certificate picker, key-usage checks and a decrypt path through the user's certificate
+  store, and teams are the people who need it.
+- **Cost if wrong:** exports are unencrypted until M4, as regedit's are. Until Phase 4, an admin
+  who hands an export to a colleague shares a passphrase rather than encrypting to their
+  certificate.
+
+### R112: The portable layout stands
+
+- **Decision:** the owner accepted R100 as written: the `HiveMind.portable` marker beside
+  `HiveMind-data\<user SID>`.
+- **Why:** the per-user folders keep two admins who share a USB copy apart (R100).
+- **Cost if wrong:** a rename before the first release, as R100 says.
+
+### R113: The classic menu bar stays
+
+- **Decision:** the menu bar from R71 stays: its own row under the tab title bar, with seven menus.
+  No compact menu button is planned. The R85 usability sessions can still change what a menu holds
+  or what an item is called, but not whether the menu bar exists.
+- **Why:** the owner's call. It matches regedit and the full-featured programs R71 asked for, and
+  every command stays reachable from the keyboard through Alt and an underlined letter.
+- **Cost if wrong:** the menu row takes vertical space a compact button would save. If the sessions
+  show that admins want the space back, a later ruling adds a compact option.
+
+### R114: The user guide ships inside HiveMind
+
+- **Decision:** `docs/user-guide.md` ships in the publish folder and the portable ZIP, and Help
+  topics (F1) shows it in the app, offline.
+  - The App project copies the file to the publish root. The release catalog
+    (`eng/signing/New-ReleaseCatalog.ps1`) hashes every file in that folder, and the ZIP check (M1
+    Task 20) compares against the same list, so the guide is covered like any other file.
+  - A small parser in ViewModels, `GuideDocument`, reads a fixed Markdown subset: headings,
+    paragraphs, lists, pipe tables, fenced code, inline code, bold and links. The Help page renders
+    it with WinUI text controls.
+  - The parser treats the file as untrusted text. There is no WebView and no HTML: raw HTML shows
+    as text, images aren't loaded, and a file over 1 MiB isn't parsed. Only `https:` links open,
+    through the same rule as before: in an elevated session the address is shown with a Copy
+    button, so no browser starts elevated.
+  - A test keeps the guide inside the subset. M1 Task 18 adds the parser, the Help page and a stub
+    guide; Task 22 writes the guide.
+- **Why:** the owner's call. A guide inside the build works offline, always matches the version
+  it ships with, and doesn't send an admin to a browser. A Markdown library would be a new
+  dependency for one file whose content the project controls.
+- **Cost if wrong:** a small renderer to maintain, and a guide limited to the subset. The same
+  file still reads normally on GitHub.
+
+### R115: The Fluent UI System Icons font becomes an option in M4
+
+- **Decision:** M4 adds a setting that switches HiveMind's icons to the Fluent UI System Icons font
+  (MIT), bundled with the app. The system symbol font stays the default (R104).
+  - From M1 on, every glyph is named in one resource dictionary (M1 Task 17), so the option swaps
+    one dictionary rather than editing every view.
+  - The font is a vendored file, not a NuGet package. M4's plan settles how the license gate and
+    `THIRD-PARTY-NOTICES` account for it before the file is added.
+- **Why:** the owner wants the option. M4 is the last Phase 1 milestone, so every Phase 1 screen
+  exists by then and the glyph table is complete.
+- **Cost if wrong:** a font file in every download, and a second glyph table to keep up.
+
+## Planning questions
+
+The M1 plan asked the owner five questions: encrypted exports, the portable layout, the menu bar,
+where the user guide lives, and the icon font. The owner answered all five on 2026-12-01 (R111 to
+R115). The one decision still open is how M1 is executed, which the owner makes before Task 1.
 
 ## Spec gaps found while planning
 
@@ -262,8 +332,9 @@ From the M1 plan; none blocks M1's first tasks.
 - Spec 8.1 asks for System32-only DLL loading, while R39 keeps the application directory in the
   search path and the Windows App SDK runtime loads from the app folder. M1 Task 20's import audit
   checks that every import resolves to an API set, a KnownDLL, System32 or the publish folder.
-- Spec 7.9 describes encrypted exports, but no Phase 1 feature ID owns them (open question 1).
-- The spec names the Fluent UI System Icons font (R104).
+- Spec 7.9 describes encrypted exports, but no Phase 1 feature ID owns them (R111).
+- The spec names the Fluent UI System Icons font (R104, R115).
+- The spec doesn't say where the user guide lives (R114).
 - Spec 7.9's sensitive-export warning needs M4's packs (R95).
 - The spec is silent on file dialogs (R108).
 - Spec 6.10's 225% text scaling, high contrast and Narrator / NVDA checks can't be automated

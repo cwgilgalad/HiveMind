@@ -108,7 +108,7 @@ The overview's Global Constraints apply in full. Restated here, with M1's own li
 - Tests that touch a registry use `TempHive` app hives (`tests/HiveMind.TestKit`). Read-only checks
   against live hives happen only in the UI tests and the benchmarks.
 - Decisions taken while executing go to the Phase 1 decision log
-  (`docs/superpowers/decisions/2026-12-01-phase-1-decisions.md`, R111 onward) with decision, why
+  (`docs/superpowers/decisions/2026-12-01-phase-1-decisions.md`, R116 onward) with decision, why
   and cost if wrong; risks are cited by OR number.
 
 ## Review Focus
@@ -165,7 +165,7 @@ Where the work lands (each task's Files block lists the files and is the authori
 | Exporters and golden files | `src/HiveMind.Core/Export/`, `tests/HiveMind.Core.Tests/Export/Golden/` | 8 |
 | Live registry, watching, indirect strings, key security | `src/HiveMind.Interop/Registry/`, `NativeMethods.txt` | 5 |
 | Install-folder audit, elevation status, volumes, file dialogs | `src/HiveMind.Interop/System/` | 15, 17 |
-| Screen logic | `src/HiveMind.ViewModels/` (Services, Commands, Shell, Tree, Values, Address, Details, Favorites, Palette, Export, Settings) | 9 to 16 |
+| Screen logic | `src/HiveMind.ViewModels/` (Services, Commands, Shell, Tree, Values, Address, Details, Favorites, Palette, Export, Settings, Help) | 9 to 16, 18 |
 | Views, composition, automation peers, strings | `src/HiveMind.App/` (Composition, Views, Automation, Strings/en-US) | 9, 17, 18 |
 | Shared test helpers | `tests/HiveMind.Testing/` (fake source, recording audit sink); `tests/HiveMind.TestKit/` (NUL names, junctions) | 4, 5, 7, 15 |
 | UI tests | `tests/HiveMind.App.UITests/` | 17 to 20 |
@@ -173,7 +173,7 @@ Where the work lands (each task's Files block lists the files and is the authori
 | Benchmarks | `benchmarks/HiveMind.Benchmarks/` | 21 |
 | Build, packaging, Defender scenario | `eng/Publish-HiveMind.ps1`, `New-PseudoLocalization.ps1`, `New-PortableZip.ps1`, `release-gate/scenarios/03-browse-and-export.ps1` | 19, 20 |
 | CI | `.github/workflows/ci.yml` | 9, 19, 20, 21 |
-| Documentation | `docs/user-guide.md`, `development.md`, `benchmarks/phase-1-m1.md`, `security/threat-model.md`, the Phase 1 decision log | 20, 22 |
+| Documentation | `docs/user-guide.md` (ships in the app, R114), `development.md`, `benchmarks/phase-1-m1.md`, `security/threat-model.md`, the Phase 1 decision log | 18, 20, 22 |
 
 Task order: 1 to 22 in sequence. Tasks 1 to 8 are Core and Interop; 9 to 16 ViewModels; 17 to 20
 the App, its tests and packaging; 21 and 22 measurement and handoff.
@@ -2027,6 +2027,7 @@ VIEW-06 (status bar, font, density); the views for Tasks 10 to 16.
   `WinUiFileDialogs.cs`, `InAppNotifications.cs`; `src/HiveMind.App/Views/KeyTabView.xaml`,
   `RegistryTreeView.xaml`, `ValueListView.xaml`, `AddressBar.xaml`, `InspectorPane.xaml`,
   `StatusBar.xaml`, `NavigationPane.xaml`, `MenuBarHost.cs`;
+  `src/HiveMind.App/Themes/IconGlyphs.xaml`;
   `src/HiveMind.App/Automation/TreeRowAutomationPeer.cs`, `ValueRowAutomationPeer.cs`;
   `src/HiveMind.Interop/System/CommonFileDialog.cs`
 - Test: `tests/HiveMind.App.UITests/AppSession.cs`, `MainWindowTests.cs`
@@ -2095,14 +2096,15 @@ Expected: FAIL, no element with AutomationId `AddressBox`.
   set. WinUI's `TreeView` isn't used because it needs a node object for every child before
   virtualization helps.
 - Icons come from `SymbolThemeFontFamily`: Segoe Fluent Icons on Windows 11, Segoe MDL2 Assets on
-  Windows 10. M1 bundles no icon font. Badges have text equivalents in `AutomationName`.
+  Windows 10. M1 bundles no icon font. Every glyph is named once, in
+  `src/HiveMind.App/Themes/IconGlyphs.xaml`, and views use only those names, so M4's icon-font
+  option (R115) swaps one dictionary. Badges have text equivalents in `AutomationName`.
 - `MicaBackdrop` where it is supported, the theme background otherwise. The window title stays
   `HiveMind`, so `ShellSmokeTests` keeps passing.
 - Menus, accelerators and tooltips are built from `CommandTable`. A disabled item stays visible
   and its tooltip gives the reason. M1 adds no Windows App SDK component beyond WinUI. A later
   milestone that adds one also adds a launch test for it (OR28).
-- Help topics opens the user guide through `Windows.System.Launcher`. In an elevated session it
-  instead shows the address with a Copy button, so no browser starts elevated.
+- Help topics opens the Help page, which Task 18 adds. The guide ships inside the app (R114).
 
 - [ ] **Step 4: Run the tests to verify they pass**
 
@@ -2121,21 +2123,43 @@ git commit -m "feat(app): build the main window over the ViewModels"
 
 **Features:** NAV-06 and NAV-11 (favorites dialog, command palette); IO-01 and IO-02 (export
 dialog); UX-04 (first run, the Inspector teaching tip, empty states); UX-06 (progress and
-background toasts); UX-11 (settings page); UX-02 (shortcuts window).
+background toasts); UX-11 (settings page); UX-02 (shortcuts window); the in-app user guide
+(R114).
 
 **Files:**
 - Create: `src/HiveMind.App/Views/CommandPaletteDialog.xaml`, `ExportDialog.xaml`,
   `SettingsPage.xaml`, `FavoritesDialog.xaml`, `OnboardingDialog.xaml`, `AboutDialog.xaml`,
-  `ShortcutsDialog.xaml`, `OperationProgressHost.xaml`
-- Modify: `src/HiveMind.App/MainWindow.xaml(.cs)`, `Strings/en-US/Resources.resw`
-- Test: `tests/HiveMind.App.UITests/DialogTests.cs`
+  `ShortcutsDialog.xaml`, `OperationProgressHost.xaml`, `HelpPage.xaml`
+- Create: `src/HiveMind.ViewModels/Help/GuideDocument.cs`, `GuideBlock.cs`, `HelpViewModel.cs`;
+  `docs/user-guide.md` (a stub: the title and the section headings Task 22 fills in)
+- Modify: `src/HiveMind.App/MainWindow.xaml(.cs)`, `Strings/en-US/Resources.resw`,
+  `src/HiveMind.App/HiveMind.App.csproj` (`docs/user-guide.md` as a `Content` item linked to
+  `user-guide.md`, `CopyToPublishDirectory` `PreserveNewest`)
+- Test: `tests/HiveMind.App.UITests/DialogTests.cs`,
+  `tests/HiveMind.ViewModels.Tests/GuideDocumentTests.cs`
 
 **Interfaces:**
 - Consumes: `CommandPaletteViewModel` and `FavoritesViewModel` (Task 14); `ExportViewModel`,
   `OnboardingViewModel`, `SettingsViewModel` and `TeachingTipCatalog` (Task 16);
-  `IOperationRunner.Running` (Task 9).
-- Produces: AutomationIds `CommandPalette`, `ExportDialog`, `SettingsPage`, `FavoritesDialog`,
-  `OnboardingDialog`, `ShortcutsDialog`, `AboutDialog` and `TeachingTip_inspector`.
+  `IOperationRunner.Running` (Task 9); `HostInfo.IsElevated` (Task 12).
+- Produces:
+  - AutomationIds `CommandPalette`, `ExportDialog`, `SettingsPage`, `FavoritesDialog`,
+    `OnboardingDialog`, `ShortcutsDialog`, `AboutDialog`, `HelpPage` and `TeachingTip_inspector`.
+  - `GuideDocument.Parse(string markdown) -> GuideDocument` with `IReadOnlyList<GuideBlock>
+    Blocks` and `IReadOnlyList<int> UnsupportedLines` (1-based lines the subset can't express);
+    `public const int MaxBytes = 1_048_576`.
+  - Blocks: `HeadingBlock(int Level, string Text, string Anchor)`,
+    `ParagraphBlock(IReadOnlyList<GuideInline> Inlines)`, `ListBlock(bool Ordered,
+    IReadOnlyList<IReadOnlyList<GuideInline>> Items)`, `TableBlock(IReadOnlyList<string> Header,
+    IReadOnlyList<IReadOnlyList<string>> Rows)`, `CodeBlock(string Text)`. Inlines:
+    `TextRun(string Text, bool Bold, bool Code)`, `LinkRun(string Text, Uri? Target, string?
+    Anchor)`.
+  - `HelpViewModel(HostInfo host, IClipboard clipboard)` with `GuideDocument? Guide`,
+    `string? LoadError`, `Task LoadAsync(string guidePath)`, `void FollowLink(LinkRun link)`,
+    `string? CopyableAddress`, `event EventHandler<Uri>? LaunchRequested` and
+    `event EventHandler<string>? AnchorRequested`. The App handles `LaunchRequested` with
+    `Windows.System.Launcher`.
+  - `docs/user-guide.md`, which ships as `user-guide.md` in the publish root. Task 22 writes it.
 
 - [ ] **Step 1: Write the failing UI tests**
 
@@ -2149,30 +2173,63 @@ background toasts); UX-11 (settings page); UX-02 (shortcuts window).
 [Fact] public void Favorites_AddThenCtrl1_Navigates()
 [Fact] public void ShortcutsWindow_ListsEveryCommandTableGesture()
 [Fact] public void About_ShowsVersionLicenseAndNoticesLink()
+[Fact] public void F1_OpensTheHelpPage_FromTheAppFolder()
+    // HelpPage shows the heading "HiveMind user guide", read from the portable copy's user-guide.md
+```
+
+```csharp
+// GuideDocumentTests (ViewModels, runs on Linux)
+[Fact] public void Parse_HeadingsParagraphsListsTablesCodeAndLinks()
+[Fact] public void Parse_RawHtmlAndImages_StayText()
+    // "<script>x</script>" -> one ParagraphBlock with the TextRun "<script>x</script>";
+    // "![logo](logo.png)" -> a TextRun, never an image
+[Fact] public void Parse_OnlyHttpsLinksGetATarget()
+    // https://example.org -> Target set; http:, file:, ms-settings: and javascript: -> Target null;
+    // "#keyboard-shortcuts" -> Anchor "keyboard-shortcuts", Target null
+[Fact] public void Parse_LinesOutsideTheSubset_AreReported()
+    // "> quote" and "<details>" -> their line numbers in UnsupportedLines
+[Fact] public async Task Load_FileOverMaxBytes_SetsLoadErrorAndLeavesGuideNull()
+[Fact] public async Task Load_MissingFile_SetsLoadError()
+[Fact] public void FollowLink_Elevated_SetsCopyableAddressAndNeverLaunches()
+[Fact] public void FollowLink_NotElevated_RaisesLaunchRequested()
+[Fact] public void UserGuide_UsesOnlyTheSupportedSubset()
+    // GuideDocument.Parse(docs/user-guide.md).UnsupportedLines is empty
 ```
 
 - [ ] **Step 2: Run the tests to verify they fail**
 
-Run: publish as in Task 17, then
+Run: `dotnet test tests/HiveMind.ViewModels.Tests -c Release --filter "FullyQualifiedName~GuideDocument"`.
+Expected: build error, `GuideDocument` is not defined.
+Then publish as in Task 17 and run
 `dotnet test tests/HiveMind.App.UITests -c Release --filter "FullyQualifiedName~DialogTests"`.
 Expected: FAIL, no element with AutomationId `OnboardingDialog`.
 
 - [ ] **Step 3: Implement**
 
-Dialogs are `ContentDialog`s, except Settings (a page in the navigation pane) and the palette (a
-light-dismiss flyout at the top of the window). The export dialog offers REGEDIT5, REGEDIT4, CSV
-and JSON, plus "Include subkeys" (on by default). About lists the version, Apache-2.0 and
-`THIRD-PARTY-NOTICES`; its only contact address is `hivemindregedit@protonmail.com`.
+- Dialogs are `ContentDialog`s, except Settings and Help (pages in the navigation pane) and the
+  palette (a light-dismiss flyout at the top of the window). The export dialog offers REGEDIT5,
+  REGEDIT4, CSV and JSON, plus "Include subkeys" (on by default). About lists the version,
+  Apache-2.0 and `THIRD-PARTY-NOTICES`; its only contact address is
+  `hivemindregedit@protonmail.com`.
+- Help topics (F1) opens the Help page, which loads `user-guide.md` from the app folder (R114).
+  The subset is ATX headings (levels 1 to 3), paragraphs, `-` and `1.` lists one level deep, pipe
+  tables, fenced code, inline code, `**bold**` and `[text](target)` links. Anchors are GitHub's
+  (lowercase, spaces to `-`, punctuation dropped), so in-page links work in the app and on
+  GitHub alike.
+- `HelpPage` renders blocks with `RichTextBlock` and a `Grid` per table. No WebView, no HTML and
+  no images. `FollowLink` with a `Target` raises `LaunchRequested`, or, when `HostInfo.IsElevated`,
+  sets `CopyableAddress` instead, which the page shows with a Copy button, so no browser starts
+  elevated. A link with an `Anchor` scrolls the page; any other link does nothing.
 
 - [ ] **Step 4: Run the tests to verify they pass**
 
-Run: the Step 2 command. Expected: PASS.
+Run: the Step 2 commands. Expected: PASS.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add src/HiveMind.App tests/HiveMind.App.UITests
-git commit -m "feat(app): add the dialogs, settings page, onboarding and help"
+git add src/HiveMind.App src/HiveMind.ViewModels docs/user-guide.md tests/HiveMind.App.UITests tests/HiveMind.ViewModels.Tests
+git commit -m "feat(app): add the dialogs, settings page, onboarding and the in-app guide"
 ```
 
 ---
@@ -2283,7 +2340,7 @@ scenario (spec 10 exit criterion); OR28.
 ```
 
 In CI, "Check the portable ZIP" fails unless the ZIP holds every file in the signed folder's list,
-plus `HiveMind.portable`, and no `HiveMind-data` folder.
+`user-guide.md` among them (R114), plus `HiveMind.portable`, and no `HiveMind-data` folder.
 
 - [ ] **Step 2: Run the tests to verify they fail**
 
@@ -2377,8 +2434,10 @@ git commit -m "perf: measure tree expand and navigation; add the signed ARM64 sm
 **Features:** closes M1. No product code.
 
 **Files:**
-- Create: `docs/user-guide.md`, `docs/benchmarks/phase-1-m1.md`
+- Create: `docs/benchmarks/phase-1-m1.md`
 - Modify:
+  - `docs/user-guide.md`: Task 18's stub becomes the guide. It ships in the app (R114), so it
+    stays inside the Markdown subset that `UserGuide_UsesOnlyTheSupportedSubset` checks.
   - `docs/superpowers/decisions/2026-12-01-phase-1-decisions.md`: the M1 task log and the
     decisions taken while executing.
   - `docs/development.md`: the ViewModels project, `AppSession`, the pseudo-localized build and
@@ -2407,7 +2466,7 @@ git commit -m "perf: measure tree expand and navigation; add the signed ARM64 sm
 - [ ] **Step 2: Run it to verify it fails**
 
 Run: `dotnet test tests/HiveMind.ViewModels.Tests -c Release --filter "FullyQualifiedName~UserGuide"`.
-Expected: FAIL, `docs/user-guide.md` not found.
+Expected: FAIL, the stub guide has no "Keyboard shortcuts" table.
 
 - [ ] **Step 3: Write the documents**
 
@@ -2421,9 +2480,10 @@ Expected: FAIL, `docs/user-guide.md` not found.
   - the journal and the recovery key;
   - the keyboard shortcuts table;
   - what M1 doesn't do yet: no editing, no search, no elevation.
-- The decision log already holds R90 to R110 from planning (the rulings below are R93 to R110).
-  Task 22 checks that the task log has an entry for every M1 task and that every decision taken
-  while executing is logged, R111 onward, each with decision, why and cost if wrong.
+- The decision log already holds R90 to R115 from planning (the rulings below are R93 to R110;
+  R111 to R115 record the owner's answers). Task 22 checks that the task log has an entry for
+  every M1 task and that every decision taken while executing is logged, R116 onward, each with
+  decision, why and cost if wrong.
 
 - [ ] **Step 4: Run it to verify it passes**
 
@@ -2467,7 +2527,7 @@ R110, in this order, each with decision, why and cost if wrong.
 11. **The tree is a flattened, virtualized `ListView`** with its own automation peer. Cost if
     wrong: the peer is redone if a later milestone adopts WinUI's `TreeView`.
 12. **Icons come from `SymbolThemeFontFamily`.** M1 doesn't bundle the Fluent UI System Icons
-    font. Cost if wrong: a later visual pass swaps the glyphs.
+    font; M4 adds it as an option (R115). Cost if wrong: none for M1's look.
 13. **The Menus table gains two phase-1 rows:** Edit > Copy path as > reg.exe path, and
     View > Font.... Cost if wrong: two menu rows.
 14. **A new tab opens at "This PC".** Cost if wrong: one default.
@@ -2480,7 +2540,7 @@ R110, in this order, each with decision, why and cost if wrong.
 18. **UI tests run a portable copy of the publish folder**, never the folder itself (R57). Cost if
     wrong: test time spent copying.
 
-## Owner actions and open questions
+## Owner actions and the owner's answers
 
 After M1 merges (the overview's owner actions also apply):
 1. **Laptop cold start (R86).** Restart the laptop, run
@@ -2490,12 +2550,16 @@ After M1 merges (the overview's owner actions also apply):
    builds Pending changes.
 3. **Approve the M1 pull request.** Nothing is released (R75).
 
-Open questions for the owner. Task 22 copies them into the handoff.
-1. Encrypted exports (spec 7.9): in which milestone, or in a later phase?
-2. Keep the portable marker name `HiveMind.portable` and the per-SID folder layout?
-3. After the R85 sessions: keep the classic menu bar, or move to a compact menu button?
-4. Help topics opens `docs/user-guide.md` on GitHub. Is that acceptable, or should the guide ship
-   in the ZIP?
-5. Should a later milestone bundle the Fluent UI System Icons font (MIT)?
+The owner answered the plan's five questions on 2026-12-01. The decision log records the answers
+as R111 to R115:
+1. **Encrypted exports (R111).** Passphrase encryption arrives in M4, beside the sensitive-export
+   warning; recipient certificates move to Phase 4. M1's exports are unencrypted.
+2. **Portable layout (R112).** `HiveMind.portable` and `HiveMind-data\<user SID>` stand.
+3. **Menu bar (R113).** The classic menu bar stays; the R85 sessions don't reopen it.
+4. **User guide (R114).** The guide ships inside the app and Help topics shows it offline (Tasks
+   18 and 22).
+5. **Icon font (R115).** M4 adds the Fluent UI System Icons font as an option; the system symbol
+   font stays the default.
 
-Settled while planning: the Phase 1 decision log is a new file (R90).
+Settled while planning: the Phase 1 decision log is a new file (R90). Still open: how M1 is
+executed, which the owner decides before Task 1.
