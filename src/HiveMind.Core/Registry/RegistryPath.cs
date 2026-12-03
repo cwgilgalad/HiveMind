@@ -128,6 +128,13 @@ public sealed class RegistryPath : IEquatable<RegistryPath>
     /// <inheritdoc/>
     public override bool Equals(object? obj) => Equals(obj as RegistryPath);
 
+    /// <summary>Whether two paths are equal, as <see cref="Equals(RegistryPath?)"/> decides.</summary>
+    public static bool operator ==(RegistryPath? left, RegistryPath? right) =>
+        left is null ? right is null : left.Equals(right);
+
+    /// <summary>Whether two paths differ, as <see cref="Equals(RegistryPath?)"/> decides.</summary>
+    public static bool operator !=(RegistryPath? left, RegistryPath? right) => !(left == right);
+
     /// <inheritdoc/>
     public override int GetHashCode()
     {

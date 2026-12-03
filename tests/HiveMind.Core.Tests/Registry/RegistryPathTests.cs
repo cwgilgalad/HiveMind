@@ -24,6 +24,19 @@ public sealed class RegistryPathTests
     }
 
     [Fact]
+    public void EqualityOperators_CompareByValue()
+    {
+        var a = RegistryPath.ForRoot(RootKey.LocalMachine).Child("Software");
+        var b = RegistryPath.ForRoot(RootKey.LocalMachine).Child("SOFTWARE");
+        RegistryPath? none = null;
+        Assert.True(a == b);
+        Assert.False(a != b);
+        Assert.True(a != a.Parent);
+        Assert.False(a == none);
+        Assert.True(none == null);
+    }
+
+    [Fact]
     public void Root_IsRoot_HasNoParent_LeafIsFullName()
     {
         var r = RegistryPath.ForRoot(RootKey.CurrentUser);
