@@ -535,6 +535,27 @@ rulings record the answers, in the order the questions were asked.
   the entry and the type name. If the English notes and the `.resw` wording drift apart, the logs
   and the UI word the same problem differently.
 
+### R129: Win32 names for the string types, a capped expansion, quiet empty strings (Task 3)
+
+- **Decision:** the controller's inspection of Task 3 settles four things the plan left open.
+  - `RegValueType` names the string types `Sz`, `ExpandSz` and `MultiSz`, as `DWord` and `QWord`
+    already follow the Win32 names. Analyzer rule CA1720 refuses a member named `String`, and
+    product code doesn't suppress analyzer rules.
+  - `ValueDecoder` expands a `REG_EXPAND_SZ` with its own loop, which works as
+    `ExpandEnvironmentStrings` does (a defined `%NAME%` is replaced; an undefined name or a lone
+    percent sign stays as written) and gives up past `MaxExpandedLength`, 32,768 characters, the
+    limit Windows documents for that call. Past it the value shows its raw text and no expansion.
+  - A `REG_SZ`, `REG_EXPAND_SZ` or `REG_MULTI_SZ` of zero bytes is an empty string, or an empty
+    list, with no note. A `REG_MULTI_SZ` of one NUL is also an empty list.
+  - An `IIndirectStringResolver` returns null rather than throw; `Decode` doesn't catch what a
+    resolver throws. Task 5's resolver owns that promise.
+- **Why:** a value of a few thousand `%PATH%` references fits in the 64 KiB preview and expanded
+  to millions of characters, for every row the list showed (Review Focus 4: crafted values must
+  not exhaust memory). Programs write empty strings as zero bytes all the time, so a "Not
+  NUL-terminated" note on each would be noise that hides the notes that matter.
+- **Cost if wrong:** the expansion is one small loop to keep in step with Windows; a value whose
+  real expansion passes 32,768 characters shows no expansion, as the API would fail on it too.
+
 ## Planning questions
 
 The M1 plan asked the owner five questions: encrypted exports, the portable layout, the menu bar,
@@ -574,3 +595,5 @@ R115). The owner chose how M1 is executed on 2026-12-02 (R116).
   `-Name '(default)'` name the default value, as the registry provider does. Parked: the reg.exe
   form doesn't escape `%`, so a key name like `a%PATH%b` would expand if pasted into cmd.exe.
 - Before Task 3: R128.
+- Task 3, value model and decoding: done, CI green. The inspection gave the string types their
+  Win32 names, capped the expansion of `REG_EXPAND_SZ` and quieted empty strings (R129).
