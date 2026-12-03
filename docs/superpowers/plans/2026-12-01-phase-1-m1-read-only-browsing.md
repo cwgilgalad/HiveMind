@@ -325,7 +325,7 @@ git commit -m "feat(core): add registry paths, roots and display names"
     CannotFormatReason(RegistryPath path, PathFormat format, string? currentUserSid = null); }`
     `Format` throws `ArgumentException` when `CanFormat` is false.
 
-- [ ] **Step 1: Write the failing parser tests**
+- [x] **Step 1: Write the failing parser tests**
 
 ```csharp
 const string Sid = "S-1-5-21-1000-1000-1000-1001";
@@ -393,7 +393,7 @@ public void Parse_NotARegistryPath_ReturnsNull(string text) => Assert.Null(PathP
     Assert.Null(PathParser.Parse(@"HKLM\" + new string('x', 70_000)));
 ```
 
-- [ ] **Step 2: Write the failing formatter tests**
+- [x] **Step 2: Write the failing formatter tests**
 
 ```csharp
 static readonly RegistryPath Contoso = RegistryPath.ForRoot(RootKey.LocalMachine).Child("SOFTWARE").Child("Contoso");
@@ -438,12 +438,12 @@ public void FormatThenParse_RoundTrips(PathFormat format) =>
     Assert.Equal(Contoso, PathParser.Parse(PathFormatter.Format(Contoso, format, Sid), Sid)!.Key);
 ```
 
-- [ ] **Step 3: Run the tests to verify they fail**
+- [x] **Step 3: Run the tests to verify they fail**
 
 Run: `dotnet test tests/HiveMind.Core.Tests -c Release --filter "FullyQualifiedName~PathParser|FullyQualifiedName~PathFormatter"`
 Expected: build error, `PathParser` is not defined.
 
-- [ ] **Step 4: Implement the parser and the formatter**
+- [x] **Step 4: Implement the parser and the formatter**
 
 The parser trims whitespace and one pair of surrounding quotes, refuses input over 65,536
 characters, recognises a command line by its first token (`reg`, `reg.exe`, any case; a PowerShell
@@ -456,12 +456,12 @@ formatter quotes `reg.exe` paths always; HKCR has no native form ("HKCR merges H
 and the user's classes, so it has no single native path"); PowerShell drives exist only for HKLM
 and HKCU.
 
-- [ ] **Step 5: Run the tests to verify they pass**
+- [x] **Step 5: Run the tests to verify they pass**
 
 Run: `dotnet test tests/HiveMind.Core.Tests -c Release --filter "FullyQualifiedName~PathParser|FullyQualifiedName~PathFormatter"`
 Expected: PASS.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add src/HiveMind.Core/Registry tests/HiveMind.Core.Tests/Registry
