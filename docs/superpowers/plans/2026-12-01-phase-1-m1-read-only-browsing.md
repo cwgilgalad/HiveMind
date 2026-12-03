@@ -217,7 +217,7 @@ the App, its tests and packaging; 21 and 22 measurement and handoff.
     `string ForDisplay(string name)`, `string RootFullName(RootKey)`, `string RootShortName(RootKey)`,
     `bool IsValidKeyName(string name, out string? reason)`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```csharp
 [Fact] public void Child_ThenParent_RoundTrips()
@@ -274,23 +274,23 @@ public void Child_InvalidName_Throws(string name) =>
 }
 ```
 
-- [ ] **Step 2: Run the tests to verify they fail**
+- [x] **Step 2: Run the tests to verify they fail**
 
 Run: `dotnet test tests/HiveMind.Core.Tests -c Release --filter "FullyQualifiedName~Registry"`
 Expected: build error, `RegistryPath` is not defined.
 
-- [ ] **Step 3: Implement the four files**
+- [x] **Step 3: Implement the four files**
 
 `RegistryPath` is immutable, stores its segments in an array, and validates each new segment with
 `RegistryNames.IsValidKeyName` (non-empty, no backslash, at most 255 UTF-16 code units; a NUL is
 allowed). `ForDisplay` only replaces `'\0'` with U+2400 and changes nothing else.
 
-- [ ] **Step 4: Run the tests to verify they pass**
+- [x] **Step 4: Run the tests to verify they pass**
 
 Run: `dotnet test tests/HiveMind.Core.Tests -c Release --filter "FullyQualifiedName~Registry"`
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/HiveMind.Core/Registry tests/HiveMind.Core.Tests/Registry
