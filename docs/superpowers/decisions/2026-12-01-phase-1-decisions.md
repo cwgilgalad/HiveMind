@@ -539,4 +539,7 @@ R115). The owner chose how M1 is executed on 2026-12-02 (R116).
 
 ## Task log
 
-No M1 task has started.
+- Pre-flight: the conflict scan found 25 problems across tasks, the Global Constraints and the
+  code; R118 to R127 settle them, and the plan carries each fix.
+- Task 1, registry paths and names: done, CI green. The controller's inspection added `==` and
+  `!=` to `RegistryPath`, so a later `a == b` compares paths by value, not by reference.
