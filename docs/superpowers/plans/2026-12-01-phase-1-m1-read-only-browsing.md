@@ -697,7 +697,7 @@ VIEW-04, VIEW-05, NAV-09.
     `IRegistrySource` call on that path or below it, including calls that threw) and
     `TimeSpan EnumerateDelayPerKey`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```csharp
 static RegistryPath Hklm(params string[] s) => RegistryPath.Create(RootKey.LocalMachine, s);
@@ -758,12 +758,12 @@ public void Classify(string path, Wow64Status expected) =>
 }
 ```
 
-- [ ] **Step 2: Run the tests to verify they fail**
+- [x] **Step 2: Run the tests to verify they fail**
 
 Run: `dotnet test tests/HiveMind.Core.Tests -c Release --filter "FullyQualifiedName~ProtectedHives|FullyQualifiedName~Wow64Keys|FullyQualifiedName~FakeRegistrySource"`
 Expected: build error, `ProtectedHives` is not defined.
 
-- [ ] **Step 3: Implement the Core types and the fake**
+- [x] **Step 3: Implement the Core types and the fake**
 
 `Wow64Keys` holds the redirected and shared lists from Microsoft's "Registry Keys Affected by WOW64"
 page as a static table, with the page named in a comment. Under HKCR, `CLSID`, `DirectShow`,
@@ -776,12 +776,12 @@ managed thread ID of every call, before it can throw, so ViewModel tests can ass
 never called it. `CallsFor` counts the recorded paths that are the given path or a descendant of it
 (`IsSameOrDescendantOf`); Tasks 8 and 10 use it.
 
-- [ ] **Step 4: Run the tests to verify they pass**
+- [x] **Step 4: Run the tests to verify they pass**
 
 Run: `dotnet test tests/HiveMind.Core.Tests -c Release --filter "FullyQualifiedName~ProtectedHives|FullyQualifiedName~Wow64Keys|FullyQualifiedName~FakeRegistrySource"`
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/HiveMind.Core/Registry tests/HiveMind.Testing/Registry tests/HiveMind.Core.Tests/Registry

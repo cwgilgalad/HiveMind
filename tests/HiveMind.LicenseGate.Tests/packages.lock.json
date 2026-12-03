@@ -116,11 +116,17 @@
           "xunit.v3.runner.common": "[4.0.3]"
         }
       },
+      "hivemind.core": {
+        "type": "Project"
+      },
       "hivemind.licensegate": {
         "type": "Project"
       },
       "hivemind.testing": {
-        "type": "Project"
+        "type": "Project",
+        "dependencies": {
+          "HiveMind.Core": "[0.0.0-dev, )"
+        }
       }
     }
   }

@@ -6,4 +6,9 @@
     <IsTestProject>false</IsTestProject>
   </PropertyGroup>
 
+  <ItemGroup>
+    <!-- The fake registry source implements Core's IRegistrySource. -->
+    <ProjectReference Include="..\..\src\HiveMind.Core\HiveMind.Core.csproj" />
+  </ItemGroup>
+
 </Project>
