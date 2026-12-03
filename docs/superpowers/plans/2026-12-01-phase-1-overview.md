@@ -279,4 +279,5 @@ extend them; they don't rename them without updating this list.
 6. **The M1 plan's open questions.** Decided on 2026-12-01 (R111 to R115): passphrase exports in
    M4 and certificates in Phase 4, the portable layout stands, the classic menu bar stays, the
    user guide ships inside the app, and M4 adds the Fluent icon font as an option.
-7. **M1 execution method.** Choose how M1's tasks are run before Task 1 starts.
+7. **M1 execution method.** Decided on 2026-12-02 (R116): one implementer agent per task, reviewed
+   by the controller before the next task starts.

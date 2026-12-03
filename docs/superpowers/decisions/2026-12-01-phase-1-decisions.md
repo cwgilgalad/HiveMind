@@ -14,9 +14,9 @@ if it turns out to be wrong. The file is updated and committed at every task bou
 
 ## How the plan is run
 
-- The owner reviews the plans and chooses how M1 is executed before any M1 task starts.
-- M1 runs on its own branch, `phase-1/m1-read-only-browsing`, cut from `main` once the planning
-  pull request merges. Each later milestone gets its own branch and plan (R90).
+- The owner reviewed the plans and chose how M1 is executed on 2026-12-02 (R116).
+- M1 runs on its own branch, `phase-1/m1-read-only-browsing` (R117). Each later milestone gets its
+  own branch and plan (R90).
 - Merging any milestone's pull request needs the owner's OK. Nothing is released in Phase 1 (R75).
 
 ## Rulings
@@ -312,11 +312,38 @@ rulings record the answers, in the order the questions were asked.
   exists by then and the glyph table is complete.
 - **Cost if wrong:** a font file in every download, and a second glyph table to keep up.
 
+### R116 onward: rulings taken while executing M1
+
+### R116: Each M1 task is run by one agent and reviewed by the controller
+
+- **Decision:** every M1 task runs as one implementer agent in a workflow of its own.
+  - The agent works test-first from the task's text, checks its work against the plan's Review
+    Focus, commits, pushes and watches CI until it is green.
+  - Before the next task starts, the controller reviews the diff and the test results. Any fix it
+    makes is a separate inspection commit, and its rulings go into this log.
+  - There are no per-task reviewer agents. After Task 22 the controller reviews the whole branch
+    before the M1 pull request opens, as in Phase 0.
+- **Why:** the owner took the recommended method on 2026-12-02. It is how Phase 0 ran, and the
+  owner wants as few agents as possible. A review after each task catches a wrong interface before
+  later tasks build on it.
+- **Cost if wrong:** the controller's review isn't independent, so a mistake the agent and the
+  controller share can reach the pull request. The owner's review of that pull request is the
+  backstop.
+
+### R117: The M1 branch starts from the planning branch's last commit
+
+- **Decision:** `phase-1/m1-read-only-browsing` starts from the last commit of
+  `phase-1/find-and-understand` (the one that records R111 to R115), not from `main`. The M1 pull
+  request carries that commit to `main`.
+- **Why:** the planning pull request merged a few minutes before that commit was pushed, so `main`
+  has the plans without the owner's answers. `main` holds nothing else the branch lacks.
+- **Cost if wrong:** `main`'s plans and log show the five questions as open until M1 merges.
+
 ## Planning questions
 
 The M1 plan asked the owner five questions: encrypted exports, the portable layout, the menu bar,
 where the user guide lives, and the icon font. The owner answered all five on 2026-12-01 (R111 to
-R115). The one decision still open is how M1 is executed, which the owner makes before Task 1.
+R115). The owner chose how M1 is executed on 2026-12-02 (R116).
 
 ## Spec gaps found while planning
 

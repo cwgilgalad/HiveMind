@@ -98,8 +98,8 @@ The overview's Global Constraints apply in full. Restated here, with M1's own li
 | Memory | 300 MB working set in typical use |
 
 **Workflow**
-- Branch `phase-1/m1-read-only-browsing`, cut from `main` after the Phase 1 planning pull request
-  merges.
+- Branch `phase-1/m1-read-only-browsing`, cut from the planning branch's last commit, which holds
+  everything on `main` plus the owner's answers (R117).
 - Before every push: `dotnet build HiveMind.slnx -c Release` with zero warnings and
   `dotnet test HiveMind.slnx -c Release --no-build --filter "FullyQualifiedName!~UITests"` (R4).
   UI tests run against a publish folder named by `HIVEMIND_PUBLISH_DIR`.
@@ -2561,5 +2561,5 @@ as R111 to R115:
 5. **Icon font (R115).** M4 adds the Fluent UI System Icons font as an option; the system symbol
    font stays the default.
 
-Settled while planning: the Phase 1 decision log is a new file (R90). Still open: how M1 is
-executed, which the owner decides before Task 1.
+Settled while planning: the Phase 1 decision log is a new file (R90). The owner chose how M1 is
+executed on 2026-12-02 (R116).
