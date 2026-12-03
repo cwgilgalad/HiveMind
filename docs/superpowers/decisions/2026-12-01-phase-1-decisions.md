@@ -339,6 +339,176 @@ rulings record the answers, in the order the questions were asked.
   has the plans without the owner's answers. `main` holds nothing else the branch lacks.
 - **Cost if wrong:** `main`'s plans and log show the five questions as open until M1 merges.
 
+### R118: Install-folder audit: what counts as user-writable (clarifies R84)
+
+- **Decision:** M1 Task 15's `InstallFolderAudit` reads R84's "only Administrators, SYSTEM and
+  TrustedInstaller can write" as three rules, with fixtures to match.
+  - The install folder and everything inside it: any write, append, create, delete, `WRITE_DAC` or
+    `WRITE_OWNER` right held by anyone other than Administrators, SYSTEM or TrustedInstaller fails.
+    An inherit-only CREATOR OWNER ACE stays allowed: it reaches only whoever creates a child, and
+    creating one already needs a right this rule forbids.
+  - The folders above it: only `DELETE`, `FILE_DELETE_CHILD`, `WRITE_DAC`, `WRITE_OWNER`,
+    `GENERIC_WRITE` and `GENERIC_ALL` fail, and only on ACEs that apply to that folder itself;
+    inherit-only ACEs are skipped. Creating a sibling folder can't replace an existing one, which
+    is why `C:\` passes.
+  - A reparse point anywhere on the path fails.
+  - The live fixture is `C:\Windows\System32\drivers\etc` (`Check_DriversEtc_IsAdminOnly`),
+    replacing `Check_System32_IsAdminOnly`. Pure `DaclProblem` tests show that an inherit-only
+    ACE on an ancestor is ignored and that `FILE_DELETE_CHILD` for Users on an ancestor fails.
+- **Why:** the scan found that the plan failed any write right on any ancestor, and `C:\` grants
+  Authenticated Users folder creation, append and an inherit-only Modify ACE, so no real install
+  path, `System32` included, could ever pass.
+- **Cost if wrong:** if a right the ancestor rule lets through does let a user replace or redirect
+  the install folder, a copy there passes the audit, and once a later milestone elevates from it
+  the user sees a genuine UAC prompt for swapped files, the gap R84 closes. The ancestor list is
+  one set in `DaclProblem` and its tests, so tightening it is a small change.
+
+### R119: Malformed and unterminated value data
+
+- **Decision:** Task 3 stands, and Review Focus 4 now matches it.
+  - Only a number of the wrong length, an odd-length string or an unknown type code falls back to
+    hex with a "Malformed" note.
+  - A REG_SZ without its terminator shows its text with the note "Not NUL-terminated".
+  - A REG_MULTI_SZ without the final empty string shows its strings with the note "Missing the
+    final empty string".
+- **Why:** the scan found Review Focus 4 asking for hex in both string cases while Task 3's tests
+  decode them to text, so a reviewer following Review Focus 4 would reject correct Task 3 code.
+  Showing the text loses nothing and matches VIEW-03's decoded display.
+- **Cost if wrong:** a string whose data was cut short reads as ordinary text to anyone who misses
+  the note; the note and the hex view are the only signs of the damage.
+
+### R120: No live registry in unit tests; ForRoots skips the hivelist
+
+- **Decision:**
+  - Task 5's `Bitness32_OpensWithWow64_32Key` becomes `AccessMask_MapsViewToWow64Flag`, a pure
+    test that `LiveSource.AccessMask` gives `KEY_READ` plus `KEY_WOW64_64KEY` or
+    `KEY_WOW64_32KEY`. The live, read-only 32-bit read of `HKLM\SOFTWARE` moves to Task 21's
+    benchmark self-check, which CI runs as "Benchmark self-check".
+  - `LiveSource.ForRoots` never reads the live hivelist, so its keys never carry
+    `KeyFlags.HiveRoot` (`QueryKey_ForRootsSource_NeverSetsHiveRoot`).
+- **Why:** the scan found a Task 5 unit test reading the live `HKLM\SOFTWARE`, and a `ForRoots`
+  source over a `TempHive` consulting the live hivelist, both against spec 12.2's rule that unit
+  tests never touch the real registry; a `TempHive` can't hold a WOW64 redirect.
+- **Cost if wrong:** a fault in opening the 32-bit view shows in the self-check, not in
+  `dotnet test`, and no unit test checks `HiveRoot` on a real hive root, so a wrong hivelist
+  lookup first shows in the UI tests or in use.
+
+### R121: The no-write-rights policy test matches whole tokens
+
+- **Decision:** `LiveSource_OpensKeysWithReadAccessOnly` matches access-right names as whole tokens
+  with a `\b` regex: `DELETE`, `KEY_WRITE`, `KEY_SET_VALUE`, `KEY_CREATE_SUB_KEY`,
+  `KEY_ALL_ACCESS`, `WRITE_DAC`, `WRITE_OWNER`, `GENERIC_WRITE`, `GENERIC_ALL` and
+  `MAXIMUM_ALLOWED`. `_` is a word character, so `ERROR_KEY_DELETED` and `STATUS_KEY_DELETED` stay
+  allowed.
+- **Why:** the scan found the test searching for the substring `DELETE`, which also matches the two
+  error names Task 5 needs to map a deleted key to NotFound, so the test would fail on correct
+  code or the mapping would be dropped.
+- **Cost if wrong:** a write right written as a number, such as `0x10000`, passes the test; the
+  read-only rule then rests on review and on M2's architecture test.
+
+### R122: ViewModels localize through ShellServices
+
+- **Decision:** `ShellServices` (Task 12) gains `Func<string, string> Localize`.
+  - The App wires it to the `.resw` loader (`ResourceLoader.GetString`); tests pass `EnUs.Get`,
+    which reads the en-US `.resw`.
+  - Every ViewModel that shows text takes its strings through it; Task 9's `OperationRunner`,
+    which comes before `ShellServices`, takes the function directly.
+  - Tests compare shown text with `EnUs.Get(key)`, never an English literal. Tasks 9, 12, 13, 15
+    and 16 changed to match.
+- **Why:** the scan found that only `CommandTable` and `PaletteViewModel` took a localize function,
+  so the status bar, details, audit and toast ViewModels would hard-code English and their tests
+  would pin it, against spec 6.10's "strings live in .resw from day one".
+- **Cost if wrong:** one more constructor parameter on every ViewModel with text, and tests no
+  longer catch a change to the English wording, only a missing key.
+
+### R123: UI tests, the pseudo-localized run and the Defender gate run only in CI
+
+- **Decision:** in Tasks 17 to 20 the implementer builds and runs the non-UI tests locally, as R4
+  asks, and nothing more.
+  - Never locally: publishing and launching `HiveMind.exe`, the UI tests, the pseudo-localized
+    run, and the Defender gate or any of its scenarios.
+  - Each of those tests' RED step is recorded in the task report as written before the
+    implementation, and isn't pushed on its own (R8). GREEN is the CI run after the push.
+- **Why:** the scan found Tasks 17 to 20 publishing and running the UI tests locally, and Task 20
+  running the gate, so they would launch `HiveMind.exe` on the laptop. Phase 0 kept that work in
+  CI (R5, R110), and the owner never wants an agent to launch `HiveMind.exe` on the laptop.
+- **Cost if wrong:** every UI failure costs a push and a full CI run instead of a local rerun, and
+  none of these tasks is done until its CI run is green.
+
+### R124: Scenario 03 and the gate's test mode
+
+- **Decision:** Task 20 leaves `Invoke-DefenderGate.ps1` and its test mode alone. Test mode runs no
+  scenario, and CI still asserts an empty `scenarios` array in its PowerShell 7 and 5.1 steps.
+  - `eng/release-gate/scenarios/03-browse-and-export.ps1` joins 01 and 02, so the gate runs it on
+    the release VMs.
+  - A separate step on the x64 `windows` job, "Defender scenario 03 (portable copy)", runs scenario
+    03 against a portable copy of the signed publish folder (R110) and fails on a non-zero exit
+    code.
+  - Scenario 03 never runs locally (R123).
+- **Why:** the scan found Task 20 expecting the gate's test mode to run and report scenario 03,
+  which that mode can't do without breaking the contract CI checks, and the script wasn't in Task
+  20's files.
+- **Cost if wrong:** CI proves that scenario 03 works, not what Defender makes of it, so a
+  detection it triggers shows up only on the release VMs, late in a release.
+
+### R125: The ARM64 job builds the trust fixtures too (amends R60)
+
+- **Decision:** Task 21 adds the "Trust fixtures" step to `windows-arm64-tests`, as in the x64
+  job, so the `PeerVerifier` fixture tests run on ARM64, and the job checks that the trust tests
+  ran. This amends R60. If the fixtures can't be built on the ARM64 runner, the step and that check
+  are dropped, R60 stands, and the task report says why.
+- **Why:** the scan found Task 21 adding the step although R60 keeps the fixtures in the x64 job.
+  R109 already puts certificate work on the ARM64 runner, so the fixtures add no new kind of work
+  there, and they test the signer, catalog hash and catalog lookup that R60 left unchecked on
+  ARM64.
+- **Cost if wrong:** a longer ARM64 job, and if the ARM64 image lacks a tool the fixture script
+  needs, Task 21 spends CI runs finding out before it falls back to R60.
+
+### R126: Export golden files are binary and exporters write CRLF
+
+- **Decision:**
+  - `.gitattributes` marks `tests/HiveMind.Core.Tests/Export/Golden/*` as `binary`, so git never
+    converts their line ends.
+  - Every exporter writes CRLF on any OS: `.reg` as regedit does, CSV per RFC 4180, and JSON
+    through `JsonWriterOptions.NewLine = "\r\n"`.
+- **Why:** the scan found that `* text=auto` and `*.json text` would give the golden CSV and JSON
+  LF line ends on a Linux checkout, and that `Utf8JsonWriter` indents with `Environment.NewLine`,
+  so the byte-for-byte golden tests would fail on the Linux job.
+- **Cost if wrong:** JSON exports carry CRLF on every OS, which some Unix tools show as a stray
+  `\r`, and git shows no line diff for a golden file that changes.
+
+### R127: Plan fixes with one obvious answer, found by the M1 pre-flight scan
+
+- **Decision:** the M1 plan takes these fixes, each with the one answer that fits:
+  - F2: Task 4's `FakeRegistrySource` gains `int CallsFor(RegistryPath path)`, which counts calls
+    on that path or below, with a test of its own; Tasks 8 and 10 assert with it.
+  - F5: Task 5's owner test compares with `TokenOwner` (`WindowsIdentity.Owner`), not
+    `TokenUser`: an elevated CI runner's default owner is BUILTIN\Administrators.
+  - F8: `src/HiveMind.Interop/System/` becomes `src/HiveMind.Interop/Platform/` (namespace
+    `HiveMind.Interop.Platform`), so it doesn't shadow `System` inside `HiveMind.Interop`.
+  - F11: `KeyGesture.Key` holds `VirtualKey` names and the App binds with `Enum.Parse`; Delete
+    shows as `Del`, and Task 9 asserts it (`KeyGesture_DeleteKey_ShowsAsDel`).
+  - F12: Task 9's Produces lists `TestDispatcher.UiThreadId` and `Task DrainAsync()`.
+  - F13: Task 14's import test is async; the CopyPath NUL-name reason test moves to Task 16.
+  - F14: Task 4 consumes Task 2's `PathParser`, and its NotFound test asserts `NativeError == 2`.
+  - F15: Task 7's round-trip tests compare sets and maps by set and map equality.
+  - F16: Task 6's `Append_AfterFlushFault` arms `FailNextFlush` after `CreateOnStream` returns,
+    since creating the journal flushes its header.
+  - F17: Task 6 adds `tests/HiveMind.Core.Tests/Journal/JournalTestData.cs` with `HeaderSize = 62`.
+  - F18: Task 6's `DirectorySecurity` test carries a method-level `[SupportedOSPlatform("windows")]`
+    and `Assert.SkipUnless`; Core.Tests gets no assembly-level attribute.
+  - F19: `UserJournal` writes segments directly into the directory it is given; AppServices passes
+    `<dataRoot>\journal` (Tasks 6 and 17).
+  - F22: Task 21's Benchmarks project also references `HiveMind.Interop`, and its
+    `packages.lock.json` changes.
+  - F24: `FileSystemProblem` moves to Core as `HiveMind.Core.Platform.FileSystemProblems.Describe`,
+    which the status bar (Task 12's `HostInfo`) and `InstallFolderAudit` (Task 15) both use.
+- **Why:** the scan found each one as a gap or contradiction between tasks with a single sensible
+  fix: a member used before any task produced it, a test that fails on correct code, or a clashing
+  name.
+- **Cost if wrong:** each is a line or two of the plan; a wrong one shows as a build error or a
+  failing test in the task that meets it, and the controller fixes it in that task's review.
+
 ## Planning questions
 
 The M1 plan asked the owner five questions: encrypted exports, the portable layout, the menu bar,
