@@ -509,6 +509,32 @@ rulings record the answers, in the order the questions were asked.
 - **Cost if wrong:** each is a line or two of the plan; a wrong one shows as a build error or a
   failing test in the task that meets it, and the controller fixes it in that task's review.
 
+### R128: The value list words the decoder's notes from resources (extends R122, amends R119)
+
+- **Decision:** Task 3's `DecodedValue` gains `ValueNoteKind NoteKind` (None, Malformed,
+  Truncated, NotResolved, NotNulTerminated, MissingFinalEmptyString), and Task 11's value list
+  shows text only through `localize`.
+  - A value carries at most one note, by precedence: Malformed, then Truncated, then NotResolved,
+    then the two string notes. A truncated string is never resolved and never noted as
+    unterminated.
+  - Core's English `Note`, the multi-string summary and the `ValueDecoder` constants stay, for
+    tests, logs and exports; the UI never shows them.
+  - `ValueListViewModel` takes `Func<string, string> localize`, as R122 asks of every ViewModel
+    with text. Its default row, empty states, multi-string summary and notes come from `.resw`
+    keys, and its tests compare with `EnUs.Get`.
+  - `ValueRowViewModel` gains `DataNote`, the decoder's note, which Task 17 shows as the Data
+    cell's tooltip. `Note` stays the M4 guide note, empty in M1.
+  - An unknown type code shows hex with no note and is not malformed. R119 grouped it with the
+    malformed cases; vendors define their own codes, such as the device property types, so
+    "Malformed" would mislead.
+- **Why:** spec 6.10 keeps strings in `.resw` from day one, but R122 named the ViewModels of
+  Tasks 9, 12, 13, 15 and 16 and missed Task 11, whose tests pinned "(Default)", "(value not set)"
+  and both empty states in English. The decoder's notes had no place in the M1 UI at all, since
+  the Note column is reserved for M4; R119 counts on that note as the only sign of damaged data.
+- **Cost if wrong:** one enum and one row property, and Task 11 builds its own text from the kind,
+  the entry and the type name. If the English notes and the `.resw` wording drift apart, the logs
+  and the UI word the same problem differently.
+
 ## Planning questions
 
 The M1 plan asked the owner five questions: encrypted exports, the portable layout, the menu bar,
@@ -543,3 +569,8 @@ R115). The owner chose how M1 is executed on 2026-12-02 (R116).
   code; R118 to R127 settle them, and the plan carries each fix.
 - Task 1, registry paths and names: done, CI green. The controller's inspection added `==` and
   `!=` to `RegistryPath`, so a later `a == b` compares paths by value, not by reference.
+- Task 2, path parsing and formatting: done, CI green, after a first run stopped at the usage
+  limit before it committed and a second run finished its draft. The inspection made PowerShell's
+  `-Name '(default)'` name the default value, as the registry provider does. Parked: the reg.exe
+  form doesn't escape `%`, so a key name like `a%PATH%b` would expand if pasted into cmd.exe.
+- Before Task 3: R128.

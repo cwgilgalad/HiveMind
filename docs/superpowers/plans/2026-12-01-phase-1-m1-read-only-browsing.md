@@ -476,7 +476,7 @@ git commit -m "feat(core): parse and format registry paths in every common synta
 
 **Files:**
 - Create: `src/HiveMind.Core/Registry/RegValueType.cs`, `ValueEntry.cs`, `DecodedValue.cs`,
-  `ValueDecoder.cs`, `IIndirectStringResolver.cs`
+  `ValueNoteKind.cs`, `ValueDecoder.cs`, `IIndirectStringResolver.cs`
 - Test: `tests/HiveMind.Core.Tests/Registry/ValueDecoderTests.cs`
 
 **Interfaces:**
@@ -492,8 +492,10 @@ git commit -m "feat(core): parse and format registry paths in every common synta
   - `public sealed record ValueEntry(string Name, RegValueType Type, long DataLength,
     ReadOnlyMemory<byte> Preview)` with `public const int PreviewLimit = 65_536`,
     `bool IsDefault` (name is empty), `bool IsTruncated` (`DataLength > Preview.Length`).
+  - `public enum ValueNoteKind { None, Malformed, Truncated, NotResolved, NotNulTerminated,
+    MissingFinalEmptyString }` (R128).
   - `public sealed record DecodedValue(string Data, string? Decoded, string? Note, bool IsMalformed,
-    IReadOnlyList<string>? Items = null)`.
+    IReadOnlyList<string>? Items = null, ValueNoteKind NoteKind = ValueNoteKind.None)`.
   - `public interface IIndirectStringResolver { string? Resolve(string indirectString); }`
     (null means "not resolved").
   - `public static class ValueDecoder` with `const string DefaultValueName = "(Default)"`,
@@ -575,7 +577,28 @@ public void Decode_MalformedData_ShowsHexAndNote(uint code, byte[] data, string 
 [Fact] public void UnknownType_NamedByCode_ShownAsHex()
 {
     Assert.Equal("REG_0x0000002A", new RegValueType(42).Name);
-    Assert.Equal("de ad", ValueDecoder.Decode(V(new RegValueType(42), [0xDE, 0xAD]), null).Data);
+    var d = ValueDecoder.Decode(V(new RegValueType(42), [0xDE, 0xAD]), null);
+    Assert.Equal("de ad", d.Data);
+    Assert.False(d.IsMalformed);   // R128: vendors define their own type codes
+    Assert.Null(d.Note);
+}
+[Fact] public void NoteKind_NamesEveryNote_OneNoteByPrecedence()
+{
+    Assert.Equal(ValueNoteKind.None, ValueDecoder.Decode(V(RegValueType.String, Sz("hello")), null).NoteKind);
+    Assert.Equal(ValueNoteKind.Malformed, ValueDecoder.Decode(V(RegValueType.DWord, [1, 2, 3]), null).NoteKind);
+    Assert.Equal(ValueNoteKind.NotNulTerminated,
+        ValueDecoder.Decode(V(RegValueType.String, Encoding.Unicode.GetBytes("abc")), null).NoteKind);
+    Assert.Equal(ValueNoteKind.MissingFinalEmptyString,
+        ValueDecoder.Decode(V(RegValueType.MultiString, Encoding.Unicode.GetBytes("a\0b\0")), null).NoteKind);
+    Assert.Equal(ValueNoteKind.NotResolved,
+        ValueDecoder.Decode(V(RegValueType.String, Sz("@x.dll,-1")), new StubResolver(null)).NoteKind);
+    // Malformed beats Truncated; a cut-short string is never resolved or called unterminated
+    Assert.Equal(ValueNoteKind.Malformed,
+        ValueDecoder.Decode(V(RegValueType.DWord, new byte[ValueEntry.PreviewLimit], length: 200_000), null).NoteKind);
+    var cut = ValueDecoder.Decode(V(RegValueType.String, Encoding.Unicode.GetBytes("@x.dll,-1"), length: 200_000),
+        new StubResolver("never"));
+    Assert.Equal(ValueNoteKind.Truncated, cut.NoteKind);
+    Assert.Null(cut.Decoded);
 }
 [Fact] public void Truncated_NotesHowMuchIsShown() =>
     Assert.Equal("Showing the first 65,536 of 104,857,600 bytes",
@@ -595,7 +618,11 @@ Expected: build error, `ValueDecoder` is not defined.
 with `Convert.ToHexStringLower` per byte, separated by single spaces. The decoder resolves an
 indirect string only when a `REG_SZ` or `REG_EXPAND_SZ` starts with `@`, and passes the whole
 string, unexpanded, to the resolver. Numbers format with `CultureInfo.InvariantCulture`; the
-truncation note uses `N0`.
+truncation note uses `N0`. A value carries at most one note, by precedence: Malformed, then
+Truncated, then NotResolved, then the two string notes; a truncated string is never passed to the
+resolver and never noted as unterminated. An unknown type code shows hex with no note and is not
+malformed. `Note` and the multi-string summary in `Decoded` stay English: they serve tests, logs
+and exports, and the UI words its own text from `NoteKind` (R128).
 
 - [ ] **Step 4: Run the tests to verify they pass**
 
@@ -1613,35 +1640,53 @@ git commit -m "feat(viewmodels): add the lazy, batched registry tree"
 - Produces:
   - `public enum ValueColumn { Name, Type, Data, Decoded, Size, LastWrite, Note }`.
   - `ValueListViewModel(IRegistrySource source, IUiDispatcher dispatcher,
-    IIndirectStringResolver? resolver)` with `Task LoadAsync(RegistryPath key, RegistryBitness
+    IIndirectStringResolver? resolver, Func<string, string> localize)` (R122, R128) with `Task LoadAsync(RegistryPath key, RegistryBitness
     bitness, DateTimeOffset? keyLastWrite, CancellationToken cancellationToken = default)`,
     `ObservableCollection<ValueRowViewModel> Rows`, `IReadOnlyList<ValueEntry> Entries`,
     `string FilterText`, `ValueColumn SortColumn`, `bool SortDescending`, `UiMode Mode`,
     `IReadOnlyList<ValueColumn> VisibleColumns`, `ValueRowViewModel? Selected`,
     `string? EmptyStateText`, `Notice? LoadProblem`.
-  - `ValueRowViewModel` with `string Name` (display form; `(Default)` for the default value),
-    `string TypeName`, `string Data`, `string? Decoded`, `long Size`, `DateTimeOffset? LastWrite`,
-    `string? Note`, `bool IsDefault`, `bool IsMalformed`, `string AutomationName`.
+  - `ValueRowViewModel` with `string Name` (display form; `Values_DefaultName` for the default
+    value), `string TypeName`, `string Data`, `string? Decoded`, `long Size`,
+    `DateTimeOffset? LastWrite`, `string? Note` (the M4 guide note, empty in M1),
+    `string? DataNote` (the decoder's note, worded from `NoteKind`; R128), `bool IsDefault`,
+    `bool IsMalformed`, `string AutomationName` (includes `DataNote` when there is one).
 
 - [ ] **Step 1: Write the failing tests**
 
 ```csharp
 [Fact] public async Task Load_KeyWithoutDefault_AddsDefaultRowValueNotSet()
-    // first row: ("(Default)", "REG_SZ", "(value not set)")
+    // first row: (EnUs.Get("Values_DefaultName"), "REG_SZ", EnUs.Get("Values_ValueNotSet"));
+    // en-US "(Default)" and "(value not set)"
 [Fact] public async Task Load_DefaultFirst_ThenNamesOrdinalIgnoreCase()
 [Fact] public void Columns_SimpleMode_NameTypeData()
     // Assert.Equal([ValueColumn.Name, ValueColumn.Type, ValueColumn.Data], vm.VisibleColumns)
 [Fact] public void Columns_ExpertMode_AddsDecodedSizeLastWrite_NeverNote()
 [Fact] public async Task Filter_MatchesNameOrDataIgnoringCase()
 [Fact] public async Task Filter_NoMatches_EmptyStateSaysSo()
-    // "No values match \"xyz\". Clear the filter to see all 12."
+    // string.Format(CultureInfo.CurrentCulture, EnUs.Get("Values_NoMatches"), "xyz", 12);
+    // en-US "No values match \"{0}\". Clear the filter to see all {1}."
 [Fact] public async Task Load_EmptyKey_EmptyStatePointsToSubkeys()
-    // "This key has no values. Its 3 subkeys are in the tree."
+    // string.Format(CultureInfo.CurrentCulture, EnUs.Get("Values_NoValues"), 3);
+    // en-US "This key has no values. Its {0} subkeys are in the tree."
 [Fact] public async Task Sort_BySizeDescending()
 [Fact] public async Task Load_AccessDenied_SetsLoadProblem_NoException()
 [Fact] public async Task Load_CalledTwiceQuickly_OnlyTheLastKeyIsShown()
 [Fact] public async Task Load_LastWriteColumn_IsTheKeysLastWriteTime()
 [Fact] public async Task Load_MalformedValue_RowIsMarked()
+    // a 3-byte REG_DWORD: IsMalformed; DataNote == string.Format(CultureInfo.CurrentCulture,
+    // EnUs.Get("Values_Note_Malformed"), "REG_DWORD", 3); en-US "Malformed: {0} with {1:N0} bytes"
+[Theory]
+[InlineData(ValueNoteKind.Truncated, "Values_Note_Truncated")]
+[InlineData(ValueNoteKind.NotResolved, "Values_Note_NotResolved")]
+[InlineData(ValueNoteKind.NotNulTerminated, "Values_Note_NotNulTerminated")]
+[InlineData(ValueNoteKind.MissingFinalEmptyString, "Values_Note_MissingFinalEmptyString")]
+public async Task Load_DataNote_ComesFromResources(ValueNoteKind kind, string resourceKey)
+    // DataNote is built from EnUs.Get(resourceKey), never from DecodedValue.Note; Truncated's
+    // en-US text "Showing the first {0:N0} of {1:N0} bytes" takes Preview.Length and DataLength
+[Fact] public async Task Load_MultiString_DecodedSummaryComesFromResources()
+    // Decoded == string.Format(CultureInfo.CurrentCulture, EnUs.Get("Values_MultiStringSummary"),
+    // 2, "a | b c"); en-US "{0} items: {1}"
 ```
 
 - [ ] **Step 2: Run the tests to verify they fail**
@@ -1654,7 +1699,10 @@ Expected: build error, `ValueListViewModel` is not defined.
 Decoding runs on the thread pool with the values; the list holds previews only. Last write shows
 the containing key's time because the registry keeps no per-value time; the column header's
 tooltip says so. Note stays empty until GUIDE-07 (M4). The filter has no shortcut in M1 (overview,
-M3 note).
+M3 note). Every shown string comes through `localize`, including the default row and the decoder's
+notes, which are worded from `ValueDecoder`'s `NoteKind`, the `ValueEntry` and the type name; the
+English `DecodedValue.Note` is never shown (R128). Add each new key to the en-US `.resw` with a
+comment.
 
 - [ ] **Step 4: Run the tests to verify they pass**
 
@@ -2256,6 +2304,8 @@ Expected: the build succeeds with `MainWindowTests` compiled; nothing publishes 
   and its tooltip gives the reason. M1 adds no Windows App SDK component beyond WinUI. A later
   milestone that adds one also adds a launch test for it (OR28).
 - Help topics opens the Help page, which Task 18 adds. The guide ships inside the app (R114).
+- The value list shows a row's `DataNote` as the Data cell's tooltip, with a warning glyph when
+  `IsMalformed` (R128).
 
 - [ ] **Step 4: Build, run the non-UI tests, and let CI run the UI tests**
 
