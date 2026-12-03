@@ -15,6 +15,7 @@ public static class PathParser
     private const string RegeditPrefix = "Computer\\";
     private const string ProviderPrefix = "Registry::";
     private const string QualifiedProviderPrefix = "Microsoft.PowerShell.Core\\Registry::";
+    private const string PowerShellDefaultValueName = "(default)";
 
     private static readonly RootKey[] _roots = Enum.GetValues<RootKey>();
 
@@ -116,8 +117,18 @@ public static class PathParser
         }
 
         var noun = tokens[0][(tokens[0].IndexOf('-', StringComparison.Ordinal) + 1)..];
-        var namesValue = noun.StartsWith("ItemProperty", StringComparison.OrdinalIgnoreCase);
-        return key with { ValueName = namesValue ? name : null, Syntax = PathSyntax.PowerShellCommand };
+        if (!noun.StartsWith("ItemProperty", StringComparison.OrdinalIgnoreCase))
+        {
+            name = null;
+        }
+
+        // The registry provider names the default value "(default)".
+        if (name is not null && name.Equals(PowerShellDefaultValueName, StringComparison.OrdinalIgnoreCase))
+        {
+            name = string.Empty;
+        }
+
+        return key with { ValueName = name, Syntax = PathSyntax.PowerShellCommand };
     }
 
     private static PathParseResult? ParsePath(string text, string? currentUserSid)

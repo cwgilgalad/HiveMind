@@ -42,6 +42,8 @@ public sealed class PathParserTests
     [InlineData(@"Set-ItemProperty -Path 'HKLM:\SOFTWARE\Contoso' -Name Start -Value 3", "Start")]
     [InlineData(@"Get-ItemProperty -LiteralPath ""Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Contoso""", null)]
     [InlineData(@"New-Item HKLM:\SOFTWARE\Contoso -Force", null)]
+    [InlineData(@"Get-ItemProperty -Path HKLM:\SOFTWARE\Contoso -Name '(Default)'", "")]
+    [InlineData(@"New-ItemProperty -Path HKLM:\SOFTWARE\Contoso -Name '(default) copy' -Value 1", "(default) copy")]
     public void Parse_PowerShellLine(string text, string? value)
     {
         var r = PathParser.Parse(text)!;
