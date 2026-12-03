@@ -502,7 +502,7 @@ git commit -m "feat(core): parse and format registry paths in every common synta
     `const string ValueNotSet = "(value not set)"`, `const string NotResolvedNote = "Not resolved"`,
     `static DecodedValue Decode(ValueEntry value, IIndirectStringResolver? resolver)`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```csharp
 static ValueEntry V(RegValueType t, byte[] d, string name = "v", long? length = null) =>
@@ -607,12 +607,12 @@ public void Decode_MalformedData_ShowsHexAndNote(uint code, byte[] data, string 
 
 `StubResolver` is a five-line test class in the same file returning its constructor argument.
 
-- [ ] **Step 2: Run the tests to verify they fail**
+- [x] **Step 2: Run the tests to verify they fail**
 
 Run: `dotnet test tests/HiveMind.Core.Tests -c Release --filter "FullyQualifiedName~ValueDecoder"`
 Expected: build error, `ValueDecoder` is not defined.
 
-- [ ] **Step 3: Implement the five files**
+- [x] **Step 3: Implement the five files**
 
 `Decode` never throws: anything it can't interpret becomes hex with a note. Hex strings are built
 with `Convert.ToHexStringLower` per byte, separated by single spaces. The decoder resolves an
@@ -624,12 +624,12 @@ resolver and never noted as unterminated. An unknown type code shows hex with no
 malformed. `Note` and the multi-string summary in `Decoded` stay English: they serve tests, logs
 and exports, and the UI words its own text from `NoteKind` (R128).
 
-- [ ] **Step 4: Run the tests to verify they pass**
+- [x] **Step 4: Run the tests to verify they pass**
 
 Run: `dotnet test tests/HiveMind.Core.Tests -c Release --filter "FullyQualifiedName~ValueDecoder"`
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/HiveMind.Core/Registry tests/HiveMind.Core.Tests/Registry
