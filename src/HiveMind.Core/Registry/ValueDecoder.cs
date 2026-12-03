@@ -11,8 +11,10 @@ namespace HiveMind.Core.Registry;
 /// </summary>
 /// <remarks>
 /// A value carries at most one note, by precedence: Malformed, then Truncated, then NotResolved, then
-/// the two string notes (R128). The notes and the multi-string summary are English, for tests, logs and
-/// exports; the UI words its own text from <see cref="DecodedValue.NoteKind"/>.
+/// the two string notes (R128). A string value with no data at all is empty and carries no note, and a
+/// <c>REG_EXPAND_SZ</c> whose expansion would pass <see cref="MaxExpandedLength"/> characters shows no
+/// expansion (R129). The notes and the multi-string summary are English, for tests, logs and exports;
+/// the UI words its own text from <see cref="DecodedValue.NoteKind"/>.
 /// </remarks>
 public static class ValueDecoder
 {
@@ -25,12 +27,20 @@ public static class ValueDecoder
     /// <summary>The note on an indirect string that was not resolved.</summary>
     public const string NotResolvedNote = "Not resolved";
 
+    /// <summary>
+    /// The longest expansion of a <c>REG_EXPAND_SZ</c> shown, in characters: the limit Windows documents
+    /// for <c>ExpandEnvironmentStrings</c>. A value of many <c>%PATH%</c> references would otherwise
+    /// expand to megabytes.
+    /// </summary>
+    public const int MaxExpandedLength = 32_768;
+
     private const string NotNulTerminatedNote = "Not NUL-terminated";
     private const string MissingFinalEmptyStringNote = "Missing the final empty string";
 
     /// <summary>
     /// Decodes a value for display. Data its type can't describe becomes hex with a note; this method
-    /// never throws for any data or type code.
+    /// never throws for any data or type code. An exception from <paramref name="resolver"/> is not
+    /// caught: a resolver returns <see langword="null"/> instead.
     /// </summary>
     /// <param name="value">The value to decode. At most <see cref="ValueEntry.PreviewLimit"/> bytes of its preview are used.</param>
     /// <param name="resolver">
@@ -54,12 +64,12 @@ public static class ValueDecoder
             return DecodeNumber(entry);
         }
 
-        if (type == RegValueType.Sz || type == RegValueType.ExpandString)
+        if (type == RegValueType.Sz || type == RegValueType.ExpandSz)
         {
             return DecodeString(entry, resolver);
         }
 
-        if (type == RegValueType.MultiString)
+        if (type == RegValueType.MultiSz)
         {
             return DecodeMultiString(entry);
         }
@@ -117,7 +127,7 @@ public static class ValueDecoder
 
         // An indirect string is resolved, not expanded, even in a REG_EXPAND_SZ.
         var isIndirect = text.StartsWith('@');
-        var decoded = entry.Type == RegValueType.ExpandString && !isIndirect ? Expand(text) : null;
+        var decoded = entry.Type == RegValueType.ExpandSz && !isIndirect ? Expand(text) : null;
 
         if (entry.IsTruncated)
         {
@@ -133,7 +143,8 @@ public static class ValueDecoder
             }
         }
 
-        return nul < 0
+        // Programs write an empty string as zero bytes all the time; that is not worth a note (R129).
+        return nul < 0 && entry.DataLength > 0
             ? new DecodedValue(text, decoded, NotNulTerminatedNote, false, NoteKind: ValueNoteKind.NotNulTerminated)
             : new DecodedValue(text, decoded, null, false);
     }
@@ -178,7 +189,7 @@ public static class ValueDecoder
             return new DecodedValue(data, summary, TruncationNote(entry), false, list, ValueNoteKind.Truncated);
         }
 
-        return ended
+        return ended || entry.DataLength == 0
             ? new DecodedValue(data, summary, null, false, list)
             : new DecodedValue(data, summary, MissingFinalEmptyStringNote, false, list, ValueNoteKind.MissingFinalEmptyString);
     }
@@ -206,21 +217,48 @@ public static class ValueDecoder
     private static string ReadUtf16(ReadOnlySpan<byte> data) =>
         Encoding.Unicode.GetString(data[..(data.Length & ~1)]);
 
+    // Expands %NAME% as ExpandEnvironmentStrings does: a defined variable is replaced, and anything else,
+    // an undefined name or a lone percent sign, is kept as written. Null when the result would pass
+    // MaxExpandedLength (R129). The same code runs on every platform.
     private static string? Expand(string text)
     {
-        try
+        var result = new StringBuilder();
+        var last = 0;
+        int next;
+        while (last < text.Length && (next = text.IndexOf('%', last + 1)) >= 0)
         {
-            return Environment.ExpandEnvironmentVariables(text);
+            if (text[last] == '%' && next > last + 1
+                && Environment.GetEnvironmentVariable(text[(last + 1)..next]) is { } value)
+            {
+                if (!TryAppend(result, value))
+                {
+                    return null;
+                }
+
+                last = next + 1;
+                continue;
+            }
+
+            if (!TryAppend(result, text.AsSpan(last, next - last)))
+            {
+                return null;
+            }
+
+            last = next;
         }
-        catch (IOException)
+
+        return TryAppend(result, text.AsSpan(last)) ? result.ToString() : null;
+    }
+
+    private static bool TryAppend(StringBuilder result, ReadOnlySpan<char> text)
+    {
+        if (result.Length + text.Length > MaxExpandedLength)
         {
-            // ExpandEnvironmentStrings documents a 32K limit, and .NET throws when the call fails.
-            return null;
+            return false;
         }
-        catch (UnauthorizedAccessException)
-        {
-            return null;
-        }
+
+        result.Append(text);
+        return true;
     }
 
     // Lowercase hex bytes separated by single spaces, written into one string without a string per byte.

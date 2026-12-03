@@ -141,13 +141,15 @@ exercise, most likely first. Each has its pinning test in the owning task.
    (`Export_SubkeyDeniedMidWalk_ContinuesAndReportsIt`).
 4. **Malformed or huge value data.** A REG_DWORD of 3 or 5 bytes, an odd-length REG_SZ, a REG_SZ
    without its terminator, a REG_MULTI_SZ without the final empty string, an unknown type code, and
-   a 100 MB value. Expected: only a wrong-length number, an odd-length string or an unknown type
-   code falls back to hex with a "Malformed" note; a REG_SZ without its terminator shows its text
-   with the note "Not NUL-terminated", and a REG_MULTI_SZ without the final empty string shows its
-   strings with the note "Missing the final empty string" (R119). The list reads at most 65,536
-   bytes per value, and nothing throws. Task 3 (`Decode_MalformedData_ShowsHexAndNote`,
-   `String_WithoutTerminator_ShownWithNote`, `MultiString_WithoutFinalEmptyString_ShownWithNote`)
-   and Task 5 (`ReadValues_HugeValue_ReadsOnlyThePreview`).
+   a 100 MB value. Expected: only a wrong-length number or an odd-length string falls back to hex
+   with a "Malformed" note, and an unknown type code shows hex with no note (R128); a REG_SZ without
+   its terminator shows its text with the note "Not NUL-terminated", and a REG_MULTI_SZ without the
+   final empty string shows its strings with the note "Missing the final empty string" (R119). The
+   list reads at most 65,536 bytes per value, and nothing throws. Task 3
+   (`Decode_MalformedData_ShowsHexAndNote`, `String_WithoutTerminator_ShownWithNote`,
+   `MultiString_WithoutFinalEmptyString_ShownWithNote`) and Task 5
+   (`ReadValues_HugeValue_ReadsOnlyThePreview`). An empty string value has no note, and a
+   REG_EXPAND_SZ whose expansion would pass 32,768 characters shows none (R129).
 5. **HiveMind's own files damaged.** A torn journal record after a crash, a truncated or hand-edited
    `settings.json`, `favorites.json` or `session.json`, and a portable folder that is read-only.
    Expected: the journal keeps recording in a new segment chained to the last good hash, a bad
@@ -483,8 +485,8 @@ git commit -m "feat(core): parse and format registry paths in every common synta
 - Consumes: nothing beyond Task 1.
 - Produces:
   - `public readonly record struct RegValueType(uint Code)` with static readonly fields `None` (0),
-    `String` (1), `ExpandString` (2), `Binary` (3), `DWord` (4), `DWordBigEndian` (5), `Link` (6),
-    `MultiString` (7), `ResourceList` (8), `FullResourceDescriptor` (9),
+    `Sz` (1), `ExpandSz` (2), `Binary` (3), `DWord` (4), `DWordBigEndian` (5), `Link` (6),
+    `MultiSz` (7), `ResourceList` (8), `FullResourceDescriptor` (9),
     `ResourceRequirementsList` (10), `QWord` (11); `string Name` (`REG_SZ`, `REG_EXPAND_SZ`,
     `REG_BINARY`, `REG_DWORD`, `REG_DWORD_BIG_ENDIAN`, `REG_LINK`, `REG_MULTI_SZ`,
     `REG_RESOURCE_LIST`, `REG_FULL_RESOURCE_DESCRIPTOR`, `REG_RESOURCE_REQUIREMENTS_LIST`,
@@ -521,30 +523,30 @@ static byte[] Sz(string s) => Encoding.Unicode.GetBytes(s + "\0");
 [Fact] public void Binary_IsLowercaseHexBytes() =>
     Assert.Equal("01 ab ff", ValueDecoder.Decode(V(RegValueType.Binary, [0x01, 0xAB, 0xFF]), null).Data);
 [Fact] public void String_DropsTheTerminator() =>
-    Assert.Equal("hello", ValueDecoder.Decode(V(RegValueType.String, Sz("hello")), null).Data);
+    Assert.Equal("hello", ValueDecoder.Decode(V(RegValueType.Sz, Sz("hello")), null).Data);
 [Fact] public void ExpandString_DecodedColumnIsExpanded()
 {
     Environment.SetEnvironmentVariable("HIVEMIND_TEST_EXPAND", "expanded");
-    var d = ValueDecoder.Decode(V(RegValueType.ExpandString, Sz("%HIVEMIND_TEST_EXPAND%\\x")), null);
+    var d = ValueDecoder.Decode(V(RegValueType.ExpandSz, Sz("%HIVEMIND_TEST_EXPAND%\\x")), null);
     Assert.Equal("%HIVEMIND_TEST_EXPAND%\\x", d.Data);
     Assert.Equal("expanded\\x", d.Decoded);
 }
 [Fact] public void MultiString_ItemsAndPreview()
 {
-    var d = ValueDecoder.Decode(V(RegValueType.MultiString, Encoding.Unicode.GetBytes("a\0b c\0\0")), null);
+    var d = ValueDecoder.Decode(V(RegValueType.MultiSz, Encoding.Unicode.GetBytes("a\0b c\0\0")), null);
     Assert.Equal(["a", "b c"], d.Items);
     Assert.Equal("a b c", d.Data);
     Assert.Equal("2 items: a | b c", d.Decoded);
 }
 [Fact] public void IndirectString_ResolvedIntoDecoded()
 {
-    var d = ValueDecoder.Decode(V(RegValueType.String, Sz("@shell32.dll,-21769")), new StubResolver("Desktop"));
+    var d = ValueDecoder.Decode(V(RegValueType.Sz, Sz("@shell32.dll,-21769")), new StubResolver("Desktop"));
     Assert.Equal("@shell32.dll,-21769", d.Data);
     Assert.Equal("Desktop", d.Decoded);
 }
 [Fact] public void Decode_IndirectString_ResolverRefuses_ShowsRawText()
 {
-    var d = ValueDecoder.Decode(V(RegValueType.String, Sz(@"@\\server\share\x.dll,-1")), new StubResolver(null));
+    var d = ValueDecoder.Decode(V(RegValueType.Sz, Sz(@"@\\server\share\x.dll,-1")), new StubResolver(null));
     Assert.Equal(@"@\\server\share\x.dll,-1", d.Data);
     Assert.Null(d.Decoded);
     Assert.Equal(ValueDecoder.NotResolvedNote, d.Note);
@@ -566,14 +568,14 @@ public void Decode_MalformedData_ShowsHexAndNote(uint code, byte[] data, string 
 }
 [Fact] public void String_WithoutTerminator_ShownWithNote()
 {
-    var d = ValueDecoder.Decode(V(RegValueType.String, Encoding.Unicode.GetBytes("abc")), null);
+    var d = ValueDecoder.Decode(V(RegValueType.Sz, Encoding.Unicode.GetBytes("abc")), null);
     Assert.Equal("abc", d.Data);
     Assert.False(d.IsMalformed);
     Assert.Equal("Not NUL-terminated", d.Note);
 }
 [Fact] public void MultiString_WithoutFinalEmptyString_ShownWithNote() =>
     Assert.Equal("Missing the final empty string",
-        ValueDecoder.Decode(V(RegValueType.MultiString, Encoding.Unicode.GetBytes("a\0b\0")), null).Note);
+        ValueDecoder.Decode(V(RegValueType.MultiSz, Encoding.Unicode.GetBytes("a\0b\0")), null).Note);
 [Fact] public void UnknownType_NamedByCode_ShownAsHex()
 {
     Assert.Equal("REG_0x0000002A", new RegValueType(42).Name);
@@ -584,18 +586,18 @@ public void Decode_MalformedData_ShowsHexAndNote(uint code, byte[] data, string 
 }
 [Fact] public void NoteKind_NamesEveryNote_OneNoteByPrecedence()
 {
-    Assert.Equal(ValueNoteKind.None, ValueDecoder.Decode(V(RegValueType.String, Sz("hello")), null).NoteKind);
+    Assert.Equal(ValueNoteKind.None, ValueDecoder.Decode(V(RegValueType.Sz, Sz("hello")), null).NoteKind);
     Assert.Equal(ValueNoteKind.Malformed, ValueDecoder.Decode(V(RegValueType.DWord, [1, 2, 3]), null).NoteKind);
     Assert.Equal(ValueNoteKind.NotNulTerminated,
-        ValueDecoder.Decode(V(RegValueType.String, Encoding.Unicode.GetBytes("abc")), null).NoteKind);
+        ValueDecoder.Decode(V(RegValueType.Sz, Encoding.Unicode.GetBytes("abc")), null).NoteKind);
     Assert.Equal(ValueNoteKind.MissingFinalEmptyString,
-        ValueDecoder.Decode(V(RegValueType.MultiString, Encoding.Unicode.GetBytes("a\0b\0")), null).NoteKind);
+        ValueDecoder.Decode(V(RegValueType.MultiSz, Encoding.Unicode.GetBytes("a\0b\0")), null).NoteKind);
     Assert.Equal(ValueNoteKind.NotResolved,
-        ValueDecoder.Decode(V(RegValueType.String, Sz("@x.dll,-1")), new StubResolver(null)).NoteKind);
+        ValueDecoder.Decode(V(RegValueType.Sz, Sz("@x.dll,-1")), new StubResolver(null)).NoteKind);
     // Malformed beats Truncated; a cut-short string is never resolved or called unterminated
     Assert.Equal(ValueNoteKind.Malformed,
         ValueDecoder.Decode(V(RegValueType.DWord, new byte[ValueEntry.PreviewLimit], length: 200_000), null).NoteKind);
-    var cut = ValueDecoder.Decode(V(RegValueType.String, Encoding.Unicode.GetBytes("@x.dll,-1"), length: 200_000),
+    var cut = ValueDecoder.Decode(V(RegValueType.Sz, Encoding.Unicode.GetBytes("@x.dll,-1"), length: 200_000),
         new StubResolver("never"));
     Assert.Equal(ValueNoteKind.Truncated, cut.NoteKind);
     Assert.Null(cut.Decoded);
@@ -623,6 +625,8 @@ Truncated, then NotResolved, then the two string notes; a truncated string is ne
 resolver and never noted as unterminated. An unknown type code shows hex with no note and is not
 malformed. `Note` and the multi-string summary in `Decoded` stay English: they serve tests, logs
 and exports, and the UI words its own text from `NoteKind` (R128).
+A string value with no data at all is empty and has no note, and a `REG_EXPAND_SZ` whose expansion
+would pass `ValueDecoder.MaxExpandedLength` (32,768) characters shows no expansion (R129).
 
 - [x] **Step 4: Run the tests to verify they pass**
 
@@ -1346,7 +1350,7 @@ bytes 0x00 to 0x27, `Expand` `REG_EXPAND_SZ "%SystemRoot%\x"`, `Multi` `REG_MULT
 }
 [Fact] public void Export_NulNamedValue_IsSkippedAndReported()
 {
-    fake.SetValue(Contoso, "a\0b", RegValueType.String, Sz("x"));
+    fake.SetValue(Contoso, "a\0b", RegValueType.Sz, Sz("x"));
     var r = Export(RegFileFormat.Regedit5, out var result);
     var s = Assert.Single(result.Skipped);
     Assert.Equal("a\0b", s.ValueName);

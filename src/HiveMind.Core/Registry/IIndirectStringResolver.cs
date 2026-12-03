@@ -9,5 +9,9 @@ public interface IIndirectStringResolver
     /// <summary>Resolves an indirect string.</summary>
     /// <param name="indirectString">The whole string as stored, starting with <c>@</c> and not expanded.</param>
     /// <returns>The resolved text, or <see langword="null"/> when the string is not resolved.</returns>
+    /// <remarks>
+    /// Return <see langword="null"/> rather than throw: <see cref="ValueDecoder.Decode"/> doesn't catch
+    /// what a resolver throws.
+    /// </remarks>
     string? Resolve(string indirectString);
 }

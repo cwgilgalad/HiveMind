@@ -13,13 +13,14 @@ public readonly record struct RegValueType(uint Code)
     public static readonly RegValueType None = new(0);
 
     /// <summary>
-    /// <c>REG_SZ</c> (1): a NUL-terminated UTF-16 string. Named after <c>REG_SZ</c> because analyzer
-    /// rule CA1720 refuses a member named <c>String</c>.
+    /// <c>REG_SZ</c> (1): a NUL-terminated UTF-16 string. The string types keep their Win32 names, as
+    /// <see cref="DWord"/> and <see cref="QWord"/> do, because analyzer rule CA1720 refuses a member
+    /// named <c>String</c> (R129).
     /// </summary>
     public static readonly RegValueType Sz = new(1);
 
     /// <summary><c>REG_EXPAND_SZ</c> (2): a NUL-terminated UTF-16 string with environment variables.</summary>
-    public static readonly RegValueType ExpandString = new(2);
+    public static readonly RegValueType ExpandSz = new(2);
 
     /// <summary><c>REG_BINARY</c> (3): binary data.</summary>
     public static readonly RegValueType Binary = new(3);
@@ -34,7 +35,7 @@ public readonly record struct RegValueType(uint Code)
     public static readonly RegValueType Link = new(6);
 
     /// <summary><c>REG_MULTI_SZ</c> (7): NUL-terminated UTF-16 strings, ended by an empty string.</summary>
-    public static readonly RegValueType MultiString = new(7);
+    public static readonly RegValueType MultiSz = new(7);
 
     /// <summary><c>REG_RESOURCE_LIST</c> (8): a device driver resource list.</summary>
     public static readonly RegValueType ResourceList = new(8);

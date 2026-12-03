@@ -26,13 +26,13 @@ public sealed class ValueDecoderTests
     [Fact] public void ExpandString_DecodedColumnIsExpanded()
     {
         Environment.SetEnvironmentVariable("HIVEMIND_TEST_EXPAND", "expanded");
-        var d = ValueDecoder.Decode(V(RegValueType.ExpandString, Sz("%HIVEMIND_TEST_EXPAND%\\x")), null);
+        var d = ValueDecoder.Decode(V(RegValueType.ExpandSz, Sz("%HIVEMIND_TEST_EXPAND%\\x")), null);
         Assert.Equal("%HIVEMIND_TEST_EXPAND%\\x", d.Data);
         Assert.Equal("expanded\\x", d.Decoded);
     }
     [Fact] public void MultiString_ItemsAndPreview()
     {
-        var d = ValueDecoder.Decode(V(RegValueType.MultiString, Encoding.Unicode.GetBytes("a\0b c\0\0")), null);
+        var d = ValueDecoder.Decode(V(RegValueType.MultiSz, Encoding.Unicode.GetBytes("a\0b c\0\0")), null);
         Assert.Equal(["a", "b c"], d.Items);
         Assert.Equal("a b c", d.Data);
         Assert.Equal("2 items: a | b c", d.Decoded);
@@ -74,7 +74,7 @@ public sealed class ValueDecoderTests
     }
     [Fact] public void MultiString_WithoutFinalEmptyString_ShownWithNote() =>
         Assert.Equal("Missing the final empty string",
-            ValueDecoder.Decode(V(RegValueType.MultiString, Encoding.Unicode.GetBytes("a\0b\0")), null).Note);
+            ValueDecoder.Decode(V(RegValueType.MultiSz, Encoding.Unicode.GetBytes("a\0b\0")), null).Note);
     [Fact] public void UnknownType_NamedByCode_ShownAsHex()
     {
         Assert.Equal("REG_0x0000002A", new RegValueType(42).Name);
@@ -90,7 +90,7 @@ public sealed class ValueDecoderTests
         Assert.Equal(ValueNoteKind.NotNulTerminated,
             ValueDecoder.Decode(V(RegValueType.Sz, Encoding.Unicode.GetBytes("abc")), null).NoteKind);
         Assert.Equal(ValueNoteKind.MissingFinalEmptyString,
-            ValueDecoder.Decode(V(RegValueType.MultiString, Encoding.Unicode.GetBytes("a\0b\0")), null).NoteKind);
+            ValueDecoder.Decode(V(RegValueType.MultiSz, Encoding.Unicode.GetBytes("a\0b\0")), null).NoteKind);
         Assert.Equal(ValueNoteKind.NotResolved,
             ValueDecoder.Decode(V(RegValueType.Sz, Sz("@x.dll,-1")), new StubResolver(null)).NoteKind);
         // Malformed beats Truncated; a cut-short string is never resolved or called unterminated
@@ -109,7 +109,7 @@ public sealed class ValueDecoderTests
     public void ExpandString_IndirectString_ResolverGetsTheUnexpandedText()
     {
         var resolver = new StubResolver("Resolved");
-        var d = ValueDecoder.Decode(V(RegValueType.ExpandString, Sz(@"@%TEMP%\x.dll,-1")), resolver);
+        var d = ValueDecoder.Decode(V(RegValueType.ExpandSz, Sz(@"@%TEMP%\x.dll,-1")), resolver);
         Assert.Equal(@"@%TEMP%\x.dll,-1", resolver.Received);
         Assert.Equal(@"@%TEMP%\x.dll,-1", d.Data);
         Assert.Equal("Resolved", d.Decoded);
@@ -159,6 +159,53 @@ public sealed class ValueDecoderTests
                 }
             }
         }
+    }
+
+    [Fact]
+    public void ExpandString_UndefinedNamesAndLonePercentSignsAreKept()
+    {
+        Environment.SetEnvironmentVariable("HIVEMIND_TEST_EXPAND", "expanded");
+        var d = ValueDecoder.Decode(
+            V(RegValueType.ExpandSz, Sz("%HIVEMIND_TEST_UNDEFINED% and %HIVEMIND_TEST_EXPAND% at 100%")), null);
+        Assert.Equal("%HIVEMIND_TEST_UNDEFINED% and expanded at 100%", d.Decoded);
+    }
+
+    [Fact]
+    public void ExpandString_ExpansionPastTheLimit_ShowsNoExpansion()
+    {
+        // R129: 32 references expand to 32,000 characters; 40 would make 40,000, past the 32,768 limit.
+        Environment.SetEnvironmentVariable("HIVEMIND_TEST_LONG", new string('x', 1_000));
+        var fits = string.Concat(Enumerable.Repeat("%HIVEMIND_TEST_LONG%", 32));
+        Assert.Equal(32_000, ValueDecoder.Decode(V(RegValueType.ExpandSz, Sz(fits)), null).Decoded?.Length);
+
+        var tooLong = string.Concat(Enumerable.Repeat("%HIVEMIND_TEST_LONG%", 40));
+        var d = ValueDecoder.Decode(V(RegValueType.ExpandSz, Sz(tooLong)), null);
+        Assert.Equal(tooLong, d.Data);
+        Assert.Null(d.Decoded);
+        Assert.Equal(ValueNoteKind.None, d.NoteKind);
+    }
+
+    [Theory]
+    [InlineData(1u)]
+    [InlineData(2u)]
+    [InlineData(7u)]
+    public void EmptyStringValue_HasNoNote(uint code)
+    {
+        // R129: zero bytes of REG_SZ, REG_EXPAND_SZ or REG_MULTI_SZ is an ordinary empty string.
+        var d = ValueDecoder.Decode(V(new RegValueType(code), []), null);
+        Assert.Equal(string.Empty, d.Data);
+        Assert.Null(d.Note);
+        Assert.Equal(ValueNoteKind.None, d.NoteKind);
+        Assert.False(d.IsMalformed);
+    }
+
+    [Fact]
+    public void MultiString_OnlyTheFinalEmptyString_IsAnEmptyList()
+    {
+        var d = ValueDecoder.Decode(V(RegValueType.MultiSz, [0, 0]), null);
+        Assert.Empty(d.Items!);
+        Assert.Equal("0 items", d.Decoded);
+        Assert.Null(d.Note);
     }
 
     private sealed class StubResolver(string? result) : IIndirectStringResolver
