@@ -648,8 +648,8 @@ git commit -m "feat(core): decode registry values for display"
 VIEW-04, VIEW-05, NAV-09.
 
 **Files:**
-- Create: `src/HiveMind.Core/Registry/KeyEntry.cs`, `KeyDetails.cs`, `KeyFlags.cs`, `KeyAccess.cs`,
-  `KeySecuritySummary.cs`, `SourceCapabilities.cs`, `IRegistrySource.cs`,
+- Create: `src/HiveMind.Core/Registry/KeyEntry.cs`, `KeyDetails.cs`, `KeyAttributes.cs`,
+  `KeyAccess.cs`, `KeySecuritySummary.cs`, `SourceCapabilities.cs`, `IRegistrySource.cs`,
   `RegistrySourceException.cs`, `ProtectedHives.cs`, `Wow64Keys.cs`
 - Create: `tests/HiveMind.Testing/Registry/FakeRegistrySource.cs`
 - Test: `tests/HiveMind.Core.Tests/Registry/ProtectedHivesTests.cs`, `Wow64KeysTests.cs`,
@@ -659,12 +659,12 @@ VIEW-04, VIEW-05, NAV-09.
 - Consumes: Tasks 1 and 3, and Task 2's `PathParser` (the `Classify` test parses its paths).
 - Produces:
   - `public sealed record KeyEntry(string Name, DateTimeOffset? LastWriteTime)`.
-  - `[Flags] public enum KeyFlags { None = 0, Volatile = 1, SymbolicLink = 2, HiveRoot = 4,
+  - `[Flags] public enum KeyAttributes { None = 0, Volatile = 1, SymbolicLink = 2, HiveRoot = 4,
     VirtualizationCandidate = 8, VirtualizationEnabled = 16, VirtualTarget = 32, VirtualStore = 64,
     VirtualSource = 128 }`.
   - `public enum KeyAccess { Unknown, ReadOnly, ReadWrite, Denied, Locked }`.
   - `public sealed record KeyDetails(RegistryPath Path, string? ClassName, int SubKeyCount,
-    int ValueCount, DateTimeOffset? LastWriteTime, int MaxValueDataLength, KeyFlags Flags,
+    int ValueCount, DateTimeOffset? LastWriteTime, int MaxValueDataLength, KeyAttributes Flags,
     string? LinkTarget)`.
   - `public sealed record KeySecuritySummary(string OwnerSid, string? OwnerName,
     KeyAccess CurrentUserAccess, int AceCount, bool HasExplicitAces, bool InheritanceProtected,
@@ -690,12 +690,11 @@ VIEW-04, VIEW-05, NAV-09.
   - `public static class ProtectedHives { bool IsProtected(RegistryPath path); }`.
   - `public enum Wow64Status { NotAffected, Redirected, Shared, Wow64Node }` and
     `public static class Wow64Keys { Wow64Status Classify(RegistryPath path); }`.
-  - `FakeRegistrySource : IRegistrySource` (test helper) with `AddKey(RegistryPath, KeyFlags = None,
-    string? className = null)`, `SetValue(RegistryPath, string name, RegValueType, byte[])`,
-    `Deny(RegistryPath)`, `Remove(RegistryPath)`, `RaiseChanged(RegistryPath)`,
-    `int CallsOnThread(int managedThreadId)`, `int CallsFor(RegistryPath path)` (every
-    `IRegistrySource` call on that path or below it, including calls that threw) and
-    `TimeSpan EnumerateDelayPerKey`.
+  - `FakeRegistrySource : IRegistrySource` (test helper) with `AddKey(RegistryPath, KeyAttributes =
+    None, string? className = null)`, `SetValue(RegistryPath, string name, RegValueType, byte[])`,
+    `Deny(RegistryPath)`, `Remove(RegistryPath)`, `RaiseChanged(RegistryPath)`, `int
+    CallsOnThread(int managedThreadId)`, `int CallsFor(RegistryPath path)` (every `IRegistrySource`
+    call on that path or below it, including calls that threw) and `TimeSpan EnumerateDelayPerKey`.
 
 - [x] **Step 1: Write the failing tests**
 
@@ -769,8 +768,11 @@ Expected: build error, `ProtectedHives` is not defined.
 page as a static table, with the page named in a comment. Under HKCR, `CLSID`, `DirectShow`,
 `Interface`, `Media Type` and `MediaFoundation` are redirected and the rest is shared; under
 HKLM\SOFTWARE, the shared list wins over the redirected default; the `SOFTWARE` key itself and
-everything outside it are `NotAffected`. The fake stores keys in a sorted dictionary keyed by
-`RegistryPath`, raises `RegistrySourceException` with native errors 2 (NotFound) and 5
+everything outside it are `NotAffected`. Paths below HKLM\SOFTWARE\Classes, HKCU\Software\Classes,
+`HKU\<SID>\Software\Classes` and `HKU\<SID>_Classes` classify as the same paths below HKCR do
+(R131). The key-kind enum is `KeyAttributes`, as `FileAttributes` is named, because analyzer rule
+CA1711 refuses a type name that ends in `Flags` (R131). The fake stores keys in a sorted dictionary
+keyed by `RegistryPath`, raises `RegistrySourceException` with native errors 2 (NotFound) and 5
 (AccessDenied), sleeps `EnumerateDelayPerKey` per key it yields, and records the path and the
 managed thread ID of every call, before it can throw, so ViewModel tests can assert the UI thread
 never called it. `CallsFor` counts the recorded paths that are the given path or a descendant of it
@@ -845,7 +847,7 @@ is a pure function and creates no hive.
 [Fact] public void ReadValueData_ReturnsAllBytes()
     // Assert.Equal(1_048_576, source.ReadValueData(key, "big", Bits64).Length);
 [Fact] public void QueryKey_ClassNameCountsAndVolatileFlag()
-    // key created with class "HiveMindClass" and REG_OPTION_VOLATILE: Assert.Equal("HiveMindClass", d.ClassName); Assert.True(d.Flags.HasFlag(KeyFlags.Volatile));
+    // key created with class "HiveMindClass" and REG_OPTION_VOLATILE: Assert.Equal("HiveMindClass", d.ClassName); Assert.True(d.Flags.HasFlag(KeyAttributes.Volatile));
 [Fact] public void QueryKey_SymbolicLink_ReportsFlagAndTarget()
     // skips with "App hives refuse symbolic links on this Windows build" when REG_OPTION_CREATE_LINK fails
 [Fact] public void QueryKey_DeniedKey_ThrowsAccessDeniedWithNativeError5()
@@ -866,7 +868,7 @@ is a pure function and creates no hive.
     // Assert.Equal(0x20019u | 0x0200u, LiveSource.AccessMask(RegistryBitness.Bits32));
     // the live 32-bit read is Task 21's navigation self-check (R120)
 [Fact] public void QueryKey_ForRootsSource_NeverSetsHiveRoot()
-    // Assert.False(source.QueryKey(root, Bits64).Flags.HasFlag(KeyFlags.HiveRoot));
+    // Assert.False(source.QueryKey(root, Bits64).Flags.HasFlag(KeyAttributes.HiveRoot));
 ```
 
 Write each test body with the assertion shown in its comment; the comments here are the
@@ -930,13 +932,20 @@ Expected: build error, `LiveSource` is not defined.
 
 - [ ] **Step 4: Implement LiveSource and its helpers**
 
-- Opening: a predefined root handle or a `ForRoots` handle, then `NtOpenKeyEx` for each path below
-  it, relative to the parent handle (`OBJECT_ATTRIBUTES.RootDirectory`), with a counted
-  `UNICODE_STRING` so NULs survive. Access is `AccessMask(bitness)`: `KEY_READ` plus
-  `KEY_WOW64_64KEY` or `KEY_WOW64_32KEY` from the tab. Links are queried by opening with
-  `OBJ_OPENLINK` and reading `SymbolicLinkValue`. HKCR opens through
-  `RegOpenKeyEx(HKEY_CLASSES_ROOT, ...)` to keep the merged view, then continues with
-  `NtOpenKeyEx` relative to that handle.
+- Opening (R130): when no name in the path holds a NUL, one `RegOpenKeyEx` call opens the whole path
+  below the root handle (a predefined root or a `ForRoots` handle) with `AccessMask(bitness)`:
+  `KEY_READ` plus `KEY_WOW64_64KEY` or `KEY_WOW64_32KEY` from the tab, so Windows applies the WOW64
+  view and the HKCR merge as it documents them. When a name holds a NUL, the names before it open
+  that way and each name from it on opens with `NtOpenKeyEx` relative to the parent handle
+  (`OBJECT_ATTRIBUTES.RootDirectory`), with a counted `UNICODE_STRING` so NULs survive. A path of
+  more than 32,767 characters opens in parts, each relative to the last. Links are queried by
+  opening with `OBJ_OPENLINK` and reading `SymbolicLinkValue`.
+- Under HKCR every read goes through the Win32 functions on the merged handle (`RegEnumKeyEx`,
+  `RegEnumValue`, `RegQueryInfoKey`, `RegQueryValueEx`), because `NtEnumerateKey` on that handle
+  sees only one half of the merge (R130). A value there larger than `PreviewLimit` has an empty
+  preview, `ReadValueData` finds its value by `RegEnumValue` index so NUL names still work, and key
+  flags come from `NtQueryKey` on the merged handle. Everywhere else the reads use the `Nt` calls
+  below.
 - `NtRegistry.cs` declares, with `[LibraryImport("ntdll.dll")]`: `NtOpenKeyEx`, `NtEnumerateKey`,
   `NtEnumerateValueKey`, `NtQueryKey` (KeyBasicInformation, KeyFullInformation,
   KeyFlagsInformation, KeyVirtualizationInformation), `NtQueryValueKey` and `NtClose`. Status codes
@@ -944,7 +953,7 @@ Expected: build error, `LiveSource` is not defined.
 - `ReadValues` asks for `KeyValuePartialInformation` with a buffer of `PreviewLimit` plus header,
   takes the true length from `STATUS_BUFFER_OVERFLOW`, and never allocates more than the preview.
 - `HiveRoot` comes from `HKLM\SYSTEM\CurrentControlSet\Control\hivelist`, read once per source.
-  `ForRoots` never reads the live hivelist, so its keys never carry `KeyFlags.HiveRoot` (R120).
+  `ForRoots` never reads the live hivelist, so its keys never carry `KeyAttributes.HiveRoot` (R120).
 - `KeySecurityReader` reads owner, group, DACL and label with `RegGetKeySecurity` (KEY_READ
   includes `READ_CONTROL`) into `RawSecurityDescriptor`, and computes `CurrentUserAccess` with
   `AuthzAccessCheck` against the process token opened with `TOKEN_QUERY` only: no duplication, no
@@ -1553,7 +1562,7 @@ carried-in R72 (expanding never blocks the UI).
 - Test: `tests/HiveMind.ViewModels.Tests/TreeViewModelTests.cs`
 
 **Interfaces:**
-- Consumes: `IRegistrySource`, `KeyFlags`, `KeyAccess`, `ProtectedHives`, `Wow64Keys`,
+- Consumes: `IRegistrySource`, `KeyAttributes`, `KeyAccess`, `ProtectedHives`, `Wow64Keys`,
   `RegistryNames.ForDisplay`, `IUiDispatcher`, `OperationProgress`.
 - Produces:
   - `TreeViewModel(IRegistrySource source, IUiDispatcher dispatcher, RegistryBitness bitness,
@@ -1565,10 +1574,10 @@ carried-in R72 (expanding never blocks the UI).
     default)`, `Task<int> ExpandAllBelowAsync(TreeRowViewModel row, IProgress<OperationProgress>?
     progress, CancellationToken cancellationToken)` (returns keys expanded),
     `Task RefreshAsync(TreeRowViewModel row)`, `void OnRowRealized(TreeRowViewModel row)`.
-  - `TreeRowViewModel` with `RegistryPath Path`, `string DisplayName`, `int Depth`,
-    `bool IsExpanded`, `bool? HasChildren` (null until known), `bool IsLoading`, `KeyAccess Access`,
-    `KeyFlags Flags`, `Wow64Status Wow64`, `DateTimeOffset? LastWriteTime`, `bool ChangedExternally`,
-    `string AutomationName`.
+  - `TreeRowViewModel` with `RegistryPath Path`, `string DisplayName`, `int Depth`, `bool
+    IsExpanded`, `bool? HasChildren` (null until known), `bool IsLoading`, `KeyAccess Access`,
+    `KeyAttributes Flags`, `Wow64Status Wow64`, `DateTimeOffset? LastWriteTime`, `bool
+    ChangedExternally`, `string AutomationName`.
 
 - [ ] **Step 1: Write the failing tests**
 

@@ -556,6 +556,41 @@ rulings record the answers, in the order the questions were asked.
 - **Cost if wrong:** the expansion is one small loop to keep in step with Windows; a value whose
   real expansion passes 32,768 characters shows no expansion, as the API would fail on it too.
 
+### R130: LiveSource opens keys through RegOpenKeyEx and reads HKCR through Win32 (Task 5)
+
+- **Decision:** before Task 5, the controller amends how `LiveSource` reaches a key.
+  - A path with no NUL in any name opens with one `RegOpenKeyEx` call from the root handle with
+    `KEY_WOW64_64KEY` or `KEY_WOW64_32KEY`. Only the names from the first NUL on open with
+    `NtOpenKeyEx`, relative to the handle before them.
+  - Under HKCR, enumerating and querying use `RegEnumKeyEx`, `RegEnumValue`, `RegQueryInfoKey` and
+    `RegQueryValueEx` on the merged handle. Elsewhere the `Nt` calls stay as planned, for counted
+    names, key flags, link targets and partial value reads.
+  - An HKCR value larger than the 64 KiB preview shows an empty preview until it is read in full,
+    because `RegEnumValue` returns no data when its buffer is too small.
+- **Why:** the spec (7.3) asks for the documented Win32 functions and keeps the `Nt` calls for NUL
+  names, links and key flags. The plan had opened every name with `NtOpenKeyEx`. The HKCR merge of
+  HKLM\SOFTWARE\Classes and the user's classes lives in the Win32 layer, so a kernel enumeration of
+  an HKCR key lists one half: HKCR\CLSID would have shown only the user's few entries. The 32-bit
+  view is documented for `RegOpenKeyEx` with `KEY_WOW64_32KEY`, not for `NtOpenKeyEx`.
+- **Cost if wrong:** two code paths for reads, Win32 under HKCR and `Nt` elsewhere. A NUL-named key
+  under HKCR opens in only one half of the merge, and its flags describe that half. Task 21's
+  navigation self-check still proves the 32-bit view on a real machine.
+
+### R131: KeyAttributes, and a user's classes below HKU (Task 4)
+
+- **Decision:** the controller's inspection of Task 4 settles two things.
+  - The key-kind enum is `KeyAttributes`, not `KeyFlags`, named as `FileAttributes` is. Analyzer
+    rule CA1711 refuses a type name that ends in `Flags`, and product code doesn't suppress analyzer
+    rules (as R129 ruled for CA1720). `KeyDetails` keeps the property name `Flags`. The plan's later
+    tasks use the new name.
+  - `Wow64Keys.Classify` treats `HKU\<SID>_Classes` and `HKU\<SID>\Software\Classes` as it treats
+    HKCR and its two halves, so `CLSID` and the other redirected class keys are marked when a user's
+    classes are browsed through HKU.
+- **Why:** `HKU\<SID>_Classes` is the hive `HKCU\Software\Classes` shows. Without the rule the tree
+  would have marked a key redirected under HKCU and left the same key unmarked under HKU (NAV-08).
+- **Cost if wrong:** a key directly below HKU whose name ends in `_Classes` but isn't a user's
+  classes hive would be marked as one; Windows gives that name only to those hives.
+
 ## Planning questions
 
 The M1 plan asked the owner five questions: encrypted exports, the portable layout, the menu bar,
@@ -597,3 +632,6 @@ R115). The owner chose how M1 is executed on 2026-12-02 (R116).
 - Before Task 3: R128.
 - Task 3, value model and decoding: done, CI green. The inspection gave the string types their
   Win32 names, capped the expansion of `REG_EXPAND_SZ` and quieted empty strings (R129).
+- Task 4, key model, source contract and path classification: done, CI green. `KeyFlags` became
+  `KeyAttributes`, and the inspection marked a user's classes below HKU (R131).
+- Before Task 5: R130.

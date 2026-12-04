@@ -183,7 +183,7 @@ extend them; they don't rename them without updating this list.
   `PathFormatter.CannotFormatReason(...)` with the same parameters.
 - `RegValueType` (a `readonly record struct` over the type code), `ValueEntry` (`PreviewLimit`
   65,536 bytes), `DecodedValue`, `ValueDecoder.Decode(ValueEntry, IIndirectStringResolver?)`.
-- `KeyEntry`, `KeyDetails`, `KeyFlags`, `KeyAccess`, `KeySecuritySummary`, `SourceCapabilities`
+- `KeyEntry`, `KeyDetails`, `KeyAttributes`, `KeyAccess`, `KeySecuritySummary`, `SourceCapabilities`
   { Read, Write, Watch, LastWriteTime, Security, Transactions }.
 - `IRegistrySource` with `DisplayName`, `Capabilities`, `Roots`, `QueryKey`, `EnumerateSubKeys`,
   `ReadValues`, `ReadValueData`, `GetSecuritySummary` and `Watch`; failures throw
