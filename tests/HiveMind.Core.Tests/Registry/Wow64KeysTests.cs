@@ -39,4 +39,17 @@ public sealed class Wow64KeysTests
     [InlineData(@"HKCC\Software", Wow64Status.NotAffected)]
     public void Classify_ClassesHalvesCaseAndSubkeys(string path, Wow64Status expected) =>
         Assert.Equal(expected, Wow64Keys.Classify(PathParser.Parse(path)!.Key));
+
+    // A user's classes seen through HKU classify as HKCU\Software\Classes does (R131).
+    [Theory]
+    [InlineData(@"HKU\S-1-5-21-1000-1000-1000-1001_Classes\CLSID\{00000000-0000-0000-0000-000000000000}", Wow64Status.Redirected)]
+    [InlineData(@"HKU\S-1-5-21-1000-1000-1000-1001_Classes\.txt", Wow64Status.Shared)]
+    [InlineData(@"HKU\S-1-5-21-1000-1000-1000-1001_Classes", Wow64Status.Shared)]
+    [InlineData(@"HKU\S-1-5-21-1000-1000-1000-1001\Software\Classes\Interface", Wow64Status.Redirected)]
+    [InlineData(@"HKU\.DEFAULT\Software\Classes\CLSID", Wow64Status.Redirected)]
+    [InlineData(@"HKU\.DEFAULT\Software\Classes\AppID", Wow64Status.Shared)]
+    [InlineData(@"HKU\S-1-5-21-1000-1000-1000-1001\Software\Contoso", Wow64Status.NotAffected)]
+    [InlineData(@"HKU\S-1-5-21-1000-1000-1000-1001", Wow64Status.NotAffected)]
+    public void Classify_UserClassesBelowHku(string path, Wow64Status expected) =>
+        Assert.Equal(expected, Wow64Keys.Classify(PathParser.Parse(path)!.Key));
 }

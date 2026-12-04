@@ -30,9 +30,11 @@ public static class Wow64Keys
     private const string Wow64NodeName = "WOW6432Node";
     private const string SoftwareName = "SOFTWARE";
     private const string ClassesName = "Classes";
+    private const string UserClassesSuffix = "_Classes";
 
-    // HKCR is a merged view of HKLM\SOFTWARE\Classes and HKCU\Software\Classes. Below HKCR or either
-    // half, these keys and their subkeys are redirected, and everything else is shared.
+    // HKCR is a merged view of HKLM\SOFTWARE\Classes and HKCU\Software\Classes. Below HKCR, either
+    // half, or a user's classes seen through HKU, these keys and their subkeys are redirected, and
+    // everything else is shared.
     private static readonly string[] _redirectedClasses =
         ["CLSID", "DirectShow", "Interface", "Media Type", "MediaFoundation"];
 
@@ -96,10 +98,11 @@ public static class Wow64Keys
     /// Classifies <paramref name="path"/>:
     /// <list type="bullet">
     /// <item>a path with a <c>WOW6432Node</c> key name, under any root, is <see cref="Wow64Status.Wow64Node"/>;</item>
-    /// <item>below HKCR, <c>HKLM\SOFTWARE\Classes</c> or <c>HKCU\Software\Classes</c>, <c>CLSID</c>,
-    /// <c>DirectShow</c>, <c>Interface</c>, <c>Media Type</c>, <c>MediaFoundation</c> and their
-    /// subkeys are <see cref="Wow64Status.Redirected"/>, and everything else, the three keys
-    /// themselves included, is <see cref="Wow64Status.Shared"/>;</item>
+    /// <item>below HKCR, <c>HKLM\SOFTWARE\Classes</c>, <c>HKCU\Software\Classes</c>, or a user's
+    /// classes below HKU (<c>HKU\&lt;SID&gt;\Software\Classes</c> and <c>HKU\&lt;SID&gt;_Classes</c>),
+    /// <c>CLSID</c>, <c>DirectShow</c>, <c>Interface</c>, <c>Media Type</c>, <c>MediaFoundation</c>
+    /// and their subkeys are <see cref="Wow64Status.Redirected"/>, and everything else, the classes
+    /// keys themselves included, is <see cref="Wow64Status.Shared"/>;</item>
     /// <item>below <c>HKLM\SOFTWARE</c>, the keys Microsoft lists as shared and their subkeys are
     /// <see cref="Wow64Status.Shared"/>, and everything else is <see cref="Wow64Status.Redirected"/>;</item>
     /// <item>the <c>HKLM\SOFTWARE</c> key itself and everything else is <see cref="Wow64Status.NotAffected"/>.</item>
@@ -134,12 +137,17 @@ public static class Wow64Keys
     }
 
     // Where the names below a classes root start: 0 under HKCR, 2 under HKLM\SOFTWARE\Classes or
-    // HKCU\Software\Classes, and -1 when the path is in neither.
+    // HKCU\Software\Classes, 1 under HKU\<SID>_Classes (the hive HKCU\Software\Classes shows), 3
+    // under HKU\<SID>\Software\Classes, and -1 when the path is in none of them.
     private static int ClassesStart(RegistryPath path) => path.Root switch
     {
         RootKey.ClassesRoot => 0,
         RootKey.LocalMachine or RootKey.CurrentUser
             when path.Depth >= 2 && Is(path.Segments[0], SoftwareName) && Is(path.Segments[1], ClassesName) => 2,
+        RootKey.Users when path.Depth >= 1
+            && path.Segments[0].EndsWith(UserClassesSuffix, StringComparison.OrdinalIgnoreCase) => 1,
+        RootKey.Users
+            when path.Depth >= 3 && Is(path.Segments[1], SoftwareName) && Is(path.Segments[2], ClassesName) => 3,
         _ => -1,
     };
 
