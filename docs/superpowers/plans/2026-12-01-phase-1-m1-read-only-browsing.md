@@ -1327,7 +1327,7 @@ git commit -m "feat(core): store settings, favorites and session state as JSON f
     `"The key was deleted during the export"`, `"The name contains a NUL character, which .reg
     files can't carry"`, `"REGEDIT4 can't carry these characters; export as REGEDIT5"`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 The fixture is a `FakeRegistrySource` with `HKLM\SOFTWARE\Contoso` holding: the default value
 `REG_SZ "Default text"`, `Path` `REG_SZ "C:\Program Files\Contoso"`, `Quote` `REG_SZ "say
@@ -1396,12 +1396,12 @@ Golden files are hand-written once from regedit's own export format and then com
 byte; the plan's executor records in the commit message that they were checked against a regedit
 export of the same values on a test machine.
 
-- [ ] **Step 2: Run the tests to verify they fail**
+- [x] **Step 2: Run the tests to verify they fail**
 
 Run: `dotnet test tests/HiveMind.Core.Tests -c Release --filter "FullyQualifiedName~Export"`
 Expected: build error, `RegFileExporter` is not defined.
 
-- [ ] **Step 3: Implement both exporters**
+- [x] **Step 3: Implement both exporters**
 
 - REGEDIT5: UTF-16 LE with BOM, CRLF, one blank line between keys. `REG_SZ` is quoted with `\\`
   and `\"` escapes; `REG_DWORD` is `dword:` with 8 lowercase hex digits; every other type is
@@ -1423,12 +1423,12 @@ Expected: build error, `RegFileExporter` is not defined.
 - Every exporter writes CRLF line ends on any OS (R126): `.reg` as regedit does, CSV per RFC 4180,
   JSON through `NewLine`. Nothing uses `Environment.NewLine`, so the golden tests pass on Linux.
 
-- [ ] **Step 4: Run the tests to verify they pass**
+- [x] **Step 4: Run the tests to verify they pass**
 
 Run: `dotnet test tests/HiveMind.Core.Tests -c Release --filter "FullyQualifiedName~Export"`
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add .gitattributes src/HiveMind.Core/Export tests/HiveMind.Core.Tests/Export
