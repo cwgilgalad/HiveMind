@@ -130,8 +130,9 @@ exercise, most likely first. Each has its pinning test in the owning task.
 2. **Names regedit can't carry.** Embedded NULs, 255-character key names, 16,383-character value
    names, leading or trailing spaces, and names that look like paths (`a/b`, `..`). Expected:
    shown with U+2400, never trimmed; formats that can't express them (`.reg` header, `reg.exe`) are
-   disabled with a reason; exports skip and list them instead of silently writing a different
-   name. Task 2 (`CanFormat_NameWithNul_FalseForRegHeaderAndRegExe`) and Task 8
+   disabled with a reason, and so is copying a NUL-named path in any format (R133); exports skip
+   and list them instead of silently writing a different name. Task 2
+   (`CanFormat_NameWithNul_FalseForRegHeaderAndRegExe`) and Task 8
    (`Export_NulNamedValue_IsSkippedAndReported`).
 3. **Keys that change under the walk.** A key deleted, re-permissioned or unloaded between the
    listing and the open, during expand, Expand all, export or a watch. Expected: the row gets the
@@ -843,15 +844,17 @@ is a pure function and creates no hive.
     // Assert.Equal(16_383, values.Single().Name.Length);
 [Fact] public void ReadValues_NulNamedValue_ReturnsTheExactName()
 [Fact] public void ReadValues_HugeValue_ReadsOnlyThePreview()
-    // 1,048,576-byte REG_BINARY: Assert.Equal(1_048_576, v.DataLength); Assert.Equal(ValueEntry.PreviewLimit, v.Preview.Length);
+    // 1,040,000-byte REG_BINARY (R134): Assert.Equal(1_040_000, v.DataLength);
+    // Assert.Equal(ValueEntry.PreviewLimit, v.Preview.Length);
 [Fact] public void ReadValueData_ReturnsAllBytes()
-    // Assert.Equal(1_048_576, source.ReadValueData(key, "big", Bits64).Length);
+    // Assert.Equal(1_040_000, source.ReadValueData(key, "big", Bits64).Length);
 [Fact] public void QueryKey_ClassNameCountsAndVolatileFlag()
     // key created with class "HiveMindClass" and REG_OPTION_VOLATILE: Assert.Equal("HiveMindClass", d.ClassName); Assert.True(d.Flags.HasFlag(KeyAttributes.Volatile));
 [Fact] public void QueryKey_SymbolicLink_ReportsFlagAndTarget()
     // skips with "App hives refuse symbolic links on this Windows build" when REG_OPTION_CREATE_LINK fails
 [Fact] public void QueryKey_DeniedKey_ThrowsAccessDeniedWithNativeError5()
-    // DACL set to deny the current user KEY_READ through RegistryKey.SetAccessControl in the test
+    // hive written offline with offreg.dll, the key readable only through Everyone, queried under
+    // a copy of the process token with Everyone deny-only (R134)
 [Fact] public void QueryKey_DeletedKey_ThrowsNotFound()
 [Fact] public void EnumerateSubKeys_KeyDeletedBeforeFirstMoveNext_ThrowsNotFound()
 [Fact] public void GetSecuritySummary_OwnerAndAccess()
@@ -957,8 +960,8 @@ Expected: build error, `LiveSource` is not defined.
 - `KeySecurityReader` reads owner, group, DACL and label with `RegGetKeySecurity` (KEY_READ
   includes `READ_CONTROL`) into `RawSecurityDescriptor`, and computes `CurrentUserAccess` with
   `AuthzAccessCheck` against the process token opened with `TOKEN_QUERY` only: no duplication, no
-  impersonation, no opening the key for write. Owner names come from `SecurityIdentifier.Translate`
-  and fall back to the SID.
+  impersonation, no opening the key for write. Owner names come from `SecurityIdentifier.Translate`;
+  a name that can't be looked up is null (R134).
 - `LiveWatch` uses `RegNotifyChangeKeyValue` with `REG_NOTIFY_THREAD_AGNOSTIC`, an event and
   `ThreadPool.RegisterWaitForSingleObject`, re-arming after each signal.
 - `IndirectStringResolver.Resolve` expands environment variables in the path part, refuses it
@@ -1966,7 +1969,7 @@ path as), NAV-11 (command palette).
 [Fact] public void Palette_DisabledCommand_IsShownDisabled()
 ```
 
-The NUL-name test, `CopyPath_NulName_RegExeDisabled_WithReason`, is Task 16's: that task owns
+The NUL-name test, `CopyPath_NulName_EveryFormatDisabled_WithReason`, is Task 16's: that task owns
 `CanExecute` and `DisabledReason` (R127).
 
 - [ ] **Step 2: Run the tests to verify they fail**
@@ -2178,11 +2181,11 @@ UX-11 (settings UI logic), VIEW-06 (display options).
 [Fact] public void Tips_InspectorOnce_ThenShowTipsAgainResets()
 [Fact] public void Settings_DensityChange_AppliesAndJournals()
 [Fact] public void Execute_ToggleExpertMode_ChangesColumnsInEveryTab()
-[Fact] public async Task CopyPath_NulName_RegExeDisabled_WithReason()
-    // from Task 14 (R127); current key Contoso\"a\0b": CanExecute(CopyPathRegExe) and
-    // CanExecute(CopyPathRegHeader) false, CanExecute(CopyPathNative) true;
-    // DisabledReason(CopyPathRegExe) == EnUs.Get("CopyPath_NameHasNul");
-    // DisabledReason(CopyPathNative) is null
+[Fact] public async Task CopyPath_NulName_EveryFormatDisabled_WithReason()
+    // from Task 14 (R127, R133); current key Contoso\"a\0b": CanExecute is false for CopyPath
+    // and every CopyPath* format, CopyPathNative included (the clipboard ends text at a NUL);
+    // DisabledReason(CopyPathRegExe) == DisabledReason(CopyPathNative)
+    //     == EnUs.Get("CopyPath_NameHasNul")
 ```
 
 Notices, toasts and dialog text are compared with `EnUs.Get(key)`, never an English literal
@@ -2201,7 +2204,8 @@ Expected: build error, `ShellViewModel` is not defined.
 - The session saves on every tab, key or layout change, debounced by 1 s, and on close. With
   several windows or instances, the last save wins.
 - `ExecuteAsync` maps every `CommandId` to the ViewModel call; `CanExecute` is false for copy
-  formats `PathFormatter.CanFormat` rejects, and `DisabledReason` says why.
+  formats `PathFormatter.CanFormat` rejects, and for every copy format when a name in the path
+  holds a NUL (R133); `DisabledReason` says why.
 - `ShellViewModel`, `ExportViewModel` and `OnboardingViewModel` take every notice, toast and
   dialog string through `services.Localize` (R122).
 - Onboarding explains that history lives in an encrypted journal tied to the Windows profile

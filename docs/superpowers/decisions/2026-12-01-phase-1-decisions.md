@@ -591,6 +591,105 @@ rulings record the answers, in the order the questions were asked.
 - **Cost if wrong:** a key directly below HKU whose name ends in `_Classes` but isn't a user's
   classes hive would be marked as one; Windows gives that name only to those hives.
 
+### R132: Copy forms are paths, not shell arguments (Tasks 2 and 14)
+
+- **Decision:** the owner's review pass over Tasks 1 to 4 settles what the copy forms promise.
+  - The reg.exe form stays as Task 2 wrote it: the key path in double quotes, as reg.exe reads its
+    argument. It doesn't escape `%`, `$` or the backtick.
+  - The PowerShell form is the provider path for `-LiteralPath`. It doesn't escape the wildcard
+    characters `[`, `]`, `*` and `?`.
+  - Pasting trims surrounding whitespace (NAV-04), so a key name that ends in a space survives a
+    copy and a paste only in the quoted reg.exe form and the bracketed `.reg` header. A test pins
+    this.
+- **Why:** cmd.exe expands `%NAME%` inside double quotes and PowerShell expands `$name` inside
+  them, so no one quoting serves both shells. Escaping wildcards with backticks for `-Path` would
+  break the same text under `-LiteralPath`, which the parser also reads. Trimming is what makes a
+  path copied from a web page or a document work. This settles the `%` item Task 2 parked.
+- **Cost if wrong:** a rare key name with `%NAME%` or `$name` expands when pasted into a shell, and
+  reg.exe reports that the key isn't found; a shell-specific form can be added later. A name with
+  a trailing space, the kind used to hide a key next to a real one, pastes back without the space
+  from the unquoted forms.
+
+### R133: Nothing with a NUL goes to the clipboard (amends Task 16's test)
+
+- **Decision:** when a name in the current key's path holds a NUL, every Copy path command is
+  disabled, the native form included. `DisabledReason` is the `CopyPath_NameHasNul` string, which
+  says that a name in the path has a NUL character and the clipboard can't carry one. Task 16's
+  test becomes `CopyPath_NulName_EveryFormatDisabled_WithReason`. `PathFormatter` still
+  formats such a path in the native form (Task 2's test), for logs and the journal.
+- **Why:** the clipboard's text formats end at the first NUL, so a copied `HKLM\SOFTWARE\a<NUL>b`
+  would paste as `HKLM\SOFTWARE\a`, a different key. The plan's Review Focus forbids silently
+  writing a different name. Task 16's test had left the native form enabled.
+- **Cost if wrong:** the path of a NUL-named key can't be copied. The address bar shows it with
+  U+2400, and an export lists it.
+
+### R134: Task 5's test route, its measured limits and an owner with no name (Task 5)
+
+- **Decision:** the controller's inspection of Task 5 accepts four changes from the plan.
+  - The denied-key test writes its hive offline with `offreg.dll` from System32, in the test kit
+    only. The key grants Everyone read and the user nothing more, and the test queries it on a
+    thread that impersonates a copy of the process token with Everyone set to deny-only. It skips
+    only when System32 has no `offreg.dll`; both Windows CI legs ran it.
+  - The huge values in the tests are 1,040,000 bytes, because a loaded app hive refuses a value of
+    1 MiB or more. That is still about sixteen times the preview limit.
+  - `KeySecuritySummary.OwnerName` is null when the owner's SID can't be looked up, as Task 4's
+    contract says, rather than a copy of the SID. The details pane shows `OwnerSid` then.
+  - A watch's `changed` callback runs on a thread-pool thread and must not throw, because an
+    exception there ends the process. Task 13's `WatchCoordinator` only posts to the UI dispatcher
+    from it.
+- **Why:** a loaded app hive refuses `SetAccessControl`, and `RegLoadAppKey` refuses a hive that
+  holds a key its loader can't read, so the plan's route couldn't build the test. The token only
+  loses rights, only on the test's own thread: nothing is elevated and the live registry is never
+  touched (R120). `offreg.dll` stays on the forbidden-binaries list, so it can't ship.
+- **Cost if wrong:** a Windows image without `offreg.dll` would skip the denied-key and read-only
+  tests; the CI log names the skip, and the inspection of each later CI change reads it.
+
+### R135: Journal segment names stay unique and in order (Task 6)
+
+- **Decision:** a journal segment is a file whose name matches `^[0-9]{8}T[0-9]{6}Z\.hmj$`; other
+  files in the folder are ignored, and the newest segment is the ordinal maximum. A new segment's
+  stamp is the later of the current time, to the second, and the newest existing stamp plus one
+  second.
+- **Why:** two segments in the same second, from a crash and a quick restart or a roll right after
+  a recovery, would get the same name, and `JournalWriter.Create` never overwrites a file. A clock
+  set back would make the newest segment by name an old one.
+- **Cost if wrong:** a segment's name can run a few seconds ahead of the time it was created. Its
+  header holds the true time.
+
+### R136: A segment with a bad header chains to the one before it (Task 6)
+
+- **Decision:** when the newest segment's header is bad, the new segment chains to the last good
+  hash of the newest earlier segment that has one, or starts a fresh chain when there is none. The
+  damaged file is kept unchanged.
+- **Why:** the verifier reports an empty last good hash for a bad header, and `Create` rejects a
+  hash that isn't 32 bytes. Without this, a crash while a segment was being created would stop the
+  journal from opening again, and every later audit record would be lost.
+- **Cost if wrong:** none known. A reader sees the chain skip the damaged segment, which is kept
+  for inspection.
+
+### R137: The per-user journal retries a failed write once (Task 6)
+
+- **Decision:** `UserJournal.Record` holds its own lock. On an `IOException` from `Append`, it
+  reopens the newest segment the way `Open` does, rolling to a new segment when the old one fails
+  verification, and appends once more. An exception from the reopen or the retry reaches the
+  caller, and the next `Record` reopens before it appends. The seam the tests use to inject the
+  fault is internal.
+- **Why:** a transient disk fault shouldn't lose an audit record or leave the journal unusable
+  for the rest of the session. A record cut short on disk is the case a full disk leaves, and the
+  recovery path for it already exists.
+- **Cost if wrong:** the retry is at-least-once. When a fault strikes after the bytes landed, the
+  record appears twice in the journal, which is better than an audit record lost.
+
+### R138: The data root's checks are exact (Task 6)
+
+- **Decision:** the SID pattern is anchored with `\A` and `\z`, because `$` in .NET also matches
+  before a final newline. The portable folder's write probe opens `.write-test` with
+  `FileMode.Create` and `FileOptions.DeleteOnClose`.
+- **Why:** a SID that ends in a newline would otherwise pass and become part of a folder name. A
+  probe file left by a crash would otherwise make the folder look unwritable and force the
+  fallback.
+- **Cost if wrong:** none known.
+
 ## Planning questions
 
 The M1 plan asked the owner five questions: encrypted exports, the portable layout, the menu bar,
@@ -635,3 +734,10 @@ R115). The owner chose how M1 is executed on 2026-12-02 (R116).
 - Task 4, key model, source contract and path classification: done, CI green. `KeyFlags` became
   `KeyAttributes`, and the inspection marked a user's classes below HKU (R131).
 - Before Task 5: R130.
+- Review pass over Tasks 1 to 4, at the owner's request: no logic errors found. R132 settles
+  the copy forms, including the `%` item Task 2 parked, and R133 keeps NUL off the clipboard.
+  Two tests were added: path-like key names and a trailing space through copy and paste.
+- Task 5, LiveSource over the native registry APIs: done, CI green, after a first run stopped at
+  the usage limit and a second run adopted its work. The inspection found no defects. R134
+  records the test route, the app-hive limits the task measured and two contract points.
+- Before Task 6: R135 to R138.
