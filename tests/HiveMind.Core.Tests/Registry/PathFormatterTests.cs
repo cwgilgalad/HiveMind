@@ -70,6 +70,17 @@ public sealed class PathFormatterTests
         }
     }
 
+    // R132: pasting trims surrounding whitespace, so a name that ends in a space survives a copy and
+    // a paste only in the quoted reg.exe form and the bracketed .reg header.
+    [Fact]
+    public void FormatThenParse_TrailingSpace_SurvivesOnlyTheQuotedForms()
+    {
+        var p = Contoso.Child("Run ");
+        Assert.Equal(p, PathParser.Parse(PathFormatter.Format(p, PathFormat.RegExe))!.Key);
+        Assert.Equal(p, PathParser.Parse(PathFormatter.Format(p, PathFormat.RegHeader))!.Key);
+        Assert.Equal(Contoso.Child("Run"), PathParser.Parse(PathFormatter.Format(p, PathFormat.Abbreviated))!.Key);
+    }
+
     [Theory]
     [InlineData(PathFormat.Abbreviated)]
     [InlineData(PathFormat.Full)]

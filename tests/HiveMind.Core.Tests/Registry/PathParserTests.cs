@@ -78,6 +78,13 @@ public sealed class PathParserTests
     [InlineData(@"HKEY_LOCAL_MACHINE:\SOFTWARE")]
     public void Parse_NotARegistryPath_ReturnsNull(string text) => Assert.Null(PathParser.Parse(text));
 
+    // A slash, "." and ".." are ordinary characters in a key name, never steps in a path.
+    [Fact]
+    public void Parse_PathLikeNames_AreKeptAsNames() =>
+        Assert.Equal(
+            RegistryPath.Create(RootKey.LocalMachine, ["SOFTWARE", "a/b", "..", "."]),
+            PathParser.Parse(@"HKLM\SOFTWARE\a/b\..\.")!.Key);
+
     [Fact]
     public void Parse_SegmentOver255_ReturnsNull() =>
         Assert.Null(PathParser.Parse(@"HKLM\" + new string('x', 256)));
