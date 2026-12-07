@@ -1194,7 +1194,7 @@ git commit -m "feat(core): add the data root and the per-user journal with a fau
   - `internal static class AtomicFile { void WriteAllText(string path, string text); }` (write
     `<path>.tmp`, flush to disk, `File.Move(tmp, path, overwrite: true)`).
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```csharp
 [Fact] public void Load_NoFile_ReturnsDefaults()
@@ -1260,12 +1260,12 @@ public void Favorites_HotkeyOutOfRange_Rejected(int hotkey)
 `audit` is a `RecordingAuditSink` (in `tests/HiveMind.Testing`) that keeps `(JournalAction Action,
 JournalBody Body)` pairs in `Records`.
 
-- [ ] **Step 2: Run the tests to verify they fail**
+- [x] **Step 2: Run the tests to verify they fail**
 
 Run: `dotnet test tests/HiveMind.Core.Tests -c Release --filter "FullyQualifiedName~Storage"`
 Expected: build error, `SettingsStore` is not defined.
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 All three stores use `JsonStore<T>`: System.Text.Json with the `StorageJsonContext` source
 generator, enums as strings, unknown properties ignored, an unknown `SchemaVersion` or an invalid
@@ -1275,12 +1275,12 @@ and `LastLoadProblem` says what was wrong, in words a user can act on. Files are
 or corrupt `settings.json` gives the `HiveMindSettings.Default` instance itself, so
 `Load_CorruptFile_KeepsCopyAndReturnsDefaults` holds under record equality.
 
-- [ ] **Step 4: Run the tests to verify they pass**
+- [x] **Step 4: Run the tests to verify they pass**
 
 Run: `dotnet test tests/HiveMind.Core.Tests -c Release --filter "FullyQualifiedName~Storage"`
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/HiveMind.Core/Storage tests/HiveMind.Core.Tests/Storage tests/HiveMind.Testing
