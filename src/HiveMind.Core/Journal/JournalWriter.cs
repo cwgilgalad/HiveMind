@@ -12,7 +12,11 @@ namespace HiveMind.Core.Journal;
 public sealed class JournalWriter : IDisposable
 {
     private readonly Lock _gate = new();
-    private readonly FileStream _stream;
+    private readonly Stream _stream;
+
+    // The stream the writer was given. It's the same as _stream unless the tests' seam wrapped it, and
+    // the writer disposes it either way (R137).
+    private readonly Stream _ownedStream;
     private readonly RecordCipher _cipher;
     private readonly TimeProvider _timeProvider;
     private ulong _lastSequence;
@@ -20,9 +24,11 @@ public sealed class JournalWriter : IDisposable
     private bool _faulted;
     private bool _disposed;
 
-    private JournalWriter(FileStream stream, RecordCipher cipher, TimeProvider timeProvider, ulong lastSequence, byte[] lastHash)
+    // wrapStream, when given, wraps the stream before the writer uses it: the tests' seam (R137).
+    private JournalWriter(Stream stream, Func<Stream, Stream>? wrapStream, RecordCipher cipher, TimeProvider timeProvider, ulong lastSequence, byte[] lastHash)
     {
-        _stream = stream;
+        _ownedStream = stream;
+        _stream = wrapStream is null ? stream : wrapStream(stream);
         _cipher = cipher;
         _timeProvider = timeProvider;
         _lastSequence = lastSequence;
@@ -42,18 +48,22 @@ public sealed class JournalWriter : IDisposable
     /// null and not 32 bytes.
     /// </exception>
     /// <exception cref="IOException">The file already exists, or can't be created or written.</exception>
-    public static JournalWriter Create(string segmentPath, ReadOnlySpan<byte> journalKey, byte[]? previousSegmentHash = null, TimeProvider? timeProvider = null)
+    public static JournalWriter Create(string segmentPath, ReadOnlySpan<byte> journalKey, byte[]? previousSegmentHash = null, TimeProvider? timeProvider = null) =>
+        Create(segmentPath, journalKey, previousSegmentHash, timeProvider, wrapStream: null);
+
+    /// <summary>
+    /// <see cref="Create(string, ReadOnlySpan{byte}, byte[], TimeProvider)"/>, with the file stream
+    /// passed through <paramref name="wrapStream"/> before anything is written: the seam the per-user
+    /// journal's fault tests use (R137).
+    /// </summary>
+    internal static JournalWriter Create(string segmentPath, ReadOnlySpan<byte> journalKey, byte[]? previousSegmentHash, TimeProvider? timeProvider, Func<Stream, Stream>? wrapStream)
     {
         ArgumentException.ThrowIfNullOrEmpty(segmentPath);
-        if (previousSegmentHash is not null && previousSegmentHash.Length != JournalFormat.HashSize)
-        {
-            throw new ArgumentException($"A previous-segment hash is exactly {JournalFormat.HashSize} bytes, not {previousSegmentHash.Length}.", nameof(previousSegmentHash));
-        }
-
-        var previous = previousSegmentHash is null ? new byte[JournalFormat.HashSize] : (byte[])previousSegmentHash.Clone();
+        var previous = CopyPreviousSegmentHash(previousSegmentHash);
         var clock = timeProvider ?? TimeProvider.System;
         var cipher = new RecordCipher(journalKey);
         FileStream? stream = null;
+        JournalWriter? writer = null;
         try
         {
             var fullPath = Path.GetFullPath(segmentPath);
@@ -65,14 +75,54 @@ public sealed class JournalWriter : IDisposable
 
             // CreateNew: overwriting a segment would destroy audit history.
             stream = new FileStream(fullPath, FileMode.CreateNew, FileAccess.Write, FileShare.Read, bufferSize: 0);
-            stream.Write(JournalFormat.EncodeHeader(Guid.NewGuid(), previous, clock.GetUtcNow().UtcTicks));
-            stream.Flush(flushToDisk: true);
-            return new JournalWriter(stream, cipher, clock, 0, previous);
+            writer = new JournalWriter(stream, wrapStream, cipher, clock, 0, previous);
+            writer.WriteHeader();
+            return writer;
         }
         catch
         {
-            stream?.Dispose();
-            cipher.Dispose();
+            if (writer is not null)
+            {
+                writer.Dispose();
+            }
+            else
+            {
+                stream?.Dispose();
+                cipher.Dispose();
+            }
+
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// Starts a segment on a stream the caller supplies, which the writer then owns: the seam the
+    /// faulted-writer tests use, since a file can't be made to fail on demand (R107).
+    /// </summary>
+    internal static JournalWriter CreateOnStream(Stream stream, ReadOnlySpan<byte> journalKey, byte[]? previousSegmentHash = null, TimeProvider? timeProvider = null)
+    {
+        ArgumentNullException.ThrowIfNull(stream);
+        var previous = CopyPreviousSegmentHash(previousSegmentHash);
+        var clock = timeProvider ?? TimeProvider.System;
+        var cipher = new RecordCipher(journalKey);
+        JournalWriter? writer = null;
+        try
+        {
+            writer = new JournalWriter(stream, wrapStream: null, cipher, clock, 0, previous);
+            writer.WriteHeader();
+            return writer;
+        }
+        catch
+        {
+            if (writer is not null)
+            {
+                writer.Dispose();
+            }
+            else
+            {
+                cipher.Dispose();
+            }
+
             throw;
         }
     }
@@ -90,7 +140,15 @@ public sealed class JournalWriter : IDisposable
     /// is left as it is, and <see cref="JournalCorruptException.LastGoodSequence"/> names the last valid record.
     /// </exception>
     /// <exception cref="IOException">The file doesn't exist, or can't be opened or read.</exception>
-    public static JournalWriter OpenForAppend(string segmentPath, ReadOnlySpan<byte> journalKey, TimeProvider? timeProvider = null)
+    public static JournalWriter OpenForAppend(string segmentPath, ReadOnlySpan<byte> journalKey, TimeProvider? timeProvider = null) =>
+        OpenForAppend(segmentPath, journalKey, timeProvider, wrapStream: null);
+
+    /// <summary>
+    /// <see cref="OpenForAppend(string, ReadOnlySpan{byte}, TimeProvider)"/>, with the file stream
+    /// passed through <paramref name="wrapStream"/> once the segment is verified: the seam the
+    /// per-user journal's fault tests use (R137).
+    /// </summary>
+    internal static JournalWriter OpenForAppend(string segmentPath, ReadOnlySpan<byte> journalKey, TimeProvider? timeProvider, Func<Stream, Stream>? wrapStream)
     {
         ArgumentException.ThrowIfNullOrEmpty(segmentPath);
         var clock = timeProvider ?? TimeProvider.System;
@@ -109,7 +167,7 @@ public sealed class JournalWriter : IDisposable
             }
 
             stream.Seek(0, SeekOrigin.End);
-            return new JournalWriter(stream, cipher, clock, verification.RecordCount, verification.LastGoodHash);
+            return new JournalWriter(stream, wrapStream, cipher, clock, verification.RecordCount, verification.LastGoodHash);
         }
         catch
         {
@@ -168,7 +226,7 @@ public sealed class JournalWriter : IDisposable
                 try
                 {
                     _stream.Write(bytes);
-                    _stream.Flush(flushToDisk: true);
+                    FlushThrough(_stream);
                 }
                 catch
                 {
@@ -189,6 +247,39 @@ public sealed class JournalWriter : IDisposable
         }
     }
 
+    // Validates and copies the previous segment's hash; null means 32 zero bytes.
+    private static byte[] CopyPreviousSegmentHash(byte[]? previousSegmentHash)
+    {
+        if (previousSegmentHash is not null && previousSegmentHash.Length != JournalFormat.HashSize)
+        {
+            throw new ArgumentException($"A previous-segment hash is exactly {JournalFormat.HashSize} bytes, not {previousSegmentHash.Length}.", nameof(previousSegmentHash));
+        }
+
+        return previousSegmentHash is null ? new byte[JournalFormat.HashSize] : (byte[])previousSegmentHash.Clone();
+    }
+
+    // Writes a new segment's header and flushes it. For a new segment the last hash is the previous
+    // segment's hash.
+    private void WriteHeader()
+    {
+        _stream.Write(JournalFormat.EncodeHeader(Guid.NewGuid(), _lastHash, _timeProvider.GetUtcNow().UtcTicks));
+        FlushThrough(_stream);
+    }
+
+    // A file is flushed through to the disk. Any other stream, which only the tests' seam supplies
+    // (R107), is flushed the ordinary way.
+    private static void FlushThrough(Stream stream)
+    {
+        if (stream is FileStream file)
+        {
+            file.Flush(flushToDisk: true);
+        }
+        else
+        {
+            stream.Flush();
+        }
+    }
+
     /// <summary>Closes the segment and releases the key. Any later <see cref="Append"/> throws <see cref="ObjectDisposedException"/>.</summary>
     public void Dispose()
     {
@@ -202,6 +293,7 @@ public sealed class JournalWriter : IDisposable
             _disposed = true;
             _cipher.Dispose();
             _stream.Dispose();
+            _ownedStream.Dispose();
         }
     }
 }

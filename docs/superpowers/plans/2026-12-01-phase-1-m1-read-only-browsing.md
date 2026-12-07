@@ -1030,7 +1030,7 @@ git commit -m "feat(interop): read the live registry through native APIs, read-o
     null)`; its `_stream` field becomes `Stream`, and the flush calls `Flush(flushToDisk: true)` only
     when the stream is a `FileStream` (`Flush()` otherwise).
 
-- [ ] **Step 1: Write the failing faulted-writer tests (R36 / OR13)**
+- [x] **Step 1: Write the failing faulted-writer tests (R36 / OR13)**
 
 ```csharp
 [Fact] public void Append_AfterWriteFault_ThrowsInvalidOperationUntilReopened()
@@ -1069,7 +1069,7 @@ git commit -m "feat(interop): read the live registry through native APIs, read-o
 header size; it doesn't read the internal `JournalFormat.HeaderSize` (R127). The
 `InternalsVisibleTo` above is for `CreateOnStream` (R107).
 
-- [ ] **Step 2: Write the failing data-root and user-journal tests**
+- [x] **Step 2: Write the failing data-root and user-journal tests**
 
 ```csharp
 const string Sid = "S-1-5-21-1000-1000-1000-1001";
@@ -1114,12 +1114,12 @@ public void Resolve_MarkerButFolderNotWritable_FallsBackToLocalAppData()
 [Fact] public void Record_AfterDiskFault_ReopensOnceThenRecords()
 ```
 
-- [ ] **Step 3: Run the tests to verify they fail**
+- [x] **Step 3: Run the tests to verify they fail**
 
 Run: `dotnet test tests/HiveMind.Core.Tests -c Release --filter "FullyQualifiedName~JournalWriterFault|FullyQualifiedName~DataRoot|FullyQualifiedName~UserJournal"`
 Expected: build error, `CreateOnStream` is not defined.
 
-- [ ] **Step 4: Implement**
+- [x] **Step 4: Implement**
 
 - `DataRoot.Resolve` validates the SID with `^S-1-[0-9]+(-[0-9]+)+$`, creates the portable folder,
   and proves it is writable by creating and deleting `.write-test`; any `IOException` or
@@ -1132,12 +1132,12 @@ Expected: build error, `CreateOnStream` is not defined.
   `OpenForAppend` and retries; a second failure propagates to the caller.
 - `Record` skips `JournalAction.Navigation` and `JournalAction.Search` unless `VerboseAudit` is true.
 
-- [ ] **Step 5: Run the tests to verify they pass**
+- [x] **Step 5: Run the tests to verify they pass**
 
 Run: `dotnet test tests/HiveMind.Core.Tests -c Release`
 Expected: PASS, including every Phase 0 journal test unchanged.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add src/HiveMind.Core tests/HiveMind.Core.Tests

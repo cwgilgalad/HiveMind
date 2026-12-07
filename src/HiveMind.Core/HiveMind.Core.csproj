@@ -4,4 +4,9 @@
     <TargetFramework>net10.0</TargetFramework>
   </PropertyGroup>
 
+  <ItemGroup>
+    <!-- The journal's stream seam and its fault tests (R107, R137). -->
+    <InternalsVisibleTo Include="HiveMind.Core.Tests" />
+  </ItemGroup>
+
 </Project>
