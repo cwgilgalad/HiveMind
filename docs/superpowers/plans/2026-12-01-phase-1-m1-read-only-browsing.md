@@ -1019,7 +1019,9 @@ git commit -m "feat(interop): read the live registry through native APIs, read-o
   - `public sealed class UserJournal : IAuditSink, IDisposable` with
     `static UserJournal Open(string journalDirectory, ReadOnlySpan<byte> journalKey, string actorSid,
     bool elevated, TimeProvider? timeProvider = null)`, `bool VerboseAudit { get; set; }`,
-    `JournalProblem? RecoveredFrom { get; }`, `string CurrentSegmentPath { get; }`.
+    `JournalProblem? RecoveredFrom { get; }`, `string CurrentSegmentPath { get; }`. `Open` throws
+    `public sealed class JournalInUseException : IOException`, with `string JournalDirectory`,
+    while another journal holds the folder (R139).
   - `public static class AuditKinds` with the `JournalBody.Kind` strings M1 writes:
     `ExportRegFile = "export.reg"`, `ExportCsv = "export.csv"`, `ExportJson = "export.json"`,
     `ExportFavorites = "export.favorites"`, `ExportRecoveryKey = "export.recovery-key"`,
@@ -1130,6 +1132,8 @@ Expected: build error, `CreateOnStream` is not defined.
   verification or passes 64 MiB. It never repairs or
   deletes a damaged segment. On an `IOException` from `Append` it reopens once with
   `OpenForAppend` and retries; a second failure propagates to the caller.
+- While it is open, `UserJournal` holds `journal.lock` in its folder, opened for writing and
+  shared for reading only; a second `Open` on the folder throws `JournalInUseException` (R139).
 - `Record` skips `JournalAction.Navigation` and `JournalAction.Search` unless `VerboseAudit` is true.
 
 - [x] **Step 5: Run the tests to verify they pass**
@@ -2256,7 +2260,9 @@ VIEW-06 (status bar, font, density); the views for Tasks 10 to 16.
   - `internal static class AppServices { static ShellServices Create(Window window, string
     appDirectory); }`. Layout under the data root: `master.key`, `journal\`, `settings.json`,
     `favorites.json`, `session.json`. It passes `<dataRoot>\journal` to `UserJournal.Open`, which
-    writes its segments directly there (R127). `Localize` is the `.resw` loader
+    writes its segments directly there (R127). It opens the journal before it reads or writes a
+    store; when `Open` throws `JournalInUseException`, the app shows the localized message
+    "HiveMind is already open for this account." and exits (R139). `Localize` is the `.resw` loader
     (`Microsoft.Windows.ApplicationModel.Resources.ResourceLoader.GetString`; R122).
   - `WinUiDispatcher(DispatcherQueue queue) : IUiDispatcher`, `WinUiClipboard : IClipboard`,
     `WinUiFileDialogs(Window window) : IFileDialogs`, `InAppNotifications : INotificationService`.
@@ -2269,7 +2275,8 @@ VIEW-06 (status bar, font, density); the views for Tasks 10 to 16.
     `AddressBox`, `NavigationPane`, `RegistryTree`, `ValueList`, `ValueFilter`, `InspectorPane`,
     `InspectorToggle`, `StatusBar`, `NoticeArea`.
   - Test helper `AppSession` with `static AppSession Start(params string[] args)`, `Window`,
-    `Automation`, `AppSession Restart()` and `Dispose()`. Once per test run it copies
+    `Automation`, `AppSession Restart()` and `Dispose()`; `Restart` waits for the old process to
+    exit before it starts the new one (R139). Once per test run it copies
     `HIVEMIND_PUBLISH_DIR` into a temp folder and adds a `HiveMind.portable` marker to the copy, so
     settings, session and journal stay in the copy. It never writes into `HIVEMIND_PUBLISH_DIR`
     (CI's "app left its folder alone" check, R57), and it deletes the copy when the run ends.

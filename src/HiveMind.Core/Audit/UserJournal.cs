@@ -17,6 +17,11 @@ namespace HiveMind.Core.Audit;
 /// verification or passes 64 MiB, and it never repairs or deletes a damaged segment.
 /// </para>
 /// <para>
+/// While it is open the journal holds <c>journal.lock</c> in the folder, so a second journal on the
+/// same folder, such as a second HiveMind for the same user, throws
+/// <see cref="JournalInUseException"/> instead of writing beside it (R139).
+/// </para>
+/// <para>
 /// A failed write is retried once on a reopened segment (R137). The retry is at-least-once: a fault
 /// after the bytes landed can leave a record twice, which is better than losing it.
 /// </para>
@@ -29,6 +34,12 @@ public sealed partial class UserJournal : IAuditSink, IDisposable
     private const string StampFormat = "yyyyMMdd'T'HHmmss'Z'";
     private const string SegmentExtension = ".hmj";
 
+    // Held open while the journal is, so only one journal writes to the folder (R139).
+    private const string LockFileName = "journal.lock";
+
+    // ERROR_SHARING_VIOLATION as an HRESULT: another process has the lock file open.
+    private const int SharingViolation = unchecked((int)0x8007_0020);
+
     private readonly Lock _gate = new();
     private readonly string _directory;
     private readonly byte[] _key;
@@ -36,6 +47,7 @@ public sealed partial class UserJournal : IAuditSink, IDisposable
     private readonly bool _elevated;
     private readonly TimeProvider _clock;
     private readonly Func<Stream, Stream>? _wrapStream;
+    private FileStream? _folderLock;
     private JournalWriter? _writer;
     private string _segmentPath = "";
     private long _segmentLength;
@@ -100,6 +112,9 @@ public sealed partial class UserJournal : IAuditSink, IDisposable
     /// <param name="elevated">Whether the process runs elevated.</param>
     /// <param name="timeProvider">The clock for timestamps and names; null means <see cref="TimeProvider.System"/>.</param>
     /// <exception cref="ArgumentException">A string is null or empty, or <paramref name="journalKey"/> is not 32 bytes.</exception>
+    /// <exception cref="JournalInUseException">
+    /// Another journal holds the folder, most likely a second HiveMind for the same user (R139).
+    /// </exception>
     /// <exception cref="IOException">The folder or a segment can't be created, opened or read.</exception>
     /// <exception cref="UnauthorizedAccessException">The folder or a segment can't be accessed.</exception>
     public static UserJournal Open(string journalDirectory, ReadOnlySpan<byte> journalKey, string actorSid, bool elevated, TimeProvider? timeProvider = null) =>
@@ -119,6 +134,7 @@ public sealed partial class UserJournal : IAuditSink, IDisposable
         try
         {
             Directory.CreateDirectory(directory);
+            journal._folderLock = LockFolder(directory);
             lock (journal._gate)
             {
                 journal.OpenNewestSegment();
@@ -203,7 +219,25 @@ public sealed partial class UserJournal : IAuditSink, IDisposable
             _disposed = true;
             _writer?.Dispose();
             _writer = null;
+            _folderLock?.Dispose();
+            _folderLock = null;
             CryptographicOperations.ZeroMemory(_key);
+        }
+    }
+
+    // Claims the folder for this journal. The lock file is opened for writing and shared for reading
+    // only, the way the segments are, so a second journal on the folder fails here instead of racing
+    // this one for the newest segment. The file stays when the journal closes; only the open handle
+    // is the lock, so a crash leaves nothing behind that blocks the next start (R139).
+    private static FileStream LockFolder(string directory)
+    {
+        try
+        {
+            return new FileStream(Path.Combine(directory, LockFileName), FileMode.OpenOrCreate, FileAccess.Write, FileShare.Read, bufferSize: 0);
+        }
+        catch (IOException ex) when (ex.HResult == SharingViolation)
+        {
+            throw new JournalInUseException($"Another HiveMind is already using the journal in '{directory}'.", directory, ex);
         }
     }
 

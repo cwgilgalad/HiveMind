@@ -75,7 +75,7 @@ public sealed class UserJournalTests
             journal.Record(JournalAction.Configuration, Body(AuditKinds.SettingChanged));
         }
 
-        Assert.Single(Directory.GetFiles(dir.Path));
+        Assert.Single(Directory.GetFiles(dir.Path, "*.hmj"));
         var v = JournalVerifier.Verify(path);
         Assert.True(v.IsIntact);
         Assert.Equal(2ul, v.RecordCount);
@@ -220,6 +220,27 @@ public sealed class UserJournalTests
         Assert.Equal(5ul, verification.RecordCount);
         Assert.Equal(verification.LastGoodHash, JournalReader.ReadHeader(journal.CurrentSegmentPath).PreviousSegmentHash);
         Assert.Equal(AuditKinds.ExportCsv, Kind(Assert.Single(JournalReader.ReadRecords(journal.CurrentSegmentPath))));
+    }
+
+    [Fact]
+    public void Open_WhileAnotherJournalHoldsTheFolder_ThrowsJournalInUse()
+    {
+        // A second HiveMind for the same user must not write beside the first (R139). Windows share
+        // modes make the lock; on other systems .NET's file locks are advisory and shared here.
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Windows only");
+        using var dir = new TempDirectory();
+        using (var first = UserJournal.Open(dir.Path, Key, Sid, elevated: false))
+        {
+            var ex = Assert.Throws<JournalInUseException>(() => UserJournal.Open(dir.Path, Key, Sid, elevated: false));
+            Assert.Equal(Path.GetFullPath(dir.Path), ex.JournalDirectory);
+            Assert.Single(Directory.GetFiles(dir.Path, "*.hmj"));
+            first.Record(JournalAction.Configuration, Body(AuditKinds.SettingChanged));
+        }
+
+        // Closing the first journal frees the folder; the lock file it leaves doesn't block.
+        using var again = UserJournal.Open(dir.Path, Key, Sid, elevated: false);
+        again.Record(JournalAction.Configuration, Body(AuditKinds.SettingChanged));
+        Assert.Equal(2ul, JournalVerifier.Verify(Assert.Single(Directory.GetFiles(dir.Path, "*.hmj"))).RecordCount);
     }
 
     [Fact]

@@ -690,6 +690,25 @@ rulings record the answers, in the order the questions were asked.
   fallback.
 - **Cost if wrong:** none known.
 
+### R139: One journal writer per folder (Tasks 6 and 17)
+
+- **Decision:** `UserJournal` holds `journal.lock` in its folder for as long as it is open,
+  opened for writing and shared for reading only, as the segments are. A second
+  `UserJournal.Open` on the folder throws `JournalInUseException`, an `IOException`. AppServices
+  (Task 17) opens the journal before it reads or writes settings, favorites or the session; when
+  the journal is in use, the app says "HiveMind is already open for this account." and exits.
+  The UI tests' `AppSession.Restart` waits for the old process to exit before it starts the new
+  one.
+- **Why:** a second HiveMind for the same user, from a double-click or a second shortcut, would
+  otherwise fail with a bare sharing error. When the newest segment had passed 64 MiB or was
+  damaged, it would instead start a segment of its own, and the copy already running would find
+  its own writes refused. A typed error lets the app give a plain message. The open handle is the
+  lock, not the file, so a crash leaves nothing behind that blocks the next start.
+- **Cost if wrong:** a second launch shows a message instead of bringing the first window
+  forward. Handing the first window the second launch's path can come later without changing the
+  journal. Outside Windows the lock is advisory and doesn't hold, and HiveMind runs only on
+  Windows.
+
 ## Planning questions
 
 The M1 plan asked the owner five questions: encrypted exports, the portable layout, the menu bar,
@@ -741,3 +760,6 @@ R115). The owner chose how M1 is executed on 2026-12-02 (R116).
   the usage limit and a second run adopted its work. The inspection found no defects. R134
   records the test route, the app-hive limits the task measured and two contract points.
 - Before Task 6: R135 to R138.
+- Task 6, data root and the per-user journal: done, CI green. The inspection added a lock on
+  the journal folder, so a second HiveMind for the same user gets a plain message instead of a
+  sharing error (R139).
