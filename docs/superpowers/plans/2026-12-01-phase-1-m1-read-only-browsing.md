@@ -825,7 +825,7 @@ git commit -m "feat(core): add the registry source contract, locked hives and WO
     `string? Resolve(string indirectString)` and
     `static bool IsAllowedResourcePath(string expandedPath)`.
 
-- [ ] **Step 1: Write the failing LiveSource tests**
+- [x] **Step 1: Write the failing LiveSource tests**
 
 Each test starts with `Assert.SkipUnless(OperatingSystem.IsWindows(), "Windows only")`, creates a
 `TempHive`, populates it with `RegistryKey` or `NulNames`, and maps it to `RootKey.LocalMachine`
@@ -874,7 +874,7 @@ is a pure function and creates no hive.
 Write each test body with the assertion shown in its comment; the comments here are the
 assertions, not optional notes.
 
-- [ ] **Step 2: Write the failing resolver and policy tests**
+- [x] **Step 2: Write the failing resolver and policy tests**
 
 ```csharp
 [Theory]
@@ -925,12 +925,12 @@ In `tests/HiveMind.Policy.Tests/M1PolicyTests.cs`:
 M2 replaces `Interop_DeclaresNoRegistryWriteApi` with its architecture test (only the change engine
 and the broker reference write declarations).
 
-- [ ] **Step 3: Run the tests to verify they fail**
+- [x] **Step 3: Run the tests to verify they fail**
 
 Run: `dotnet test tests/HiveMind.Interop.Tests -c Release --filter "FullyQualifiedName~Registry"`
 Expected: build error, `LiveSource` is not defined.
 
-- [ ] **Step 4: Implement LiveSource and its helpers**
+- [x] **Step 4: Implement LiveSource and its helpers**
 
 - Opening (R130): when no name in the path holds a NUL, one `RegOpenKeyEx` call opens the whole path
   below the root handle (a predefined root or a `ForRoots` handle) with `AccessMask(bitness)`:
@@ -967,13 +967,13 @@ Expected: build error, `LiveSource` is not defined.
   `@{PackageFullName?ms-resource://...}` strings, which never name a file.
 - Protected paths are refused before any native call (spec 8.4).
 
-- [ ] **Step 5: Run the tests to verify they pass**
+- [x] **Step 5: Run the tests to verify they pass**
 
 Run: `dotnet test tests/HiveMind.Interop.Tests -c Release --filter "FullyQualifiedName~Registry"` and
 `dotnet test tests/HiveMind.Policy.Tests -c Release --filter "FullyQualifiedName~M1Policy"`
 Expected: PASS (the link test may report SKIP with its reason).
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add src/HiveMind.Interop tests/HiveMind.TestKit/NulNames.cs tests/HiveMind.Interop.Tests/Registry tests/HiveMind.Policy.Tests/M1PolicyTests.cs
