@@ -709,6 +709,71 @@ rulings record the answers, in the order the questions were asked.
   journal. Outside Windows the lock is advisory and doesn't hold, and HiveMind runs only on
   Windows.
 
+### R140: Settings changes are journaled against the last saved state (Task 7)
+
+- **Decision:** `SettingsStore.Save` compares with the settings the store last loaded or saved,
+  loading first when it hasn't, and writes one `settings.changed` record for each property that
+  changed, with the old and new values. Enums are written by name, booleans as `true` or `false`
+  and numbers in the invariant culture. The tips already shown and the value-column widths are
+  saved but not journaled.
+- **Why:** a diff against the defaults would journal settings the user never touched. Column
+  widths change on every drag and tips on every dismissal, and a record for each would bury the
+  changes an auditor looks for.
+- **Cost if wrong:** an auditor can't see when a column was resized or a tip dismissed. Neither
+  changes what HiveMind does to the registry.
+
+### R141: A damaged settings file never stops HiveMind from starting (Task 7)
+
+- **Decision:** a store file is damaged when it isn't JSON, has an unknown `SchemaVersion`, names
+  an enum value that doesn't exist, or has a null where the type allows none. The file is renamed
+  to `<name>.corrupt-<UTC stamp>`, with `-2`, `-3` and so on when that name is taken, and the
+  store returns its defaults. `Load` never throws for a damaged or unreadable file; when the
+  rename fails too, `LastLoadProblem` says so. `Save` creates the data folder when it is missing
+  and writes through a `.tmp` file that is flushed to disk before it replaces the original.
+- **Why:** a hand edit or a crash mid-write must not lock the user out of the app, and a kept
+  copy lets them recover what they had. Two damaged loads in one second would otherwise collide
+  on the copy's name.
+- **Cost if wrong:** when the rename fails, the next save replaces the damaged file, and what it
+  held is gone.
+
+### R142: Favorites are checked on save, and an imported file is not trusted (Task 7)
+
+- **Decision:** `FavoritesStore.Save` rejects a hotkey outside 1 to 9, a hotkey used twice, an
+  empty or repeated id, and an empty name or path. `favorites.json` and the export file share one
+  format. `ImportJson` throws `FormatException` for a file that isn't a favorites export, and
+  otherwise returns a list `Save` accepts: it skips entries whose path doesn't parse, stores each
+  path in its full form, clears a hotkey that is out of range or already taken, names an unnamed
+  favorite after its key and gives a missing or repeated id a new one.
+- **Why:** an import comes from outside HiveMind. One bad entry shouldn't cost the rest, and a
+  list that `Save` would reject would leave the favorites pane unable to save.
+- **Cost if wrong:** an imported favorite can lose its hotkey without a word. The pane shows the
+  favorite, and the user can set the hotkey again.
+
+### R143: The saved session is kept small and in range (Task 7)
+
+- **Decision:** the path history is stored most recent first and capped at 50 entries on save
+  and again on load. `SessionStore.Load` drops a tab whose path doesn't parse and moves the active
+  tab back into range.
+- **Why:** the address bar keeps 50 paths (Task 13), and a hand-edited `session.json` shouldn't
+  restore a tab that can't open or point the active tab past the end of the list.
+- **Cost if wrong:** a tab with a path that doesn't parse is lost from the restored session
+  without a notice.
+
+### R144: Tasks 1 to 6 reach main before M1 ends (owner request)
+
+- **Decision:** on 2026-12-07 the owner asked for every branch to be merged. Every other branch was
+  already in `main`, so the only merge was the M1 branch, carrying Tasks 1 to 6. It went through
+  a pull request with a merge commit after `linux-tests`, `windows` and `windows-arm64-tests`
+  passed, as R81 did for Phase 0. M1 goes on from the same branch, fast-forwarded to the merge,
+  and the rest of the milestone reaches `main` by a second pull request after the whole-branch
+  review. That review still starts where the branch began, so it covers all 22 tasks. Branches
+  already merged stay on GitHub until the owner says to delete them.
+- **Why:** R116 had M1 reach `main` in one pull request after Task 22, and the owner's request
+  overrides that. Tasks 1 to 6 build and test on their own, and nothing in them writes to the
+  registry or opens a window.
+- **Cost if wrong:** until M1 ends, `main` holds libraries with no app on top of them. Nothing is
+  released from `main` before the owner calls HiveMind finished (R75).
+
 ## Planning questions
 
 The M1 plan asked the owner five questions: encrypted exports, the portable layout, the menu bar,
@@ -763,3 +828,5 @@ R115). The owner chose how M1 is executed on 2026-12-02 (R116).
 - Task 6, data root and the per-user journal: done, CI green. The inspection added a lock on
   the journal folder, so a second HiveMind for the same user gets a plain message instead of a
   sharing error (R139).
+- Before Task 7: R140 to R143.
+- 2026-12-07: Tasks 1 to 6 reached `main` by a pull request at the owner's request (R144).
