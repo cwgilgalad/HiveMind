@@ -8,7 +8,8 @@ public sealed class SessionStore
 {
     private const string FileName = "session.json";
 
-    // The address bar keeps 50 paths (Task 13's MaxPathHistory); the file never holds more (R143).
+    // The address bar keeps 50 paths (AddressBarViewModel.MaxPathHistory, Task 12); the file never
+    // holds more (R143).
     private const int MaxPathHistory = 50;
 
     private readonly JsonStore<SessionState> _file;

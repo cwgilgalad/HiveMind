@@ -321,8 +321,8 @@ the PowerShell SDK over WinRM or SSH, arrives in phase 4.
 The CI workflow and the release workflow (`.github/workflows/release.yml`) exist now. The release
 workflow runs as a dry run, signed with a throwaway dev certificate, unless a `v*` tag is pushed or
 the owner starts it by hand with `dry_run` set to false. SignPath signs nothing until the project
-is approved, and nothing is released until the product is finished (R75). The first release ships
-unsigned, with checksums and attestations, and the releases after it are signed once SignPath
+is approved. The first release follows Phase 1's first milestone (R145, which amends R75) and
+ships unsigned, with checksums and attestations, and the releases after it are signed once SignPath
 approves the project (R89). The release workflow's unsigned mode for that first release isn't
 built yet; it comes with release preparation. The rows below say what's built today.
 

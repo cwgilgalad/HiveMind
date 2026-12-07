@@ -83,8 +83,8 @@ The overview's Global Constraints apply in full. Restated here, with M1's own li
   and Simple mode by default.
 
 **Releases and public files**
-- Phase 1 doesn't release (R75). The first release ships unsigned (R89), and an unsigned build
-  never elevates.
+- The first release is a pre-release prepared after M1 reaches `main` (R145, amending R75). It
+  ships unsigned (R89), and an unsigned build never elevates.
 - Tests, fixtures, golden files and results carry no personal names, personal paths, machine
   names or email addresses other than `hivemindregedit@protonmail.com`.
 
@@ -1191,6 +1191,9 @@ git commit -m "feat(core): add the data root and the per-user journal with a fau
     IReadOnlyList<string> PathHistory)` and `public sealed class SessionStore` with
     `SessionStore(string dataRoot)`, `SessionState? Load()`, `void Save(SessionState)`,
     `string? LastLoadProblem { get; }`.
+  - `HiveMindSettings.CurrentSchemaVersion` and `SessionState.CurrentSchemaVersion`, both 1, for
+    building a value to save. Each store's `Save` throws `ArgumentException` for a value its
+    `Load` would call damaged (R147).
   - `internal static class AtomicFile { void WriteAllText(string path, string text); }` (write
     `<path>.tmp`, flush to disk, `File.Move(tmp, path, overwrite: true)`).
 
@@ -2684,7 +2687,7 @@ git commit -m "perf: measure tree expand and navigation; add the signed ARM64 sm
 **Features:** closes M1. No product code.
 
 **Files:**
-- Create: `docs/benchmarks/phase-1-m1.md`
+- Create: `docs/benchmarks/phase-1-m1.md`, `docs/ux/manual-accessibility-checklist.md` (R146)
 - Modify:
   - `docs/user-guide.md`: Task 18's stub becomes the guide. It ships in the app (R114), so it
     stays inside the Markdown subset that `UserGuide_UsesOnlyTheSupportedSubset` checks.
@@ -2730,6 +2733,10 @@ Expected: FAIL, the stub guide has no "Keyboard shortcuts" table.
   - the journal and the recovery key;
   - the keyboard shortcuts table;
   - what M1 doesn't do yet: no editing, no search, no elevation.
+- The manual accessibility checklist (R146) has numbered steps for an Accessibility Insights
+  FastPass, text scaling at 225%, a high-contrast theme and a Narrator walk-through. Each step
+  says where the setting is, what to look for and how to undo it, and the list ends with where to
+  note a fault. A person who has never used these tools finishes it in about 15 minutes.
 - The decision log already holds R90 to R115 from planning (the rulings below are R93 to R110;
   R111 to R115 record the owner's answers). Task 22 checks that the task log has an entry for
   every M1 task and that every decision taken while executing is logged, R118 onward, each with
@@ -2796,9 +2803,12 @@ After M1 merges (the overview's owner actions also apply):
 1. **Laptop cold start (R86).** Restart the laptop, run
    `startup --app <win-x64 publish>\HiveMind.exe`, and fill in the "Owner laptop" row of
    `docs/benchmarks/phase-1-m1.md`.
-2. **Usability sessions (R85).** If admins are available, run them on the M1 build before M2
-   builds Pending changes.
-3. **Approve the M1 pull request.** Nothing is released (R75).
+2. **Usability sessions (R85).** Optional (R146). If admins are available, run them on the M1
+   build before M2 builds Pending changes.
+3. **Approve the M1 pull request.** The first release is prepared after it (R145) and published
+   only on the owner's go.
+4. **Manual accessibility checklist (R146).** Optional: run
+   `docs/ux/manual-accessibility-checklist.md` on the release candidate.
 
 The owner answered the plan's five questions on 2026-12-01. The decision log records the answers
 as R111 to R115:

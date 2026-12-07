@@ -5,8 +5,8 @@
 
 **Goal:** Ship v0.1 "Find & Understand" (spec section 10): a medium-IL WinUI 3 registry editor that
 browses, edits through a staged and journaled change engine, searches the whole registry and
-explains what it finds, so an admin can use it instead of regedit every day. Phase 1 does not
-release (R75).
+explains what it finds, so an admin can use it instead of regedit every day. The first release is
+a read-only pre-release after M1 (R145).
 
 **Architecture:**
 - **Projects:**
@@ -85,8 +85,9 @@ it.
   and Simple mode by default.
 
 **Releases**
-- Phase 1 doesn't release (R75). The first release ships unsigned (R89), and an unsigned build
-  never elevates: the peer verifier keeps no bypass and no "trust unsigned" switch.
+- The first release is a pre-release prepared after M1 reaches `main` (R145, amending R75). It
+  ships unsigned (R89), and an unsigned build never elevates: the peer verifier keeps no bypass
+  and no "trust unsigned" switch.
 - Public repository: plans, tests, fixtures and results carry no personal names, personal paths,
   machine names or email addresses other than `hivemindregedit@protonmail.com`.
 
@@ -237,9 +238,9 @@ extend them; they don't rename them without updating this list.
 | R72 / Phase 0 Task 19 finding: wide keys split by index range; the tree must show expanding never blocks the UI | M1, M3 | M1 Tasks 10 and 21 (batched background expand plus a benchmark row); M3's scanner splits wide keys by index range |
 | R60 / OR15: signed ARM64 smoke check in the phase that ships ARM64 | M1 | M1 Task 21 |
 | OR1 / R84 (and OR11): admin-only launch folder, final path, no reparse points | M1, M2 | M1 Task 15 builds `InstallFolderAudit` and the warning for elevated copies HiveMind didn't start; M2 never starts the broker from a failing folder and shows the InfoBar offering read-only use or a per-machine install |
-| R85: usability sessions with 3 to 5 admins | Owner | Ideally before M2's Pending changes and M3's Search everything are built; always before the first release. M1 doesn't wait (this departs from spec 6.9) |
+| R85: usability sessions with 3 to 5 admins | Owner | Optional (R146). Ideally before M2's Pending changes and M3's Search everything are built. No milestone and no release waits for them (this departs from spec 6.9) |
 | R86: first-result budget on the owner's laptop; laptop cold start | M1, M3 | Laptop cold start after a reboot on the M1 build (owner action). M3 measures first result on CI and the laptop; if the laptop misses 250 ms, M3's plan chooses between changing the search order and naming a machine class |
-| R75: no release until a finished product | All | Phase 1 builds, tests and benchmarks but publishes no release |
+| R75, amended by R145: the first release follows M1 | M1 | A pre-release, unsigned (R89), prepared after M1 reaches `main` and published on the owner's go |
 
 **Other Phase 1 open risks**
 - M1: OR2 and OR3's import audit (Windows App SDK runtime imports resolve from System32 or the app
@@ -264,12 +265,13 @@ extend them; they don't rename them without updating this list.
 | The Inspector explains every ADMX-backed value and every starter-pack key, with sources | M4 coverage tests: every starter-pack entry has a description, a risk and a source citation; every value in the runner's `PolicyDefinitions` resolves to an Inspector model with its ADMX source |
 | 100% of writes are journaled and revertible | M2: a test per operation kind (set, create, rename, delete, ACL, owner, hive load) that applies on a `TempHive`, finds the journal record and reverts it to the original bytes; an architecture test that only the change engine and the broker reference the native write declarations |
 | The Defender release gate is clean | M1 and M2 add scenarios to `eng/release-gate/scenarios` (browse and export; apply and revert on an app hive). CI runs the gate's test mode on every build. The real run needs the VMs, which R88 builds when the first release is prepared, so the wrap-up records "scenarios ready, real run at release preparation" unless the owner builds the VMs sooner |
-| The accessibility checks pass | Axe.Windows scans in the UI tests (zero errors on every surface each milestone adds) and the pseudo-localized build's label test, plus manual checks at Phase 1 wrap-up that the UI tests can't make without changing system settings: an Accessibility Insights FastPass, text scaling at 225%, high contrast, and a Narrator / NVDA walk-through |
+| The accessibility checks pass | Axe.Windows scans in the UI tests (zero errors on every surface each milestone adds) and the pseudo-localized build's label test, plus manual checks that the UI tests can't make without changing system settings: an Accessibility Insights FastPass, text scaling at 225%, high contrast, and a Narrator / NVDA walk-through. M1 Task 22 writes them as a checklist anyone can follow. They don't hold up a release, and a release whose checklist wasn't run says so (R146) |
 
 ## Owner actions
 
-1. **Usability sessions (R85).** Recruit 3 to 5 admins and run `docs/ux/usability-test-plan.md`,
-   ideally before M2 builds Pending changes; record results in `docs/ux/usability-results.md`.
+1. **Usability sessions (R85), optional (R146).** Recruit 3 to 5 admins and run
+   `docs/ux/usability-test-plan.md`, ideally before M2 builds Pending changes; record results in
+   `docs/ux/usability-results.md`.
 2. **Laptop cold start (R86).** After M1 merges: restart the laptop, then run the `startup`
    benchmark against the M1 `win-x64` publish and fill in the "Owner laptop" row of
    `docs/benchmarks/phase-1-m1.md`.

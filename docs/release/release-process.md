@@ -12,8 +12,9 @@ Two rules come first:
   carry no Authenticode signatures, only `SHA256SUMS` and build provenance attestations, and an
   unsigned build never elevates. Every release after SignPath's approval signs only through
   SignPath Foundation. The [code signing policy](../../CODE_SIGNING_POLICY.md) says so too.
-- **Nothing is released until HiveMind is a finished product** (decision R75). Until then, the
-  workflow runs only as a dry run.
+- **The first release follows Phase 1's first milestone** (decision R145, which amends R75): a
+  read-only pre-release, prepared after M1 reaches `main`. Until then, the workflow runs only as
+  a dry run.
 
 ## Dry run or release
 
@@ -297,8 +298,9 @@ users. An exclusion hides exactly what users would see.
 Every item is done, or the release waits. The ticked checklist, with what its items attach, is the
 release's record.
 
-- [ ] **R75: a finished product.** The owner has said HiveMind is finished enough for its first
-  release (decision R75). Until then there's no tag, no draft and no test build.
+- [ ] **R145: M1 is done.** M1 has reached `main` and the owner has said to release (decisions R75
+  and R145). Until then there's no tag, no draft and no test build. The first release's notes
+  say that it is read-only and that editing arrives with M2.
 - [ ] **First release only: the unsigned mode.** The release workflow's unsigned mode exists, and
   a dry run of it passed. The draft's notes say the build is unsigned, that Windows SmartScreen
   will warn, and how to check a download: its hash against `SHA256SUMS` with `Get-FileHash`, and
@@ -310,9 +312,14 @@ release's record.
   `signpath/github-action-submit-signing-request`, which declares no licence. It's accepted as
   SignPath's own integration, pinned to commit `a2c5b60` (decisions R77 and R87). The pin is
   still `a2c5b60`, or a newer pin was reviewed before it went in.
-- [ ] **Usability results.** `docs/ux/usability-results.md` holds the sessions from
-  `docs/ux/usability-test-plan.md`, and they meet the targets of 90% task success and a SUS score
-  of 80, or the owner accepts the misses (decision R85).
+- [ ] **Usability results, when there are any.** If the sessions in
+  `docs/ux/usability-test-plan.md` have run, `docs/ux/usability-results.md` holds them, and they
+  meet the targets of 90% task success and a SUS score of 80, or the owner accepts the misses
+  (decision R85). If they haven't run, the notes ask for feedback through GitHub issues
+  (decision R146).
+- [ ] **Manual accessibility checks.** `docs/ux/manual-accessibility-checklist.md` was run on the
+  release candidate and its faults are fixed or named in the notes, or the notes say the manual
+  checks weren't done (decision R146).
 - [ ] **R76: full third-party notices.** The release's `THIRD-PARTY-NOTICES.md` carries the full
   licence text and copyright line of every shipped package, the Windows App SDK licence terms, and
   the self-contained .NET runtime pack's `LICENSE.TXT` and `THIRD-PARTY-NOTICES.TXT` (decision R76,

@@ -17,7 +17,7 @@ if it turns out to be wrong. The file is updated and committed at every task bou
 - The owner reviewed the plans and chose how M1 is executed on 2026-12-02 (R116).
 - M1 runs on its own branch, `phase-1/m1-read-only-browsing` (R117). Each later milestone gets its
   own branch and plan (R90).
-- Merging any milestone's pull request needs the owner's OK. Nothing is released in Phase 1 (R75).
+- Merging any milestone's pull request needs the owner's OK. The first release follows M1 (R145).
 
 ## Rulings
 
@@ -754,7 +754,7 @@ rulings record the answers, in the order the questions were asked.
 - **Decision:** the path history is stored most recent first and capped at 50 entries on save
   and again on load. `SessionStore.Load` drops a tab whose path doesn't parse and moves the active
   tab back into range.
-- **Why:** the address bar keeps 50 paths (Task 13), and a hand-edited `session.json` shouldn't
+- **Why:** the address bar keeps 50 paths (Task 12), and a hand-edited `session.json` shouldn't
   restore a tab that can't open or point the active tab past the end of the list.
 - **Cost if wrong:** a tab with a path that doesn't parse is lost from the restored session
   without a notice.
@@ -773,6 +773,59 @@ rulings record the answers, in the order the questions were asked.
   registry or opens a window.
 - **Cost if wrong:** until M1 ends, `main` holds libraries with no app on top of them. Nothing is
   released from `main` before the owner calls HiveMind finished (R75).
+
+### R145: The first release follows M1 (amends R75)
+
+- **Decision:** on 2026-12-07 the owner said: "As long as the program is functional, I'm ready for
+  a release." HiveMind is functional once M1 is done: it opens, browses the live registry
+  read-only, copies paths, keeps favorites and exports. So the first release is prepared after M1
+  passes its whole-branch review and reaches `main`. It is a GitHub pre-release and ships unsigned
+  (R89). The release checklist in `docs/release/release-process.md` still applies, including the
+  full notices (R76), no `OWNER-TODO` (R44), the Defender gate on the VMs (R88) and the unsigned
+  mode. Its notes say that M1 is read-only and that editing arrives with M2. The tag and the
+  publish still wait for the owner's go, and the permissions audit still follows the release
+  (R73).
+- **Why:** M1 is the first build a person can use. Before it there is no window with registry
+  content in it.
+- **Cost if wrong:** someone who expects a registry editor to edit finds a read-only browser. The
+  notes say so first.
+
+### R146: Usability sessions and manual accessibility checks don't hold up a release (amends R85)
+
+- **Decision:** the owner didn't know how to answer either question, so the controller decided
+  both. The usability sessions in `docs/ux/usability-test-plan.md` stay optional: they run when
+  the owner finds admins, and until then the release notes ask for feedback through GitHub
+  issues. R85's rule that the results arrive before the first release is dropped. The manual
+  accessibility checks (an Accessibility Insights FastPass, text at 225%, high contrast and a
+  Narrator walk-through) become a step-by-step checklist, written in M1 Task 22, that a person
+  who has never used those tools can follow in about 15 minutes. The owner runs it on the release
+  candidate if they choose. If nobody has run it, the release notes say the manual checks weren't
+  done.
+- **Why:** the owner can't find admins on demand, and a read-only tool shouldn't wait for them. A
+  short checklist makes the manual checks something anyone can do. The automated accessibility
+  scans in CI still run on every build.
+- **Cost if wrong:** an accessibility or usability fault reaches the first release. M1 can't change
+  the registry, so the fault can't damage anything, and the fix ships in the next release.
+
+### R147: What Task 7 settled beyond the plan (Task 7)
+
+- **Decision:** a store file without a `SchemaVersion` reads as format 0, so it is damaged like
+  any other unknown format. An enum value is accepted in any letter case, or as the number of a
+  value that exists, and the next save writes it by name; a number with no value behind it is
+  still damage. A session tab that is null, has no path or has an unknown bitness makes the whole
+  `session.json` damaged, because R141 treats a null where the type allows none as damage; only
+  a path that doesn't parse costs just its own tab (R143). Every store's `Save` refuses, with
+  `ArgumentException`, a value its `Load` would call damaged. A property missing from
+  `settings.json` keeps its default, which the source generator would otherwise reset. Nothing
+  checks `ExpandAllLimit` or the window layout for range when they load: Task 10 treats a limit
+  below 1 as the default, and Tasks 16 and 17 fit a restored window onto a screen.
+  `LastLoadProblem` can quote a Windows message that names the file's full path. Only the user
+  at the machine sees it, and it is never journaled.
+- **Why:** a file without a version can't safely be read as any version. Refusing `dark` or `2`
+  would set aside a whole settings file over a hand edit that names a real setting. A save never
+  writes a file that the next start would set aside.
+- **Cost if wrong:** a hand-edited session with one broken tab loses all of its tabs, not just
+  that one. The damaged copy is kept, so the user can recover them.
 
 ## Planning questions
 
@@ -830,3 +883,8 @@ R115). The owner chose how M1 is executed on 2026-12-02 (R116).
   sharing error (R139).
 - Before Task 7: R140 to R143.
 - 2026-12-07: Tasks 1 to 6 reached `main` by a pull request at the owner's request (R144).
+- 2026-12-07: the owner moved the first release to the end of M1 (R145). R146 made the usability
+  sessions and the manual accessibility checks optional for a release.
+- Task 7, settings, favorites and session stores: done, CI green. The inspection found no
+  defects and corrected R143's pointer to the address bar, which is Task 12. R147 records what
+  the task settled beyond the plan, among them that a file without a format version is damaged.
