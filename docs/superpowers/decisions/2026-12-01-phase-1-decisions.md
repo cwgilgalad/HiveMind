@@ -14,9 +14,9 @@ if it turns out to be wrong. The file is updated and committed at every task bou
 
 ## How the plan is run
 
-- The owner reviews the plans and chooses how M1 is executed before any M1 task starts.
-- M1 runs on its own branch, `phase-1/m1-read-only-browsing`, cut from `main` once the planning
-  pull request merges. Each later milestone gets its own branch and plan (R90).
+- The owner reviewed the plans and chose how M1 is executed on 2026-12-02 (R116).
+- M1 runs on its own branch, `phase-1/m1-read-only-browsing` (R117). Each later milestone gets its
+  own branch and plan (R90).
 - Merging any milestone's pull request needs the owner's OK. Nothing is released in Phase 1 (R75).
 
 ## Rulings
@@ -159,8 +159,7 @@ The M1 plan lists these under "Rulings to log", in the same order.
 - **Decision:** portable data lives in `HiveMind-data\<user SID>` beside a `HiveMind.portable`
   marker, so `DataRoot.Resolve` takes the user's SID.
 - **Why:** two admins sharing a USB copy must not share a journal or a DPAPI-wrapped master key.
-- **Cost if wrong:** a rename before the first release. The owner may still change the names
-  (open question 2 in the M1 plan).
+- **Cost if wrong:** a rename before the first release. The owner accepted the names (R112).
 
 ### R101: "You can change this key" comes from an access check
 
@@ -191,8 +190,8 @@ The M1 plan lists these under "Rulings to log", in the same order.
 
 - **Decision:** icons use `SymbolThemeFontFamily`. M1 bundles no icon font.
 - **Why:** no new dependency. Segoe Fluent Icons and Segoe MDL2 Assets ship with Windows.
-- **Cost if wrong:** a later visual pass swaps the glyphs, if the Fluent UI System Icons font the
-  spec names is wanted (open question 5 in the M1 plan).
+- **Cost if wrong:** none for M1's look. The owner wants the Fluent UI System Icons font the spec
+  names as an option, which M4 adds (R115).
 
 ### R105: Two rows join the mockups' Menus table
 
@@ -237,16 +236,484 @@ The M1 plan lists these under "Rulings to log", in the same order.
   settings, session and journal out of the runner's user profile.
 - **Cost if wrong:** test time spent copying.
 
-## Open questions for the owner
+### R111 to R115: the owner's answers to the planning questions
 
-From the M1 plan; none blocks M1's first tasks.
+The M1 plan asked the owner five questions. The owner answered them on 2026-12-01, and these
+rulings record the answers, in the order the questions were asked.
 
-1. Encrypted exports (spec 7.9): in which milestone, or in a later phase?
-2. Keep the portable marker name `HiveMind.portable` and the per-SID folder layout (R100)?
-3. After the R85 sessions: keep the classic menu bar, or move to a compact menu button?
-4. Help topics opens `docs/user-guide.md` on GitHub. Is that acceptable, or should the guide ship
-   in the ZIP?
-5. Should a later milestone bundle the Fluent UI System Icons font (MIT) (R104)?
+### R111: Encrypted exports use a passphrase in M4 and certificates in Phase 4
+
+- **Decision:** the owner left this to the planner's advice. Spec 7.9 offers two forms of export
+  encryption but gives neither a phase, and no Phase 1 feature ID owns them.
+  - **Passphrase encryption arrives in M4.** It is a choice in the export dialog and the remedy the
+    sensitive-export warning offers (R95). It uses spec 7.9's values, PBKDF2-HMAC-SHA256 with at
+    least 600,000 iterations and then AES-256-GCM, through Phase 0's `PassphraseKeyWrap` bounds and
+    `StreamCipher`'s chunked format. It adds no dependency.
+  - **M4 also lets M2's `.reg` import (SAFE-05) open an encrypted export**, after asking for its
+    passphrase. An export that nothing can open again is no use as a backup.
+  - **Recipient-certificate encryption (CMS `EnvelopedCms`) moves to Phase 4**, with the team
+    features that need certificates anyway, such as the DPAPI-NG descriptor for shared journals.
+- **Why:** the warning and its remedy belong together, and both need M4's packs to know which
+  values are sensitive. Passphrase encryption is mostly Phase 0 code. Certificate encryption also
+  needs a certificate picker, key-usage checks and a decrypt path through the user's certificate
+  store, and teams are the people who need it.
+- **Cost if wrong:** exports are unencrypted until M4, as regedit's are. Until Phase 4, an admin
+  who hands an export to a colleague shares a passphrase rather than encrypting to their
+  certificate.
+
+### R112: The portable layout stands
+
+- **Decision:** the owner accepted R100 as written: the `HiveMind.portable` marker beside
+  `HiveMind-data\<user SID>`.
+- **Why:** the per-user folders keep two admins who share a USB copy apart (R100).
+- **Cost if wrong:** a rename before the first release, as R100 says.
+
+### R113: The classic menu bar stays
+
+- **Decision:** the menu bar from R71 stays: its own row under the tab title bar, with seven menus.
+  No compact menu button is planned. The R85 usability sessions can still change what a menu holds
+  or what an item is called, but not whether the menu bar exists.
+- **Why:** the owner's call. It matches regedit and the full-featured programs R71 asked for, and
+  every command stays reachable from the keyboard through Alt and an underlined letter.
+- **Cost if wrong:** the menu row takes vertical space a compact button would save. If the sessions
+  show that admins want the space back, a later ruling adds a compact option.
+
+### R114: The user guide ships inside HiveMind
+
+- **Decision:** `docs/user-guide.md` ships in the publish folder and the portable ZIP, and Help
+  topics (F1) shows it in the app, offline.
+  - The App project copies the file to the publish root. The release catalog
+    (`eng/signing/New-ReleaseCatalog.ps1`) hashes every file in that folder, and the ZIP check (M1
+    Task 20) compares against the same list, so the guide is covered like any other file.
+  - A small parser in ViewModels, `GuideDocument`, reads a fixed Markdown subset: headings,
+    paragraphs, lists, pipe tables, fenced code, inline code, bold and links. The Help page renders
+    it with WinUI text controls.
+  - The parser treats the file as untrusted text. There is no WebView and no HTML: raw HTML shows
+    as text, images aren't loaded, and a file over 1 MiB isn't parsed. Only `https:` links open,
+    through the same rule as before: in an elevated session the address is shown with a Copy
+    button, so no browser starts elevated.
+  - A test keeps the guide inside the subset. M1 Task 18 adds the parser, the Help page and a stub
+    guide; Task 22 writes the guide.
+- **Why:** the owner's call. A guide inside the build works offline, always matches the version
+  it ships with, and doesn't send an admin to a browser. A Markdown library would be a new
+  dependency for one file whose content the project controls.
+- **Cost if wrong:** a small renderer to maintain, and a guide limited to the subset. The same
+  file still reads normally on GitHub.
+
+### R115: The Fluent UI System Icons font becomes an option in M4
+
+- **Decision:** M4 adds a setting that switches HiveMind's icons to the Fluent UI System Icons font
+  (MIT), bundled with the app. The system symbol font stays the default (R104).
+  - From M1 on, every glyph is named in one resource dictionary (M1 Task 17), so the option swaps
+    one dictionary rather than editing every view.
+  - The font is a vendored file, not a NuGet package. M4's plan settles how the license gate and
+    `THIRD-PARTY-NOTICES` account for it before the file is added.
+- **Why:** the owner wants the option. M4 is the last Phase 1 milestone, so every Phase 1 screen
+  exists by then and the glyph table is complete.
+- **Cost if wrong:** a font file in every download, and a second glyph table to keep up.
+
+### R116 onward: rulings taken while executing M1
+
+### R116: Each M1 task is run by one agent and reviewed by the controller
+
+- **Decision:** every M1 task runs as one implementer agent in a workflow of its own.
+  - The agent works test-first from the task's text, checks its work against the plan's Review
+    Focus, commits, pushes and watches CI until it is green.
+  - Before the next task starts, the controller reviews the diff and the test results. Any fix it
+    makes is a separate inspection commit, and its rulings go into this log.
+  - There are no per-task reviewer agents. After Task 22 the controller reviews the whole branch
+    before the M1 pull request opens, as in Phase 0.
+- **Why:** the owner took the recommended method on 2026-12-02. It is how Phase 0 ran, and the
+  owner wants as few agents as possible. A review after each task catches a wrong interface before
+  later tasks build on it.
+- **Cost if wrong:** the controller's review isn't independent, so a mistake the agent and the
+  controller share can reach the pull request. The owner's review of that pull request is the
+  backstop.
+
+### R117: The M1 branch starts from the planning branch's last commit
+
+- **Decision:** `phase-1/m1-read-only-browsing` starts from the last commit of
+  `phase-1/find-and-understand` (the one that records R111 to R115), not from `main`. The M1 pull
+  request carries that commit to `main`.
+- **Why:** the planning pull request merged a few minutes before that commit was pushed, so `main`
+  has the plans without the owner's answers. `main` holds nothing else the branch lacks.
+- **Cost if wrong:** `main`'s plans and log show the five questions as open until M1 merges.
+
+### R118: Install-folder audit: what counts as user-writable (clarifies R84)
+
+- **Decision:** M1 Task 15's `InstallFolderAudit` reads R84's "only Administrators, SYSTEM and
+  TrustedInstaller can write" as three rules, with fixtures to match.
+  - The install folder and everything inside it: any write, append, create, delete, `WRITE_DAC` or
+    `WRITE_OWNER` right held by anyone other than Administrators, SYSTEM or TrustedInstaller fails.
+    An inherit-only CREATOR OWNER ACE stays allowed: it reaches only whoever creates a child, and
+    creating one already needs a right this rule forbids.
+  - The folders above it: only `DELETE`, `FILE_DELETE_CHILD`, `WRITE_DAC`, `WRITE_OWNER`,
+    `GENERIC_WRITE` and `GENERIC_ALL` fail, and only on ACEs that apply to that folder itself;
+    inherit-only ACEs are skipped. Creating a sibling folder can't replace an existing one, which
+    is why `C:\` passes.
+  - A reparse point anywhere on the path fails.
+  - The live fixture is `C:\Windows\System32\drivers\etc` (`Check_DriversEtc_IsAdminOnly`),
+    replacing `Check_System32_IsAdminOnly`. Pure `DaclProblem` tests show that an inherit-only
+    ACE on an ancestor is ignored and that `FILE_DELETE_CHILD` for Users on an ancestor fails.
+- **Why:** the scan found that the plan failed any write right on any ancestor, and `C:\` grants
+  Authenticated Users folder creation, append and an inherit-only Modify ACE, so no real install
+  path, `System32` included, could ever pass.
+- **Cost if wrong:** if a right the ancestor rule lets through does let a user replace or redirect
+  the install folder, a copy there passes the audit, and once a later milestone elevates from it
+  the user sees a genuine UAC prompt for swapped files, the gap R84 closes. The ancestor list is
+  one set in `DaclProblem` and its tests, so tightening it is a small change.
+
+### R119: Malformed and unterminated value data
+
+- **Decision:** Task 3 stands, and Review Focus 4 now matches it.
+  - Only a number of the wrong length, an odd-length string or an unknown type code falls back to
+    hex with a "Malformed" note.
+  - A REG_SZ without its terminator shows its text with the note "Not NUL-terminated".
+  - A REG_MULTI_SZ without the final empty string shows its strings with the note "Missing the
+    final empty string".
+- **Why:** the scan found Review Focus 4 asking for hex in both string cases while Task 3's tests
+  decode them to text, so a reviewer following Review Focus 4 would reject correct Task 3 code.
+  Showing the text loses nothing and matches VIEW-03's decoded display.
+- **Cost if wrong:** a string whose data was cut short reads as ordinary text to anyone who misses
+  the note; the note and the hex view are the only signs of the damage.
+
+### R120: No live registry in unit tests; ForRoots skips the hivelist
+
+- **Decision:**
+  - Task 5's `Bitness32_OpensWithWow64_32Key` becomes `AccessMask_MapsViewToWow64Flag`, a pure
+    test that `LiveSource.AccessMask` gives `KEY_READ` plus `KEY_WOW64_64KEY` or
+    `KEY_WOW64_32KEY`. The live, read-only 32-bit read of `HKLM\SOFTWARE` moves to Task 21's
+    benchmark self-check, which CI runs as "Benchmark self-check".
+  - `LiveSource.ForRoots` never reads the live hivelist, so its keys never carry
+    `KeyFlags.HiveRoot` (`QueryKey_ForRootsSource_NeverSetsHiveRoot`).
+- **Why:** the scan found a Task 5 unit test reading the live `HKLM\SOFTWARE`, and a `ForRoots`
+  source over a `TempHive` consulting the live hivelist, both against spec 12.2's rule that unit
+  tests never touch the real registry; a `TempHive` can't hold a WOW64 redirect.
+- **Cost if wrong:** a fault in opening the 32-bit view shows in the self-check, not in
+  `dotnet test`, and no unit test checks `HiveRoot` on a real hive root, so a wrong hivelist
+  lookup first shows in the UI tests or in use.
+
+### R121: The no-write-rights policy test matches whole tokens
+
+- **Decision:** `LiveSource_OpensKeysWithReadAccessOnly` matches access-right names as whole tokens
+  with a `\b` regex: `DELETE`, `KEY_WRITE`, `KEY_SET_VALUE`, `KEY_CREATE_SUB_KEY`,
+  `KEY_ALL_ACCESS`, `WRITE_DAC`, `WRITE_OWNER`, `GENERIC_WRITE`, `GENERIC_ALL` and
+  `MAXIMUM_ALLOWED`. `_` is a word character, so `ERROR_KEY_DELETED` and `STATUS_KEY_DELETED` stay
+  allowed.
+- **Why:** the scan found the test searching for the substring `DELETE`, which also matches the two
+  error names Task 5 needs to map a deleted key to NotFound, so the test would fail on correct
+  code or the mapping would be dropped.
+- **Cost if wrong:** a write right written as a number, such as `0x10000`, passes the test; the
+  read-only rule then rests on review and on M2's architecture test.
+
+### R122: ViewModels localize through ShellServices
+
+- **Decision:** `ShellServices` (Task 12) gains `Func<string, string> Localize`.
+  - The App wires it to the `.resw` loader (`ResourceLoader.GetString`); tests pass `EnUs.Get`,
+    which reads the en-US `.resw`.
+  - Every ViewModel that shows text takes its strings through it; Task 9's `OperationRunner`,
+    which comes before `ShellServices`, takes the function directly.
+  - Tests compare shown text with `EnUs.Get(key)`, never an English literal. Tasks 9, 12, 13, 15
+    and 16 changed to match.
+- **Why:** the scan found that only `CommandTable` and `PaletteViewModel` took a localize function,
+  so the status bar, details, audit and toast ViewModels would hard-code English and their tests
+  would pin it, against spec 6.10's "strings live in .resw from day one".
+- **Cost if wrong:** one more constructor parameter on every ViewModel with text, and tests no
+  longer catch a change to the English wording, only a missing key.
+
+### R123: UI tests, the pseudo-localized run and the Defender gate run only in CI
+
+- **Decision:** in Tasks 17 to 20 the implementer builds and runs the non-UI tests locally, as R4
+  asks, and nothing more.
+  - Never locally: publishing and launching `HiveMind.exe`, the UI tests, the pseudo-localized
+    run, and the Defender gate or any of its scenarios.
+  - Each of those tests' RED step is recorded in the task report as written before the
+    implementation, and isn't pushed on its own (R8). GREEN is the CI run after the push.
+- **Why:** the scan found Tasks 17 to 20 publishing and running the UI tests locally, and Task 20
+  running the gate, so they would launch `HiveMind.exe` on the laptop. Phase 0 kept that work in
+  CI (R5, R110), and the owner never wants an agent to launch `HiveMind.exe` on the laptop.
+- **Cost if wrong:** every UI failure costs a push and a full CI run instead of a local rerun, and
+  none of these tasks is done until its CI run is green.
+
+### R124: Scenario 03 and the gate's test mode
+
+- **Decision:** Task 20 leaves `Invoke-DefenderGate.ps1` and its test mode alone. Test mode runs no
+  scenario, and CI still asserts an empty `scenarios` array in its PowerShell 7 and 5.1 steps.
+  - `eng/release-gate/scenarios/03-browse-and-export.ps1` joins 01 and 02, so the gate runs it on
+    the release VMs.
+  - A separate step on the x64 `windows` job, "Defender scenario 03 (portable copy)", runs scenario
+    03 against a portable copy of the signed publish folder (R110) and fails on a non-zero exit
+    code.
+  - Scenario 03 never runs locally (R123).
+- **Why:** the scan found Task 20 expecting the gate's test mode to run and report scenario 03,
+  which that mode can't do without breaking the contract CI checks, and the script wasn't in Task
+  20's files.
+- **Cost if wrong:** CI proves that scenario 03 works, not what Defender makes of it, so a
+  detection it triggers shows up only on the release VMs, late in a release.
+
+### R125: The ARM64 job builds the trust fixtures too (amends R60)
+
+- **Decision:** Task 21 adds the "Trust fixtures" step to `windows-arm64-tests`, as in the x64
+  job, so the `PeerVerifier` fixture tests run on ARM64, and the job checks that the trust tests
+  ran. This amends R60. If the fixtures can't be built on the ARM64 runner, the step and that check
+  are dropped, R60 stands, and the task report says why.
+- **Why:** the scan found Task 21 adding the step although R60 keeps the fixtures in the x64 job.
+  R109 already puts certificate work on the ARM64 runner, so the fixtures add no new kind of work
+  there, and they test the signer, catalog hash and catalog lookup that R60 left unchecked on
+  ARM64.
+- **Cost if wrong:** a longer ARM64 job, and if the ARM64 image lacks a tool the fixture script
+  needs, Task 21 spends CI runs finding out before it falls back to R60.
+
+### R126: Export golden files are binary and exporters write CRLF
+
+- **Decision:**
+  - `.gitattributes` marks `tests/HiveMind.Core.Tests/Export/Golden/*` as `binary`, so git never
+    converts their line ends.
+  - Every exporter writes CRLF on any OS: `.reg` as regedit does, CSV per RFC 4180, and JSON
+    through `JsonWriterOptions.NewLine = "\r\n"`.
+- **Why:** the scan found that `* text=auto` and `*.json text` would give the golden CSV and JSON
+  LF line ends on a Linux checkout, and that `Utf8JsonWriter` indents with `Environment.NewLine`,
+  so the byte-for-byte golden tests would fail on the Linux job.
+- **Cost if wrong:** JSON exports carry CRLF on every OS, which some Unix tools show as a stray
+  `\r`, and git shows no line diff for a golden file that changes.
+
+### R127: Plan fixes with one obvious answer, found by the M1 pre-flight scan
+
+- **Decision:** the M1 plan takes these fixes, each with the one answer that fits:
+  - F2: Task 4's `FakeRegistrySource` gains `int CallsFor(RegistryPath path)`, which counts calls
+    on that path or below, with a test of its own; Tasks 8 and 10 assert with it.
+  - F5: Task 5's owner test compares with `TokenOwner` (`WindowsIdentity.Owner`), not
+    `TokenUser`: an elevated CI runner's default owner is BUILTIN\Administrators.
+  - F8: `src/HiveMind.Interop/System/` becomes `src/HiveMind.Interop/Platform/` (namespace
+    `HiveMind.Interop.Platform`), so it doesn't shadow `System` inside `HiveMind.Interop`.
+  - F11: `KeyGesture.Key` holds `VirtualKey` names and the App binds with `Enum.Parse`; Delete
+    shows as `Del`, and Task 9 asserts it (`KeyGesture_DeleteKey_ShowsAsDel`).
+  - F12: Task 9's Produces lists `TestDispatcher.UiThreadId` and `Task DrainAsync()`.
+  - F13: Task 14's import test is async; the CopyPath NUL-name reason test moves to Task 16.
+  - F14: Task 4 consumes Task 2's `PathParser`, and its NotFound test asserts `NativeError == 2`.
+  - F15: Task 7's round-trip tests compare sets and maps by set and map equality.
+  - F16: Task 6's `Append_AfterFlushFault` arms `FailNextFlush` after `CreateOnStream` returns,
+    since creating the journal flushes its header.
+  - F17: Task 6 adds `tests/HiveMind.Core.Tests/Journal/JournalTestData.cs` with `HeaderSize = 62`.
+  - F18: Task 6's `DirectorySecurity` test carries a method-level `[SupportedOSPlatform("windows")]`
+    and `Assert.SkipUnless`; Core.Tests gets no assembly-level attribute.
+  - F19: `UserJournal` writes segments directly into the directory it is given; AppServices passes
+    `<dataRoot>\journal` (Tasks 6 and 17).
+  - F22: Task 21's Benchmarks project also references `HiveMind.Interop`, and its
+    `packages.lock.json` changes.
+  - F24: `FileSystemProblem` moves to Core as `HiveMind.Core.Platform.FileSystemProblems.Describe`,
+    which the status bar (Task 12's `HostInfo`) and `InstallFolderAudit` (Task 15) both use.
+- **Why:** the scan found each one as a gap or contradiction between tasks with a single sensible
+  fix: a member used before any task produced it, a test that fails on correct code, or a clashing
+  name.
+- **Cost if wrong:** each is a line or two of the plan; a wrong one shows as a build error or a
+  failing test in the task that meets it, and the controller fixes it in that task's review.
+
+### R128: The value list words the decoder's notes from resources (extends R122, amends R119)
+
+- **Decision:** Task 3's `DecodedValue` gains `ValueNoteKind NoteKind` (None, Malformed,
+  Truncated, NotResolved, NotNulTerminated, MissingFinalEmptyString), and Task 11's value list
+  shows text only through `localize`.
+  - A value carries at most one note, by precedence: Malformed, then Truncated, then NotResolved,
+    then the two string notes. A truncated string is never resolved and never noted as
+    unterminated.
+  - Core's English `Note`, the multi-string summary and the `ValueDecoder` constants stay, for
+    tests, logs and exports; the UI never shows them.
+  - `ValueListViewModel` takes `Func<string, string> localize`, as R122 asks of every ViewModel
+    with text. Its default row, empty states, multi-string summary and notes come from `.resw`
+    keys, and its tests compare with `EnUs.Get`.
+  - `ValueRowViewModel` gains `DataNote`, the decoder's note, which Task 17 shows as the Data
+    cell's tooltip. `Note` stays the M4 guide note, empty in M1.
+  - An unknown type code shows hex with no note and is not malformed. R119 grouped it with the
+    malformed cases; vendors define their own codes, such as the device property types, so
+    "Malformed" would mislead.
+- **Why:** spec 6.10 keeps strings in `.resw` from day one, but R122 named the ViewModels of
+  Tasks 9, 12, 13, 15 and 16 and missed Task 11, whose tests pinned "(Default)", "(value not set)"
+  and both empty states in English. The decoder's notes had no place in the M1 UI at all, since
+  the Note column is reserved for M4; R119 counts on that note as the only sign of damaged data.
+- **Cost if wrong:** one enum and one row property, and Task 11 builds its own text from the kind,
+  the entry and the type name. If the English notes and the `.resw` wording drift apart, the logs
+  and the UI word the same problem differently.
+
+### R129: Win32 names for the string types, a capped expansion, quiet empty strings (Task 3)
+
+- **Decision:** the controller's inspection of Task 3 settles four things the plan left open.
+  - `RegValueType` names the string types `Sz`, `ExpandSz` and `MultiSz`, as `DWord` and `QWord`
+    already follow the Win32 names. Analyzer rule CA1720 refuses a member named `String`, and
+    product code doesn't suppress analyzer rules.
+  - `ValueDecoder` expands a `REG_EXPAND_SZ` with its own loop, which works as
+    `ExpandEnvironmentStrings` does (a defined `%NAME%` is replaced; an undefined name or a lone
+    percent sign stays as written) and gives up past `MaxExpandedLength`, 32,768 characters, the
+    limit Windows documents for that call. Past it the value shows its raw text and no expansion.
+  - A `REG_SZ`, `REG_EXPAND_SZ` or `REG_MULTI_SZ` of zero bytes is an empty string, or an empty
+    list, with no note. A `REG_MULTI_SZ` of one NUL is also an empty list.
+  - An `IIndirectStringResolver` returns null rather than throw; `Decode` doesn't catch what a
+    resolver throws. Task 5's resolver owns that promise.
+- **Why:** a value of a few thousand `%PATH%` references fits in the 64 KiB preview and expanded
+  to millions of characters, for every row the list showed (Review Focus 4: crafted values must
+  not exhaust memory). Programs write empty strings as zero bytes all the time, so a "Not
+  NUL-terminated" note on each would be noise that hides the notes that matter.
+- **Cost if wrong:** the expansion is one small loop to keep in step with Windows; a value whose
+  real expansion passes 32,768 characters shows no expansion, as the API would fail on it too.
+
+### R130: LiveSource opens keys through RegOpenKeyEx and reads HKCR through Win32 (Task 5)
+
+- **Decision:** before Task 5, the controller amends how `LiveSource` reaches a key.
+  - A path with no NUL in any name opens with one `RegOpenKeyEx` call from the root handle with
+    `KEY_WOW64_64KEY` or `KEY_WOW64_32KEY`. Only the names from the first NUL on open with
+    `NtOpenKeyEx`, relative to the handle before them.
+  - Under HKCR, enumerating and querying use `RegEnumKeyEx`, `RegEnumValue`, `RegQueryInfoKey` and
+    `RegQueryValueEx` on the merged handle. Elsewhere the `Nt` calls stay as planned, for counted
+    names, key flags, link targets and partial value reads.
+  - An HKCR value larger than the 64 KiB preview shows an empty preview until it is read in full,
+    because `RegEnumValue` returns no data when its buffer is too small.
+- **Why:** the spec (7.3) asks for the documented Win32 functions and keeps the `Nt` calls for NUL
+  names, links and key flags. The plan had opened every name with `NtOpenKeyEx`. The HKCR merge of
+  HKLM\SOFTWARE\Classes and the user's classes lives in the Win32 layer, so a kernel enumeration of
+  an HKCR key lists one half: HKCR\CLSID would have shown only the user's few entries. The 32-bit
+  view is documented for `RegOpenKeyEx` with `KEY_WOW64_32KEY`, not for `NtOpenKeyEx`.
+- **Cost if wrong:** two code paths for reads, Win32 under HKCR and `Nt` elsewhere. A NUL-named key
+  under HKCR opens in only one half of the merge, and its flags describe that half. Task 21's
+  navigation self-check still proves the 32-bit view on a real machine.
+
+### R131: KeyAttributes, and a user's classes below HKU (Task 4)
+
+- **Decision:** the controller's inspection of Task 4 settles two things.
+  - The key-kind enum is `KeyAttributes`, not `KeyFlags`, named as `FileAttributes` is. Analyzer
+    rule CA1711 refuses a type name that ends in `Flags`, and product code doesn't suppress analyzer
+    rules (as R129 ruled for CA1720). `KeyDetails` keeps the property name `Flags`. The plan's later
+    tasks use the new name.
+  - `Wow64Keys.Classify` treats `HKU\<SID>_Classes` and `HKU\<SID>\Software\Classes` as it treats
+    HKCR and its two halves, so `CLSID` and the other redirected class keys are marked when a user's
+    classes are browsed through HKU.
+- **Why:** `HKU\<SID>_Classes` is the hive `HKCU\Software\Classes` shows. Without the rule the tree
+  would have marked a key redirected under HKCU and left the same key unmarked under HKU (NAV-08).
+- **Cost if wrong:** a key directly below HKU whose name ends in `_Classes` but isn't a user's
+  classes hive would be marked as one; Windows gives that name only to those hives.
+
+### R132: Copy forms are paths, not shell arguments (Tasks 2 and 14)
+
+- **Decision:** the owner's review pass over Tasks 1 to 4 settles what the copy forms promise.
+  - The reg.exe form stays as Task 2 wrote it: the key path in double quotes, as reg.exe reads its
+    argument. It doesn't escape `%`, `$` or the backtick.
+  - The PowerShell form is the provider path for `-LiteralPath`. It doesn't escape the wildcard
+    characters `[`, `]`, `*` and `?`.
+  - Pasting trims surrounding whitespace (NAV-04), so a key name that ends in a space survives a
+    copy and a paste only in the quoted reg.exe form and the bracketed `.reg` header. A test pins
+    this.
+- **Why:** cmd.exe expands `%NAME%` inside double quotes and PowerShell expands `$name` inside
+  them, so no one quoting serves both shells. Escaping wildcards with backticks for `-Path` would
+  break the same text under `-LiteralPath`, which the parser also reads. Trimming is what makes a
+  path copied from a web page or a document work. This settles the `%` item Task 2 parked.
+- **Cost if wrong:** a rare key name with `%NAME%` or `$name` expands when pasted into a shell, and
+  reg.exe reports that the key isn't found; a shell-specific form can be added later. A name with
+  a trailing space, the kind used to hide a key next to a real one, pastes back without the space
+  from the unquoted forms.
+
+### R133: Nothing with a NUL goes to the clipboard (amends Task 16's test)
+
+- **Decision:** when a name in the current key's path holds a NUL, every Copy path command is
+  disabled, the native form included. `DisabledReason` is the `CopyPath_NameHasNul` string, which
+  says that a name in the path has a NUL character and the clipboard can't carry one. Task 16's
+  test becomes `CopyPath_NulName_EveryFormatDisabled_WithReason`. `PathFormatter` still
+  formats such a path in the native form (Task 2's test), for logs and the journal.
+- **Why:** the clipboard's text formats end at the first NUL, so a copied `HKLM\SOFTWARE\a<NUL>b`
+  would paste as `HKLM\SOFTWARE\a`, a different key. The plan's Review Focus forbids silently
+  writing a different name. Task 16's test had left the native form enabled.
+- **Cost if wrong:** the path of a NUL-named key can't be copied. The address bar shows it with
+  U+2400, and an export lists it.
+
+### R134: Task 5's test route, its measured limits and an owner with no name (Task 5)
+
+- **Decision:** the controller's inspection of Task 5 accepts four changes from the plan.
+  - The denied-key test writes its hive offline with `offreg.dll` from System32, in the test kit
+    only. The key grants Everyone read and the user nothing more, and the test queries it on a
+    thread that impersonates a copy of the process token with Everyone set to deny-only. It skips
+    only when System32 has no `offreg.dll`; both Windows CI legs ran it.
+  - The huge values in the tests are 1,040,000 bytes, because a loaded app hive refuses a value of
+    1 MiB or more. That is still about sixteen times the preview limit.
+  - `KeySecuritySummary.OwnerName` is null when the owner's SID can't be looked up, as Task 4's
+    contract says, rather than a copy of the SID. The details pane shows `OwnerSid` then.
+  - A watch's `changed` callback runs on a thread-pool thread and must not throw, because an
+    exception there ends the process. Task 13's `WatchCoordinator` only posts to the UI dispatcher
+    from it.
+- **Why:** a loaded app hive refuses `SetAccessControl`, and `RegLoadAppKey` refuses a hive that
+  holds a key its loader can't read, so the plan's route couldn't build the test. The token only
+  loses rights, only on the test's own thread: nothing is elevated and the live registry is never
+  touched (R120). `offreg.dll` stays on the forbidden-binaries list, so it can't ship.
+- **Cost if wrong:** a Windows image without `offreg.dll` would skip the denied-key and read-only
+  tests; the CI log names the skip, and the inspection of each later CI change reads it.
+
+### R135: Journal segment names stay unique and in order (Task 6)
+
+- **Decision:** a journal segment is a file whose name matches `^[0-9]{8}T[0-9]{6}Z\.hmj$`; other
+  files in the folder are ignored, and the newest segment is the ordinal maximum. A new segment's
+  stamp is the later of the current time, to the second, and the newest existing stamp plus one
+  second.
+- **Why:** two segments in the same second, from a crash and a quick restart or a roll right after
+  a recovery, would get the same name, and `JournalWriter.Create` never overwrites a file. A clock
+  set back would make the newest segment by name an old one.
+- **Cost if wrong:** a segment's name can run a few seconds ahead of the time it was created. Its
+  header holds the true time.
+
+### R136: A segment with a bad header chains to the one before it (Task 6)
+
+- **Decision:** when the newest segment's header is bad, the new segment chains to the last good
+  hash of the newest earlier segment that has one, or starts a fresh chain when there is none. The
+  damaged file is kept unchanged.
+- **Why:** the verifier reports an empty last good hash for a bad header, and `Create` rejects a
+  hash that isn't 32 bytes. Without this, a crash while a segment was being created would stop the
+  journal from opening again, and every later audit record would be lost.
+- **Cost if wrong:** none known. A reader sees the chain skip the damaged segment, which is kept
+  for inspection.
+
+### R137: The per-user journal retries a failed write once (Task 6)
+
+- **Decision:** `UserJournal.Record` holds its own lock. On an `IOException` from `Append`, it
+  reopens the newest segment the way `Open` does, rolling to a new segment when the old one fails
+  verification, and appends once more. An exception from the reopen or the retry reaches the
+  caller, and the next `Record` reopens before it appends. The seam the tests use to inject the
+  fault is internal.
+- **Why:** a transient disk fault shouldn't lose an audit record or leave the journal unusable
+  for the rest of the session. A record cut short on disk is the case a full disk leaves, and the
+  recovery path for it already exists.
+- **Cost if wrong:** the retry is at-least-once. When a fault strikes after the bytes landed, the
+  record appears twice in the journal, which is better than an audit record lost.
+
+### R138: The data root's checks are exact (Task 6)
+
+- **Decision:** the SID pattern is anchored with `\A` and `\z`, because `$` in .NET also matches
+  before a final newline. The portable folder's write probe opens `.write-test` with
+  `FileMode.Create` and `FileOptions.DeleteOnClose`.
+- **Why:** a SID that ends in a newline would otherwise pass and become part of a folder name. A
+  probe file left by a crash would otherwise make the folder look unwritable and force the
+  fallback.
+- **Cost if wrong:** none known.
+
+### R139: One journal writer per folder (Tasks 6 and 17)
+
+- **Decision:** `UserJournal` holds `journal.lock` in its folder for as long as it is open,
+  opened for writing and shared for reading only, as the segments are. A second
+  `UserJournal.Open` on the folder throws `JournalInUseException`, an `IOException`. AppServices
+  (Task 17) opens the journal before it reads or writes settings, favorites or the session; when
+  the journal is in use, the app says "HiveMind is already open for this account." and exits.
+  The UI tests' `AppSession.Restart` waits for the old process to exit before it starts the new
+  one.
+- **Why:** a second HiveMind for the same user, from a double-click or a second shortcut, would
+  otherwise fail with a bare sharing error. When the newest segment had passed 64 MiB or was
+  damaged, it would instead start a segment of its own, and the copy already running would find
+  its own writes refused. A typed error lets the app give a plain message. The open handle is the
+  lock, not the file, so a crash leaves nothing behind that blocks the next start.
+- **Cost if wrong:** a second launch shows a message instead of bringing the first window
+  forward. Handing the first window the second launch's path can come later without changing the
+  journal. Outside Windows the lock is advisory and doesn't hold, and HiveMind runs only on
+  Windows.
+
+## Planning questions
+
+The M1 plan asked the owner five questions: encrypted exports, the portable layout, the menu bar,
+where the user guide lives, and the icon font. The owner answered all five on 2026-12-01 (R111 to
+R115). The owner chose how M1 is executed on 2026-12-02 (R116).
 
 ## Spec gaps found while planning
 
@@ -262,8 +729,9 @@ From the M1 plan; none blocks M1's first tasks.
 - Spec 8.1 asks for System32-only DLL loading, while R39 keeps the application directory in the
   search path and the Windows App SDK runtime loads from the app folder. M1 Task 20's import audit
   checks that every import resolves to an API set, a KnownDLL, System32 or the publish folder.
-- Spec 7.9 describes encrypted exports, but no Phase 1 feature ID owns them (open question 1).
-- The spec names the Fluent UI System Icons font (R104).
+- Spec 7.9 describes encrypted exports, but no Phase 1 feature ID owns them (R111).
+- The spec names the Fluent UI System Icons font (R104, R115).
+- The spec doesn't say where the user guide lives (R114).
 - Spec 7.9's sensitive-export warning needs M4's packs (R95).
 - The spec is silent on file dialogs (R108).
 - Spec 6.10's 225% text scaling, high contrast and Narrator / NVDA checks can't be automated
@@ -271,4 +739,27 @@ From the M1 plan; none blocks M1's first tasks.
 
 ## Task log
 
-No M1 task has started.
+- Pre-flight: the conflict scan found 25 problems across tasks, the Global Constraints and the
+  code; R118 to R127 settle them, and the plan carries each fix.
+- Task 1, registry paths and names: done, CI green. The controller's inspection added `==` and
+  `!=` to `RegistryPath`, so a later `a == b` compares paths by value, not by reference.
+- Task 2, path parsing and formatting: done, CI green, after a first run stopped at the usage
+  limit before it committed and a second run finished its draft. The inspection made PowerShell's
+  `-Name '(default)'` name the default value, as the registry provider does. Parked: the reg.exe
+  form doesn't escape `%`, so a key name like `a%PATH%b` would expand if pasted into cmd.exe.
+- Before Task 3: R128.
+- Task 3, value model and decoding: done, CI green. The inspection gave the string types their
+  Win32 names, capped the expansion of `REG_EXPAND_SZ` and quieted empty strings (R129).
+- Task 4, key model, source contract and path classification: done, CI green. `KeyFlags` became
+  `KeyAttributes`, and the inspection marked a user's classes below HKU (R131).
+- Before Task 5: R130.
+- Review pass over Tasks 1 to 4, at the owner's request: no logic errors found. R132 settles
+  the copy forms, including the `%` item Task 2 parked, and R133 keeps NUL off the clipboard.
+  Two tests were added: path-like key names and a trailing space through copy and paste.
+- Task 5, LiveSource over the native registry APIs: done, CI green, after a first run stopped at
+  the usage limit and a second run adopted its work. The inspection found no defects. R134
+  records the test route, the app-hive limits the task measured and two contract points.
+- Before Task 6: R135 to R138.
+- Task 6, data root and the per-user journal: done, CI green. The inspection added a lock on
+  the journal folder, so a second HiveMind for the same user gets a plain message instead of a
+  sharing error (R139).

@@ -98,17 +98,21 @@ The overview's Global Constraints apply in full. Restated here, with M1's own li
 | Memory | 300 MB working set in typical use |
 
 **Workflow**
-- Branch `phase-1/m1-read-only-browsing`, cut from `main` after the Phase 1 planning pull request
-  merges.
+- Branch `phase-1/m1-read-only-browsing`, cut from the planning branch's last commit, which holds
+  everything on `main` plus the owner's answers (R117).
 - Before every push: `dotnet build HiveMind.slnx -c Release` with zero warnings and
   `dotnet test HiveMind.slnx -c Release --no-build --filter "FullyQualifiedName!~UITests"` (R4).
-  UI tests run against a publish folder named by `HIVEMIND_PUBLISH_DIR`.
+  UI tests run against a publish folder named by `HIVEMIND_PUBLISH_DIR`. UI tests, the
+  pseudo-localized run and the Defender gate run only in CI after the push: the implementer never
+  publishes and launches `HiveMind.exe` locally (R123).
 - Windows-only tests start with `Assert.SkipUnless(OperatingSystem.IsWindows(), "Windows only")`
-  and their projects declare `[assembly: SupportedOSPlatform("windows10.0.17763")]`.
+  and their projects declare `[assembly: SupportedOSPlatform("windows10.0.17763")]`. Core.Tests
+  runs on Linux and gets no assembly-level attribute: its Windows-only tests carry
+  `[SupportedOSPlatform("windows")]` on the method (R127).
 - Tests that touch a registry use `TempHive` app hives (`tests/HiveMind.TestKit`). Read-only checks
   against live hives happen only in the UI tests and the benchmarks.
 - Decisions taken while executing go to the Phase 1 decision log
-  (`docs/superpowers/decisions/2026-12-01-phase-1-decisions.md`, R111 onward) with decision, why
+  (`docs/superpowers/decisions/2026-12-01-phase-1-decisions.md`, R118 onward) with decision, why
   and cost if wrong; risks are cited by OR number.
 
 ## Review Focus
@@ -126,8 +130,9 @@ exercise, most likely first. Each has its pinning test in the owning task.
 2. **Names regedit can't carry.** Embedded NULs, 255-character key names, 16,383-character value
    names, leading or trailing spaces, and names that look like paths (`a/b`, `..`). Expected:
    shown with U+2400, never trimmed; formats that can't express them (`.reg` header, `reg.exe`) are
-   disabled with a reason; exports skip and list them instead of silently writing a different
-   name. Task 2 (`CanFormat_NameWithNul_FalseForRegHeaderAndRegExe`) and Task 8
+   disabled with a reason, and so is copying a NUL-named path in any format (R133); exports skip
+   and list them instead of silently writing a different name. Task 2
+   (`CanFormat_NameWithNul_FalseForRegHeaderAndRegExe`) and Task 8
    (`Export_NulNamedValue_IsSkippedAndReported`).
 3. **Keys that change under the walk.** A key deleted, re-permissioned or unloaded between the
    listing and the open, during expand, Expand all, export or a watch. Expected: the row gets the
@@ -137,9 +142,15 @@ exercise, most likely first. Each has its pinning test in the owning task.
    (`Export_SubkeyDeniedMidWalk_ContinuesAndReportsIt`).
 4. **Malformed or huge value data.** A REG_DWORD of 3 or 5 bytes, an odd-length REG_SZ, a REG_SZ
    without its terminator, a REG_MULTI_SZ without the final empty string, an unknown type code, and
-   a 100 MB value. Expected: hex with a "Malformed" note, the list reads at most 65,536 bytes per
-   value, and no exception. Task 3 (`Decode_MalformedData_ShowsHexAndNote`) and Task 5
-   (`ReadValues_HugeValue_ReadsOnlyThePreview`).
+   a 100 MB value. Expected: only a wrong-length number or an odd-length string falls back to hex
+   with a "Malformed" note, and an unknown type code shows hex with no note (R128); a REG_SZ without
+   its terminator shows its text with the note "Not NUL-terminated", and a REG_MULTI_SZ without the
+   final empty string shows its strings with the note "Missing the final empty string" (R119). The
+   list reads at most 65,536 bytes per value, and nothing throws. Task 3
+   (`Decode_MalformedData_ShowsHexAndNote`, `String_WithoutTerminator_ShownWithNote`,
+   `MultiString_WithoutFinalEmptyString_ShownWithNote`) and Task 5
+   (`ReadValues_HugeValue_ReadsOnlyThePreview`). An empty string value has no note, and a
+   REG_EXPAND_SZ whose expansion would pass 32,768 characters shows none (R129).
 5. **HiveMind's own files damaged.** A torn journal record after a crash, a truncated or hand-edited
    `settings.json`, `favorites.json` or `session.json`, and a portable folder that is read-only.
    Expected: the journal keeps recording in a new segment chained to the last good hash, a bad
@@ -164,8 +175,9 @@ Where the work lands (each task's Files block lists the files and is the authori
 | Data root, user journal, JSON stores | `src/HiveMind.Core/Storage/`, `Audit/`; `Journal/JournalWriter.cs` gets a stream seam | 6, 7 |
 | Exporters and golden files | `src/HiveMind.Core/Export/`, `tests/HiveMind.Core.Tests/Export/Golden/` | 8 |
 | Live registry, watching, indirect strings, key security | `src/HiveMind.Interop/Registry/`, `NativeMethods.txt` | 5 |
-| Install-folder audit, elevation status, volumes, file dialogs | `src/HiveMind.Interop/System/` | 15, 17 |
-| Screen logic | `src/HiveMind.ViewModels/` (Services, Commands, Shell, Tree, Values, Address, Details, Favorites, Palette, Export, Settings) | 9 to 16 |
+| Install-folder audit, elevation status, volumes, file dialogs | `src/HiveMind.Interop/Platform/` | 15, 17 |
+| File-system notes (pure) | `src/HiveMind.Core/Platform/FileSystemProblems.cs` | 15 |
+| Screen logic | `src/HiveMind.ViewModels/` (Services, Commands, Shell, Tree, Values, Address, Details, Favorites, Palette, Export, Settings, Help) | 9 to 16, 18 |
 | Views, composition, automation peers, strings | `src/HiveMind.App/` (Composition, Views, Automation, Strings/en-US) | 9, 17, 18 |
 | Shared test helpers | `tests/HiveMind.Testing/` (fake source, recording audit sink); `tests/HiveMind.TestKit/` (NUL names, junctions) | 4, 5, 7, 15 |
 | UI tests | `tests/HiveMind.App.UITests/` | 17 to 20 |
@@ -173,7 +185,7 @@ Where the work lands (each task's Files block lists the files and is the authori
 | Benchmarks | `benchmarks/HiveMind.Benchmarks/` | 21 |
 | Build, packaging, Defender scenario | `eng/Publish-HiveMind.ps1`, `New-PseudoLocalization.ps1`, `New-PortableZip.ps1`, `release-gate/scenarios/03-browse-and-export.ps1` | 19, 20 |
 | CI | `.github/workflows/ci.yml` | 9, 19, 20, 21 |
-| Documentation | `docs/user-guide.md`, `development.md`, `benchmarks/phase-1-m1.md`, `security/threat-model.md`, the Phase 1 decision log | 20, 22 |
+| Documentation | `docs/user-guide.md` (ships in the app, R114), `development.md`, `benchmarks/phase-1-m1.md`, `security/threat-model.md`, the Phase 1 decision log | 18, 20, 22 |
 
 Task order: 1 to 22 in sequence. Tasks 1 to 8 are Core and Interop; 9 to 16 ViewModels; 17 to 20
 the App, its tests and packaging; 21 and 22 measurement and handoff.
@@ -208,7 +220,7 @@ the App, its tests and packaging; 21 and 22 measurement and handoff.
     `string ForDisplay(string name)`, `string RootFullName(RootKey)`, `string RootShortName(RootKey)`,
     `bool IsValidKeyName(string name, out string? reason)`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```csharp
 [Fact] public void Child_ThenParent_RoundTrips()
@@ -265,23 +277,23 @@ public void Child_InvalidName_Throws(string name) =>
 }
 ```
 
-- [ ] **Step 2: Run the tests to verify they fail**
+- [x] **Step 2: Run the tests to verify they fail**
 
 Run: `dotnet test tests/HiveMind.Core.Tests -c Release --filter "FullyQualifiedName~Registry"`
 Expected: build error, `RegistryPath` is not defined.
 
-- [ ] **Step 3: Implement the four files**
+- [x] **Step 3: Implement the four files**
 
 `RegistryPath` is immutable, stores its segments in an array, and validates each new segment with
 `RegistryNames.IsValidKeyName` (non-empty, no backslash, at most 255 UTF-16 code units; a NUL is
 allowed). `ForDisplay` only replaces `'\0'` with U+2400 and changes nothing else.
 
-- [ ] **Step 4: Run the tests to verify they pass**
+- [x] **Step 4: Run the tests to verify they pass**
 
 Run: `dotnet test tests/HiveMind.Core.Tests -c Release --filter "FullyQualifiedName~Registry"`
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/HiveMind.Core/Registry tests/HiveMind.Core.Tests/Registry
@@ -316,7 +328,7 @@ git commit -m "feat(core): add registry paths, roots and display names"
     CannotFormatReason(RegistryPath path, PathFormat format, string? currentUserSid = null); }`
     `Format` throws `ArgumentException` when `CanFormat` is false.
 
-- [ ] **Step 1: Write the failing parser tests**
+- [x] **Step 1: Write the failing parser tests**
 
 ```csharp
 const string Sid = "S-1-5-21-1000-1000-1000-1001";
@@ -384,7 +396,7 @@ public void Parse_NotARegistryPath_ReturnsNull(string text) => Assert.Null(PathP
     Assert.Null(PathParser.Parse(@"HKLM\" + new string('x', 70_000)));
 ```
 
-- [ ] **Step 2: Write the failing formatter tests**
+- [x] **Step 2: Write the failing formatter tests**
 
 ```csharp
 static readonly RegistryPath Contoso = RegistryPath.ForRoot(RootKey.LocalMachine).Child("SOFTWARE").Child("Contoso");
@@ -429,12 +441,12 @@ public void FormatThenParse_RoundTrips(PathFormat format) =>
     Assert.Equal(Contoso, PathParser.Parse(PathFormatter.Format(Contoso, format, Sid), Sid)!.Key);
 ```
 
-- [ ] **Step 3: Run the tests to verify they fail**
+- [x] **Step 3: Run the tests to verify they fail**
 
 Run: `dotnet test tests/HiveMind.Core.Tests -c Release --filter "FullyQualifiedName~PathParser|FullyQualifiedName~PathFormatter"`
 Expected: build error, `PathParser` is not defined.
 
-- [ ] **Step 4: Implement the parser and the formatter**
+- [x] **Step 4: Implement the parser and the formatter**
 
 The parser trims whitespace and one pair of surrounding quotes, refuses input over 65,536
 characters, recognises a command line by its first token (`reg`, `reg.exe`, any case; a PowerShell
@@ -447,12 +459,12 @@ formatter quotes `reg.exe` paths always; HKCR has no native form ("HKCR merges H
 and the user's classes, so it has no single native path"); PowerShell drives exist only for HKLM
 and HKCU.
 
-- [ ] **Step 5: Run the tests to verify they pass**
+- [x] **Step 5: Run the tests to verify they pass**
 
 Run: `dotnet test tests/HiveMind.Core.Tests -c Release --filter "FullyQualifiedName~PathParser|FullyQualifiedName~PathFormatter"`
 Expected: PASS.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add src/HiveMind.Core/Registry tests/HiveMind.Core.Tests/Registry
@@ -467,15 +479,15 @@ git commit -m "feat(core): parse and format registry paths in every common synta
 
 **Files:**
 - Create: `src/HiveMind.Core/Registry/RegValueType.cs`, `ValueEntry.cs`, `DecodedValue.cs`,
-  `ValueDecoder.cs`, `IIndirectStringResolver.cs`
+  `ValueNoteKind.cs`, `ValueDecoder.cs`, `IIndirectStringResolver.cs`
 - Test: `tests/HiveMind.Core.Tests/Registry/ValueDecoderTests.cs`
 
 **Interfaces:**
 - Consumes: nothing beyond Task 1.
 - Produces:
   - `public readonly record struct RegValueType(uint Code)` with static readonly fields `None` (0),
-    `String` (1), `ExpandString` (2), `Binary` (3), `DWord` (4), `DWordBigEndian` (5), `Link` (6),
-    `MultiString` (7), `ResourceList` (8), `FullResourceDescriptor` (9),
+    `Sz` (1), `ExpandSz` (2), `Binary` (3), `DWord` (4), `DWordBigEndian` (5), `Link` (6),
+    `MultiSz` (7), `ResourceList` (8), `FullResourceDescriptor` (9),
     `ResourceRequirementsList` (10), `QWord` (11); `string Name` (`REG_SZ`, `REG_EXPAND_SZ`,
     `REG_BINARY`, `REG_DWORD`, `REG_DWORD_BIG_ENDIAN`, `REG_LINK`, `REG_MULTI_SZ`,
     `REG_RESOURCE_LIST`, `REG_FULL_RESOURCE_DESCRIPTOR`, `REG_RESOURCE_REQUIREMENTS_LIST`,
@@ -483,15 +495,17 @@ git commit -m "feat(core): parse and format registry paths in every common synta
   - `public sealed record ValueEntry(string Name, RegValueType Type, long DataLength,
     ReadOnlyMemory<byte> Preview)` with `public const int PreviewLimit = 65_536`,
     `bool IsDefault` (name is empty), `bool IsTruncated` (`DataLength > Preview.Length`).
+  - `public enum ValueNoteKind { None, Malformed, Truncated, NotResolved, NotNulTerminated,
+    MissingFinalEmptyString }` (R128).
   - `public sealed record DecodedValue(string Data, string? Decoded, string? Note, bool IsMalformed,
-    IReadOnlyList<string>? Items = null)`.
+    IReadOnlyList<string>? Items = null, ValueNoteKind NoteKind = ValueNoteKind.None)`.
   - `public interface IIndirectStringResolver { string? Resolve(string indirectString); }`
     (null means "not resolved").
   - `public static class ValueDecoder` with `const string DefaultValueName = "(Default)"`,
     `const string ValueNotSet = "(value not set)"`, `const string NotResolvedNote = "Not resolved"`,
     `static DecodedValue Decode(ValueEntry value, IIndirectStringResolver? resolver)`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```csharp
 static ValueEntry V(RegValueType t, byte[] d, string name = "v", long? length = null) =>
@@ -510,30 +524,30 @@ static byte[] Sz(string s) => Encoding.Unicode.GetBytes(s + "\0");
 [Fact] public void Binary_IsLowercaseHexBytes() =>
     Assert.Equal("01 ab ff", ValueDecoder.Decode(V(RegValueType.Binary, [0x01, 0xAB, 0xFF]), null).Data);
 [Fact] public void String_DropsTheTerminator() =>
-    Assert.Equal("hello", ValueDecoder.Decode(V(RegValueType.String, Sz("hello")), null).Data);
+    Assert.Equal("hello", ValueDecoder.Decode(V(RegValueType.Sz, Sz("hello")), null).Data);
 [Fact] public void ExpandString_DecodedColumnIsExpanded()
 {
     Environment.SetEnvironmentVariable("HIVEMIND_TEST_EXPAND", "expanded");
-    var d = ValueDecoder.Decode(V(RegValueType.ExpandString, Sz("%HIVEMIND_TEST_EXPAND%\\x")), null);
+    var d = ValueDecoder.Decode(V(RegValueType.ExpandSz, Sz("%HIVEMIND_TEST_EXPAND%\\x")), null);
     Assert.Equal("%HIVEMIND_TEST_EXPAND%\\x", d.Data);
     Assert.Equal("expanded\\x", d.Decoded);
 }
 [Fact] public void MultiString_ItemsAndPreview()
 {
-    var d = ValueDecoder.Decode(V(RegValueType.MultiString, Encoding.Unicode.GetBytes("a\0b c\0\0")), null);
+    var d = ValueDecoder.Decode(V(RegValueType.MultiSz, Encoding.Unicode.GetBytes("a\0b c\0\0")), null);
     Assert.Equal(["a", "b c"], d.Items);
     Assert.Equal("a b c", d.Data);
     Assert.Equal("2 items: a | b c", d.Decoded);
 }
 [Fact] public void IndirectString_ResolvedIntoDecoded()
 {
-    var d = ValueDecoder.Decode(V(RegValueType.String, Sz("@shell32.dll,-21769")), new StubResolver("Desktop"));
+    var d = ValueDecoder.Decode(V(RegValueType.Sz, Sz("@shell32.dll,-21769")), new StubResolver("Desktop"));
     Assert.Equal("@shell32.dll,-21769", d.Data);
     Assert.Equal("Desktop", d.Decoded);
 }
 [Fact] public void Decode_IndirectString_ResolverRefuses_ShowsRawText()
 {
-    var d = ValueDecoder.Decode(V(RegValueType.String, Sz(@"@\\server\share\x.dll,-1")), new StubResolver(null));
+    var d = ValueDecoder.Decode(V(RegValueType.Sz, Sz(@"@\\server\share\x.dll,-1")), new StubResolver(null));
     Assert.Equal(@"@\\server\share\x.dll,-1", d.Data);
     Assert.Null(d.Decoded);
     Assert.Equal(ValueDecoder.NotResolvedNote, d.Note);
@@ -555,18 +569,39 @@ public void Decode_MalformedData_ShowsHexAndNote(uint code, byte[] data, string 
 }
 [Fact] public void String_WithoutTerminator_ShownWithNote()
 {
-    var d = ValueDecoder.Decode(V(RegValueType.String, Encoding.Unicode.GetBytes("abc")), null);
+    var d = ValueDecoder.Decode(V(RegValueType.Sz, Encoding.Unicode.GetBytes("abc")), null);
     Assert.Equal("abc", d.Data);
     Assert.False(d.IsMalformed);
     Assert.Equal("Not NUL-terminated", d.Note);
 }
 [Fact] public void MultiString_WithoutFinalEmptyString_ShownWithNote() =>
     Assert.Equal("Missing the final empty string",
-        ValueDecoder.Decode(V(RegValueType.MultiString, Encoding.Unicode.GetBytes("a\0b\0")), null).Note);
+        ValueDecoder.Decode(V(RegValueType.MultiSz, Encoding.Unicode.GetBytes("a\0b\0")), null).Note);
 [Fact] public void UnknownType_NamedByCode_ShownAsHex()
 {
     Assert.Equal("REG_0x0000002A", new RegValueType(42).Name);
-    Assert.Equal("de ad", ValueDecoder.Decode(V(new RegValueType(42), [0xDE, 0xAD]), null).Data);
+    var d = ValueDecoder.Decode(V(new RegValueType(42), [0xDE, 0xAD]), null);
+    Assert.Equal("de ad", d.Data);
+    Assert.False(d.IsMalformed);   // R128: vendors define their own type codes
+    Assert.Null(d.Note);
+}
+[Fact] public void NoteKind_NamesEveryNote_OneNoteByPrecedence()
+{
+    Assert.Equal(ValueNoteKind.None, ValueDecoder.Decode(V(RegValueType.Sz, Sz("hello")), null).NoteKind);
+    Assert.Equal(ValueNoteKind.Malformed, ValueDecoder.Decode(V(RegValueType.DWord, [1, 2, 3]), null).NoteKind);
+    Assert.Equal(ValueNoteKind.NotNulTerminated,
+        ValueDecoder.Decode(V(RegValueType.Sz, Encoding.Unicode.GetBytes("abc")), null).NoteKind);
+    Assert.Equal(ValueNoteKind.MissingFinalEmptyString,
+        ValueDecoder.Decode(V(RegValueType.MultiSz, Encoding.Unicode.GetBytes("a\0b\0")), null).NoteKind);
+    Assert.Equal(ValueNoteKind.NotResolved,
+        ValueDecoder.Decode(V(RegValueType.Sz, Sz("@x.dll,-1")), new StubResolver(null)).NoteKind);
+    // Malformed beats Truncated; a cut-short string is never resolved or called unterminated
+    Assert.Equal(ValueNoteKind.Malformed,
+        ValueDecoder.Decode(V(RegValueType.DWord, new byte[ValueEntry.PreviewLimit], length: 200_000), null).NoteKind);
+    var cut = ValueDecoder.Decode(V(RegValueType.Sz, Encoding.Unicode.GetBytes("@x.dll,-1"), length: 200_000),
+        new StubResolver("never"));
+    Assert.Equal(ValueNoteKind.Truncated, cut.NoteKind);
+    Assert.Null(cut.Decoded);
 }
 [Fact] public void Truncated_NotesHowMuchIsShown() =>
     Assert.Equal("Showing the first 65,536 of 104,857,600 bytes",
@@ -575,25 +610,31 @@ public void Decode_MalformedData_ShowsHexAndNote(uint code, byte[] data, string 
 
 `StubResolver` is a five-line test class in the same file returning its constructor argument.
 
-- [ ] **Step 2: Run the tests to verify they fail**
+- [x] **Step 2: Run the tests to verify they fail**
 
 Run: `dotnet test tests/HiveMind.Core.Tests -c Release --filter "FullyQualifiedName~ValueDecoder"`
 Expected: build error, `ValueDecoder` is not defined.
 
-- [ ] **Step 3: Implement the five files**
+- [x] **Step 3: Implement the five files**
 
 `Decode` never throws: anything it can't interpret becomes hex with a note. Hex strings are built
 with `Convert.ToHexStringLower` per byte, separated by single spaces. The decoder resolves an
 indirect string only when a `REG_SZ` or `REG_EXPAND_SZ` starts with `@`, and passes the whole
 string, unexpanded, to the resolver. Numbers format with `CultureInfo.InvariantCulture`; the
-truncation note uses `N0`.
+truncation note uses `N0`. A value carries at most one note, by precedence: Malformed, then
+Truncated, then NotResolved, then the two string notes; a truncated string is never passed to the
+resolver and never noted as unterminated. An unknown type code shows hex with no note and is not
+malformed. `Note` and the multi-string summary in `Decoded` stay English: they serve tests, logs
+and exports, and the UI words its own text from `NoteKind` (R128).
+A string value with no data at all is empty and has no note, and a `REG_EXPAND_SZ` whose expansion
+would pass `ValueDecoder.MaxExpandedLength` (32,768) characters shows no expansion (R129).
 
-- [ ] **Step 4: Run the tests to verify they pass**
+- [x] **Step 4: Run the tests to verify they pass**
 
 Run: `dotnet test tests/HiveMind.Core.Tests -c Release --filter "FullyQualifiedName~ValueDecoder"`
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/HiveMind.Core/Registry tests/HiveMind.Core.Tests/Registry
@@ -608,23 +649,23 @@ git commit -m "feat(core): decode registry values for display"
 VIEW-04, VIEW-05, NAV-09.
 
 **Files:**
-- Create: `src/HiveMind.Core/Registry/KeyEntry.cs`, `KeyDetails.cs`, `KeyFlags.cs`, `KeyAccess.cs`,
-  `KeySecuritySummary.cs`, `SourceCapabilities.cs`, `IRegistrySource.cs`,
+- Create: `src/HiveMind.Core/Registry/KeyEntry.cs`, `KeyDetails.cs`, `KeyAttributes.cs`,
+  `KeyAccess.cs`, `KeySecuritySummary.cs`, `SourceCapabilities.cs`, `IRegistrySource.cs`,
   `RegistrySourceException.cs`, `ProtectedHives.cs`, `Wow64Keys.cs`
 - Create: `tests/HiveMind.Testing/Registry/FakeRegistrySource.cs`
 - Test: `tests/HiveMind.Core.Tests/Registry/ProtectedHivesTests.cs`, `Wow64KeysTests.cs`,
   `FakeRegistrySourceTests.cs`
 
 **Interfaces:**
-- Consumes: Tasks 1 and 3.
+- Consumes: Tasks 1 and 3, and Task 2's `PathParser` (the `Classify` test parses its paths).
 - Produces:
   - `public sealed record KeyEntry(string Name, DateTimeOffset? LastWriteTime)`.
-  - `[Flags] public enum KeyFlags { None = 0, Volatile = 1, SymbolicLink = 2, HiveRoot = 4,
+  - `[Flags] public enum KeyAttributes { None = 0, Volatile = 1, SymbolicLink = 2, HiveRoot = 4,
     VirtualizationCandidate = 8, VirtualizationEnabled = 16, VirtualTarget = 32, VirtualStore = 64,
     VirtualSource = 128 }`.
   - `public enum KeyAccess { Unknown, ReadOnly, ReadWrite, Denied, Locked }`.
   - `public sealed record KeyDetails(RegistryPath Path, string? ClassName, int SubKeyCount,
-    int ValueCount, DateTimeOffset? LastWriteTime, int MaxValueDataLength, KeyFlags Flags,
+    int ValueCount, DateTimeOffset? LastWriteTime, int MaxValueDataLength, KeyAttributes Flags,
     string? LinkTarget)`.
   - `public sealed record KeySecuritySummary(string OwnerSid, string? OwnerName,
     KeyAccess CurrentUserAccess, int AceCount, bool HasExplicitAces, bool InheritanceProtected,
@@ -650,12 +691,13 @@ VIEW-04, VIEW-05, NAV-09.
   - `public static class ProtectedHives { bool IsProtected(RegistryPath path); }`.
   - `public enum Wow64Status { NotAffected, Redirected, Shared, Wow64Node }` and
     `public static class Wow64Keys { Wow64Status Classify(RegistryPath path); }`.
-  - `FakeRegistrySource : IRegistrySource` (test helper) with `AddKey(RegistryPath, KeyFlags = None,
-    string? className = null)`, `SetValue(RegistryPath, string name, RegValueType, byte[])`,
-    `Deny(RegistryPath)`, `Remove(RegistryPath)`, `RaiseChanged(RegistryPath)`,
-    `int CallsOnThread(int managedThreadId)` and `TimeSpan EnumerateDelayPerKey`.
+  - `FakeRegistrySource : IRegistrySource` (test helper) with `AddKey(RegistryPath, KeyAttributes =
+    None, string? className = null)`, `SetValue(RegistryPath, string name, RegValueType, byte[])`,
+    `Deny(RegistryPath)`, `Remove(RegistryPath)`, `RaiseChanged(RegistryPath)`, `int
+    CallsOnThread(int managedThreadId)`, `int CallsFor(RegistryPath path)` (every `IRegistrySource`
+    call on that path or below it, including calls that threw) and `TimeSpan EnumerateDelayPerKey`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```csharp
 static RegistryPath Hklm(params string[] s) => RegistryPath.Create(RootKey.LocalMachine, s);
@@ -693,33 +735,56 @@ public void Classify(string path, Wow64Status expected) =>
     Assert.Equal(RegistrySourceFailure.AccessDenied, ex.Failure);
     Assert.Equal(5, ex.NativeError);
 }
-[Fact] public void Fake_MissingKey_ThrowsNotFoundWithNativeError2() =>
-    Assert.Equal(RegistrySourceFailure.NotFound, Assert.Throws<RegistrySourceException>(
-        () => new FakeRegistrySource().ReadValues(Hklm("Nope"), RegistryBitness.Bits64)).Failure);
+[Fact] public void Fake_MissingKey_ThrowsNotFoundWithNativeError2()
+{
+    var ex = Assert.Throws<RegistrySourceException>(
+        () => new FakeRegistrySource().ReadValues(Hklm("Nope"), RegistryBitness.Bits64));
+    Assert.Equal(RegistrySourceFailure.NotFound, ex.Failure);
+    Assert.Equal(2, ex.NativeError);
+}
+[Fact] public void Fake_CallsFor_CountsThePathAndBelow()
+{
+    var fake = new FakeRegistrySource();
+    var key = Hklm("SOFTWARE", "Contoso");
+    fake.AddKey(key);
+    fake.AddKey(key.Child("Child"));
+    fake.QueryKey(key, RegistryBitness.Bits64);
+    fake.ReadValues(key.Child("Child"), RegistryBitness.Bits64);
+    Assert.Throws<RegistrySourceException>(
+        () => fake.QueryKey(key.Child("Missing"), RegistryBitness.Bits64));
+    Assert.Equal(3, fake.CallsFor(key));
+    Assert.Equal(1, fake.CallsFor(key.Child("Child")));
+    Assert.Equal(0, fake.CallsFor(Hklm("SYSTEM")));
+}
 ```
 
-- [ ] **Step 2: Run the tests to verify they fail**
+- [x] **Step 2: Run the tests to verify they fail**
 
 Run: `dotnet test tests/HiveMind.Core.Tests -c Release --filter "FullyQualifiedName~ProtectedHives|FullyQualifiedName~Wow64Keys|FullyQualifiedName~FakeRegistrySource"`
 Expected: build error, `ProtectedHives` is not defined.
 
-- [ ] **Step 3: Implement the Core types and the fake**
+- [x] **Step 3: Implement the Core types and the fake**
 
 `Wow64Keys` holds the redirected and shared lists from Microsoft's "Registry Keys Affected by WOW64"
 page as a static table, with the page named in a comment. Under HKCR, `CLSID`, `DirectShow`,
 `Interface`, `Media Type` and `MediaFoundation` are redirected and the rest is shared; under
 HKLM\SOFTWARE, the shared list wins over the redirected default; the `SOFTWARE` key itself and
-everything outside it are `NotAffected`. The fake stores keys in a sorted dictionary keyed by
-`RegistryPath`, raises `RegistrySourceException` with native errors 2 (NotFound) and 5
-(AccessDenied), sleeps `EnumerateDelayPerKey` per key it yields, and records the managed thread ID of
-every call so ViewModel tests can assert the UI thread never called it.
+everything outside it are `NotAffected`. Paths below HKLM\SOFTWARE\Classes, HKCU\Software\Classes,
+`HKU\<SID>\Software\Classes` and `HKU\<SID>_Classes` classify as the same paths below HKCR do
+(R131). The key-kind enum is `KeyAttributes`, as `FileAttributes` is named, because analyzer rule
+CA1711 refuses a type name that ends in `Flags` (R131). The fake stores keys in a sorted dictionary
+keyed by `RegistryPath`, raises `RegistrySourceException` with native errors 2 (NotFound) and 5
+(AccessDenied), sleeps `EnumerateDelayPerKey` per key it yields, and records the path and the
+managed thread ID of every call, before it can throw, so ViewModel tests can assert the UI thread
+never called it. `CallsFor` counts the recorded paths that are the given path or a descendant of it
+(`IsSameOrDescendantOf`); Tasks 8 and 10 use it.
 
-- [ ] **Step 4: Run the tests to verify they pass**
+- [x] **Step 4: Run the tests to verify they pass**
 
 Run: `dotnet test tests/HiveMind.Core.Tests -c Release --filter "FullyQualifiedName~ProtectedHives|FullyQualifiedName~Wow64Keys|FullyQualifiedName~FakeRegistrySource"`
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/HiveMind.Core/Registry tests/HiveMind.Testing/Registry tests/HiveMind.Core.Tests/Registry
@@ -754,16 +819,19 @@ git commit -m "feat(core): add the registry source contract, locked hives and WO
   - `public sealed class LiveSource : IRegistrySource` with `static LiveSource Create()` (the five
     predefined roots, display name "This PC", capabilities `Read | Watch | LastWriteTime |
     Security`) and `static LiveSource ForRoots(IReadOnlyDictionary<RootKey, SafeRegistryHandle>
-    roots, string displayName = "Test hives")`.
+    roots, string displayName = "Test hives")`, and
+    `public static uint AccessMask(RegistryBitness bitness)` (`KEY_READ` plus `KEY_WOW64_64KEY`
+    or `KEY_WOW64_32KEY`).
   - `public sealed class IndirectStringResolver : IIndirectStringResolver` with
     `string? Resolve(string indirectString)` and
     `static bool IsAllowedResourcePath(string expandedPath)`.
 
-- [ ] **Step 1: Write the failing LiveSource tests**
+- [x] **Step 1: Write the failing LiveSource tests**
 
 Each test starts with `Assert.SkipUnless(OperatingSystem.IsWindows(), "Windows only")`, creates a
 `TempHive`, populates it with `RegistryKey` or `NulNames`, and maps it to `RootKey.LocalMachine`
-with `LiveSource.ForRoots`.
+with `LiveSource.ForRoots`. No test reads the live registry (R120); `AccessMask_MapsViewToWow64Flag`
+is a pure function and creates no hive.
 
 ```csharp
 [Fact] public void EnumerateSubKeys_ReturnsNamesWithLastWriteTimes()
@@ -776,32 +844,40 @@ with `LiveSource.ForRoots`.
     // Assert.Equal(16_383, values.Single().Name.Length);
 [Fact] public void ReadValues_NulNamedValue_ReturnsTheExactName()
 [Fact] public void ReadValues_HugeValue_ReadsOnlyThePreview()
-    // 1,048,576-byte REG_BINARY: Assert.Equal(1_048_576, v.DataLength); Assert.Equal(ValueEntry.PreviewLimit, v.Preview.Length);
+    // 1,040,000-byte REG_BINARY (R134): Assert.Equal(1_040_000, v.DataLength);
+    // Assert.Equal(ValueEntry.PreviewLimit, v.Preview.Length);
 [Fact] public void ReadValueData_ReturnsAllBytes()
-    // Assert.Equal(1_048_576, source.ReadValueData(key, "big", Bits64).Length);
+    // Assert.Equal(1_040_000, source.ReadValueData(key, "big", Bits64).Length);
 [Fact] public void QueryKey_ClassNameCountsAndVolatileFlag()
-    // key created with class "HiveMindClass" and REG_OPTION_VOLATILE: Assert.Equal("HiveMindClass", d.ClassName); Assert.True(d.Flags.HasFlag(KeyFlags.Volatile));
+    // key created with class "HiveMindClass" and REG_OPTION_VOLATILE: Assert.Equal("HiveMindClass", d.ClassName); Assert.True(d.Flags.HasFlag(KeyAttributes.Volatile));
 [Fact] public void QueryKey_SymbolicLink_ReportsFlagAndTarget()
     // skips with "App hives refuse symbolic links on this Windows build" when REG_OPTION_CREATE_LINK fails
 [Fact] public void QueryKey_DeniedKey_ThrowsAccessDeniedWithNativeError5()
-    // DACL set to deny the current user KEY_READ through RegistryKey.SetAccessControl in the test
+    // hive written offline with offreg.dll, the key readable only through Everyone, queried under
+    // a copy of the process token with Everyone deny-only (R134)
 [Fact] public void QueryKey_DeletedKey_ThrowsNotFound()
 [Fact] public void EnumerateSubKeys_KeyDeletedBeforeFirstMoveNext_ThrowsNotFound()
 [Fact] public void GetSecuritySummary_OwnerAndAccess()
-    // Assert.Equal(WindowsIdentity.GetCurrent().User!.Value, s.OwnerSid); Assert.Equal(KeyAccess.ReadWrite, s.CurrentUserAccess);
+    // the token's default owner (TokenOwner), not TokenUser: an elevated runner's is Administrators
+    // Assert.Equal(WindowsIdentity.GetCurrent().Owner!.Value, s.OwnerSid);
+    // Assert.Equal(KeyAccess.ReadWrite, s.CurrentUserAccess);
 [Fact] public void GetSecuritySummary_ReadOnlyDacl_ReportsReadOnly()
 [Fact] public void QueryKey_ProtectedPath_ThrowsAccessDeniedWithoutOpening()
     // ForRoots maps HKLM; source.QueryKey(HKLM\SAM) throws AccessDenied, NativeError 5, message "SAM and SECURITY are locked"
 [Fact] public async Task Watch_ValueAdded_RaisesChangedWithin2Seconds()
 [Fact] public void Watch_Dispose_StopsCallbacks()
-[Fact] public void Bitness32_OpensWithWow64_32Key()
-    // read-only check on the live HKLM\SOFTWARE: Create().EnumerateSubKeys(HKLM\SOFTWARE, Bits32) contains no "WOW6432Node"; skipped on non-64-bit OS
+[Fact] public void AccessMask_MapsViewToWow64Flag()
+    // Assert.Equal(0x20019u | 0x0100u, LiveSource.AccessMask(RegistryBitness.Bits64));
+    // Assert.Equal(0x20019u | 0x0200u, LiveSource.AccessMask(RegistryBitness.Bits32));
+    // the live 32-bit read is Task 21's navigation self-check (R120)
+[Fact] public void QueryKey_ForRootsSource_NeverSetsHiveRoot()
+    // Assert.False(source.QueryKey(root, Bits64).Flags.HasFlag(KeyAttributes.HiveRoot));
 ```
 
 Write each test body with the assertion shown in its comment; the comments here are the
 assertions, not optional notes.
 
-- [ ] **Step 2: Write the failing resolver and policy tests**
+- [x] **Step 2: Write the failing resolver and policy tests**
 
 ```csharp
 [Theory]
@@ -840,25 +916,39 @@ In `tests/HiveMind.Policy.Tests/M1PolicyTests.cs`:
     Assert.Empty(DeclaredEntryPoints().Where(e => forbidden.Any(f => e.StartsWith(f, StringComparison.OrdinalIgnoreCase))));
 }
 [Fact] public void LiveSource_OpensKeysWithReadAccessOnly()
-    // greps src/HiveMind.Interop/Registry/*.cs: Assert.DoesNotContain "KEY_WRITE", "KEY_SET_VALUE", "KEY_CREATE_SUB_KEY", "KEY_ALL_ACCESS", "WRITE_DAC", "WRITE_OWNER", "DELETE"
+{
+    // Reads src/HiveMind.Interop/Registry/*.cs. Whole tokens only (R121): ERROR_KEY_DELETED and
+    // STATUS_KEY_DELETED stay allowed, because '_' is a word character.
+    var rights = new Regex(@"\b(DELETE|KEY_WRITE|KEY_SET_VALUE|KEY_CREATE_SUB_KEY|KEY_ALL_ACCESS|"
+        + @"WRITE_DAC|WRITE_OWNER|GENERIC_WRITE|GENERIC_ALL|MAXIMUM_ALLOWED)\b");
+    Assert.Empty(RegistrySourceFiles().Where(f => rights.IsMatch(File.ReadAllText(f))));
+}
 ```
 
 M2 replaces `Interop_DeclaresNoRegistryWriteApi` with its architecture test (only the change engine
 and the broker reference write declarations).
 
-- [ ] **Step 3: Run the tests to verify they fail**
+- [x] **Step 3: Run the tests to verify they fail**
 
 Run: `dotnet test tests/HiveMind.Interop.Tests -c Release --filter "FullyQualifiedName~Registry"`
 Expected: build error, `LiveSource` is not defined.
 
-- [ ] **Step 4: Implement LiveSource and its helpers**
+- [x] **Step 4: Implement LiveSource and its helpers**
 
-- Opening: a predefined root handle or a `ForRoots` handle, then `NtOpenKeyEx` for each path below
-  it, relative to the parent handle (`OBJECT_ATTRIBUTES.RootDirectory`), with a counted
-  `UNICODE_STRING` so NULs survive. Access is `KEY_READ` plus `KEY_WOW64_64KEY` or
-  `KEY_WOW64_32KEY` from the tab. Links are queried by opening with `OBJ_OPENLINK` and reading
-  `SymbolicLinkValue`. HKCR opens through `RegOpenKeyEx(HKEY_CLASSES_ROOT, ...)` to keep the merged
-  view, then continues with `NtOpenKeyEx` relative to that handle.
+- Opening (R130): when no name in the path holds a NUL, one `RegOpenKeyEx` call opens the whole path
+  below the root handle (a predefined root or a `ForRoots` handle) with `AccessMask(bitness)`:
+  `KEY_READ` plus `KEY_WOW64_64KEY` or `KEY_WOW64_32KEY` from the tab, so Windows applies the WOW64
+  view and the HKCR merge as it documents them. When a name holds a NUL, the names before it open
+  that way and each name from it on opens with `NtOpenKeyEx` relative to the parent handle
+  (`OBJECT_ATTRIBUTES.RootDirectory`), with a counted `UNICODE_STRING` so NULs survive. A path of
+  more than 32,767 characters opens in parts, each relative to the last. Links are queried by
+  opening with `OBJ_OPENLINK` and reading `SymbolicLinkValue`.
+- Under HKCR every read goes through the Win32 functions on the merged handle (`RegEnumKeyEx`,
+  `RegEnumValue`, `RegQueryInfoKey`, `RegQueryValueEx`), because `NtEnumerateKey` on that handle
+  sees only one half of the merge (R130). A value there larger than `PreviewLimit` has an empty
+  preview, `ReadValueData` finds its value by `RegEnumValue` index so NUL names still work, and key
+  flags come from `NtQueryKey` on the merged handle. Everywhere else the reads use the `Nt` calls
+  below.
 - `NtRegistry.cs` declares, with `[LibraryImport("ntdll.dll")]`: `NtOpenKeyEx`, `NtEnumerateKey`,
   `NtEnumerateValueKey`, `NtQueryKey` (KeyBasicInformation, KeyFullInformation,
   KeyFlagsInformation, KeyVirtualizationInformation), `NtQueryValueKey` and `NtClose`. Status codes
@@ -866,11 +956,12 @@ Expected: build error, `LiveSource` is not defined.
 - `ReadValues` asks for `KeyValuePartialInformation` with a buffer of `PreviewLimit` plus header,
   takes the true length from `STATUS_BUFFER_OVERFLOW`, and never allocates more than the preview.
 - `HiveRoot` comes from `HKLM\SYSTEM\CurrentControlSet\Control\hivelist`, read once per source.
+  `ForRoots` never reads the live hivelist, so its keys never carry `KeyAttributes.HiveRoot` (R120).
 - `KeySecurityReader` reads owner, group, DACL and label with `RegGetKeySecurity` (KEY_READ
   includes `READ_CONTROL`) into `RawSecurityDescriptor`, and computes `CurrentUserAccess` with
   `AuthzAccessCheck` against the process token opened with `TOKEN_QUERY` only: no duplication, no
-  impersonation, no opening the key for write. Owner names come from `SecurityIdentifier.Translate`
-  and fall back to the SID.
+  impersonation, no opening the key for write. Owner names come from `SecurityIdentifier.Translate`;
+  a name that can't be looked up is null (R134).
 - `LiveWatch` uses `RegNotifyChangeKeyValue` with `REG_NOTIFY_THREAD_AGNOSTIC`, an event and
   `ThreadPool.RegisterWaitForSingleObject`, re-arming after each signal.
 - `IndirectStringResolver.Resolve` expands environment variables in the path part, refuses it
@@ -879,13 +970,13 @@ Expected: build error, `LiveSource` is not defined.
   `@{PackageFullName?ms-resource://...}` strings, which never name a file.
 - Protected paths are refused before any native call (spec 8.4).
 
-- [ ] **Step 5: Run the tests to verify they pass**
+- [x] **Step 5: Run the tests to verify they pass**
 
 Run: `dotnet test tests/HiveMind.Interop.Tests -c Release --filter "FullyQualifiedName~Registry"` and
 `dotnet test tests/HiveMind.Policy.Tests -c Release --filter "FullyQualifiedName~M1Policy"`
 Expected: PASS (the link test may report SKIP with its reason).
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add src/HiveMind.Interop tests/HiveMind.TestKit/NulNames.cs tests/HiveMind.Interop.Tests/Registry tests/HiveMind.Policy.Tests/M1PolicyTests.cs
@@ -906,7 +997,8 @@ git commit -m "feat(interop): read the live registry through native APIs, read-o
 - Test: `tests/HiveMind.Core.Tests/Storage/DataRootTests.cs`,
   `tests/HiveMind.Core.Tests/Audit/UserJournalTests.cs`,
   `tests/HiveMind.Core.Tests/Journal/JournalWriterFaultTests.cs`,
-  `tests/HiveMind.Core.Tests/Journal/FaultingStream.cs`
+  `tests/HiveMind.Core.Tests/Journal/FaultingStream.cs`,
+  `tests/HiveMind.Core.Tests/Journal/JournalTestData.cs`
 
 **Interfaces:**
 - Consumes: Phase 0's `JournalWriter.Create(string, ReadOnlySpan<byte>, byte[]?, TimeProvider?)`,
@@ -927,7 +1019,9 @@ git commit -m "feat(interop): read the live registry through native APIs, read-o
   - `public sealed class UserJournal : IAuditSink, IDisposable` with
     `static UserJournal Open(string journalDirectory, ReadOnlySpan<byte> journalKey, string actorSid,
     bool elevated, TimeProvider? timeProvider = null)`, `bool VerboseAudit { get; set; }`,
-    `JournalProblem? RecoveredFrom { get; }`, `string CurrentSegmentPath { get; }`.
+    `JournalProblem? RecoveredFrom { get; }`, `string CurrentSegmentPath { get; }`. `Open` throws
+    `public sealed class JournalInUseException : IOException`, with `string JournalDirectory`,
+    while another journal holds the folder (R139).
   - `public static class AuditKinds` with the `JournalBody.Kind` strings M1 writes:
     `ExportRegFile = "export.reg"`, `ExportCsv = "export.csv"`, `ExportJson = "export.json"`,
     `ExportFavorites = "export.favorites"`, `ExportRecoveryKey = "export.recovery-key"`,
@@ -938,7 +1032,7 @@ git commit -m "feat(interop): read the live registry through native APIs, read-o
     null)`; its `_stream` field becomes `Stream`, and the flush calls `Flush(flushToDisk: true)` only
     when the stream is a `FileStream` (`Flush()` otherwise).
 
-- [ ] **Step 1: Write the failing faulted-writer tests (R36 / OR13)**
+- [x] **Step 1: Write the failing faulted-writer tests (R36 / OR13)**
 
 ```csharp
 [Fact] public void Append_AfterWriteFault_ThrowsInvalidOperationUntilReopened()
@@ -951,8 +1045,9 @@ git commit -m "feat(interop): read the live registry through native APIs, read-o
 }
 [Fact] public void Append_AfterFlushFault_ThrowsInvalidOperation()
 {
-    var stream = new FaultingStream { FailNextFlush = true };
+    var stream = new FaultingStream();
     using var writer = JournalWriter.CreateOnStream(stream, Key);
+    stream.FailNextFlush = true; // after create: Phase 0's Create flushes the header
     Assert.Throws<IOException>(() => writer.Append(Entry()));
     Assert.Throws<InvalidOperationException>(() => writer.Append(Entry()));
 }
@@ -972,9 +1067,11 @@ git commit -m "feat(interop): read the live registry through native APIs, read-o
 
 `FaultingStream` wraps a `MemoryStream` and throws `IOException("Simulated disk fault")` from
 `Write` once `FailWritesAfterBytes` is passed and from the next `Flush` when `FailNextFlush` is set.
-`JournalTestData.HeaderSize` reads `JournalFormat.HeaderSize` through `InternalsVisibleTo`.
+`JournalTestData.HeaderSize` is the constant `62`, with a comment that it pins the v1 format's
+header size; it doesn't read the internal `JournalFormat.HeaderSize` (R127). The
+`InternalsVisibleTo` above is for `CreateOnStream` (R107).
 
-- [ ] **Step 2: Write the failing data-root and user-journal tests**
+- [x] **Step 2: Write the failing data-root and user-journal tests**
 
 ```csharp
 const string Sid = "S-1-5-21-1000-1000-1000-1001";
@@ -991,7 +1088,9 @@ const string Sid = "S-1-5-21-1000-1000-1000-1001";
     // File.WriteAllText(Path.Combine(app.Path, "HiveMind.portable"), "");
     // Assert.Equal(Path.Combine(app.Path, "HiveMind-data", Sid), r.Path); Assert.True(r.IsPortable);
 }
-[Fact] public void Resolve_MarkerButFolderNotWritable_FallsBackToLocalAppData()
+[Fact, SupportedOSPlatform("windows")]
+public void Resolve_MarkerButFolderNotWritable_FallsBackToLocalAppData()
+    // Assert.SkipUnless(OperatingSystem.IsWindows(), "Windows only"); no assembly-level attribute
     // Windows: deny the current user write on app.Path through DirectorySecurity; Assert.Equal(DataRootFallback.PortableFolderNotWritable, r.Fallback); Assert.False(r.IsPortable)
 [Fact] public void Resolve_InvalidSid_Throws() =>
     Assert.Throws<ArgumentException>(() => DataRoot.Resolve("a", "b", @"..\x"));
@@ -1017,29 +1116,32 @@ const string Sid = "S-1-5-21-1000-1000-1000-1001";
 [Fact] public void Record_AfterDiskFault_ReopensOnceThenRecords()
 ```
 
-- [ ] **Step 3: Run the tests to verify they fail**
+- [x] **Step 3: Run the tests to verify they fail**
 
 Run: `dotnet test tests/HiveMind.Core.Tests -c Release --filter "FullyQualifiedName~JournalWriterFault|FullyQualifiedName~DataRoot|FullyQualifiedName~UserJournal"`
 Expected: build error, `CreateOnStream` is not defined.
 
-- [ ] **Step 4: Implement**
+- [x] **Step 4: Implement**
 
 - `DataRoot.Resolve` validates the SID with `^S-1-[0-9]+(-[0-9]+)+$`, creates the portable folder,
   and proves it is writable by creating and deleting `.write-test`; any `IOException` or
   `UnauthorizedAccessException` gives the fallback.
-- `UserJournal` keeps segments as `journal\<UTC yyyyMMdd'T'HHmmss'Z'>.hmj` under the directory it is
-  given, appends to the newest one, and rolls to a new segment, chained to the old segment's
-  `LastGoodHash`, when the old one fails verification or passes 64 MiB. It never repairs or
+- `UserJournal` writes its segments, `<UTC yyyyMMdd'T'HHmmss'Z'>.hmj`, directly into the directory
+  it is given (AppServices passes `<dataRoot>\journal`; R127). It appends to the newest one, and
+  rolls to a new segment, chained to the old segment's `LastGoodHash`, when the old one fails
+  verification or passes 64 MiB. It never repairs or
   deletes a damaged segment. On an `IOException` from `Append` it reopens once with
   `OpenForAppend` and retries; a second failure propagates to the caller.
+- While it is open, `UserJournal` holds `journal.lock` in its folder, opened for writing and
+  shared for reading only; a second `Open` on the folder throws `JournalInUseException` (R139).
 - `Record` skips `JournalAction.Navigation` and `JournalAction.Search` unless `VerboseAudit` is true.
 
-- [ ] **Step 5: Run the tests to verify they pass**
+- [x] **Step 5: Run the tests to verify they pass**
 
 Run: `dotnet test tests/HiveMind.Core.Tests -c Release`
 Expected: PASS, including every Phase 0 journal test unchanged.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add src/HiveMind.Core tests/HiveMind.Core.Tests
@@ -1108,6 +1210,15 @@ git commit -m "feat(core): add the data root and the per-user journal with a fau
     Assert.Equal(10_000, s.ExpandAllLimit);
 }
 [Fact] public void SaveThenLoad_RoundTrips()
+{
+    // No Equals override on the records (R127): the set and the map compare by content.
+    // saved = Default with { Density = Comfortable, TipsShown = { "tree.expand" },
+    //     ValueColumnWidths = { ["Name"] = 240 } }; store.Save(saved); var loaded = store.Load();
+    // Assert.Equal(saved with { TipsShown = loaded.TipsShown,
+    //     ValueColumnWidths = loaded.ValueColumnWidths }, loaded);
+    // Assert.True(saved.TipsShown.SetEquals(loaded.TipsShown));
+    // Assert.Equal(saved.ValueColumnWidths, loaded.ValueColumnWidths);
+}
 [Fact] public void Save_JournalsEachChangedSettingAsConfiguration()
 {
     store.Save(HiveMindSettings.Default with { Density = Density.Comfortable });
@@ -1139,6 +1250,7 @@ public void Favorites_HotkeyOutOfRange_Rejected(int hotkey)
 [Fact] public void Favorites_ImportJson_SkipsEntriesWhosePathDoesNotParse()
 [Fact] public void Favorites_CorruptFile_KeepsCopyAndReturnsEmpty()
 [Fact] public void Session_SaveThenLoad_RoundTrips()
+    // Tabs and PathHistory compare as sequences (Assert.Equal on the lists), not by record equality
 [Fact] public void Session_CorruptFile_ReturnsNullAndKeepsCopy()
 [Fact] public void Session_PathHistory_KeepsAtMost50()
 [Fact] public void AtomicFile_ExistingFileSurvivesAFailedWrite()
@@ -1159,7 +1271,9 @@ All three stores use `JsonStore<T>`: System.Text.Json with the `StorageJsonConte
 generator, enums as strings, unknown properties ignored, an unknown `SchemaVersion` or an invalid
 enum treated as corrupt. A corrupt file is renamed to `<name>.corrupt-<UTC yyyyMMdd'T'HHmmss'Z'>`
 and `LastLoadProblem` says what was wrong, in words a user can act on. Files are `settings.json`,
-`favorites.json` and `session.json` in the data root. Nothing here touches the registry.
+`favorites.json` and `session.json` in the data root. Nothing here touches the registry. A missing
+or corrupt `settings.json` gives the `HiveMindSettings.Default` instance itself, so
+`Load_CorruptFile_KeepsCopyAndReturnsDefaults` holds under record equality.
 
 - [ ] **Step 4: Run the tests to verify they pass**
 
@@ -1185,10 +1299,12 @@ git commit -m "feat(core): store settings, favorites and session state as JSON f
 - Test: `tests/HiveMind.Core.Tests/Export/RegFileExporterTests.cs`, `TabularExporterTests.cs`,
   golden files `tests/HiveMind.Core.Tests/Export/Golden/regedit5.reg`, `regedit4.reg`, `values.csv`,
   `values.json` (copied to output)
+- Modify: `.gitattributes` (add `tests/HiveMind.Core.Tests/Export/Golden/* binary`, so Git never
+  converts their CRLF line ends; R126)
 
 **Interfaces:**
 - Consumes: Task 4's `IRegistrySource` (`EnumerateSubKeys`, `ReadValues`, `ReadValueData`,
-  `QueryKey`) and `ProtectedHives`; Task 3's `RegValueType`.
+  `QueryKey`), `ProtectedHives` and `FakeRegistrySource.CallsFor`; Task 3's `RegValueType`.
 - Produces:
   - `public enum RegFileFormat { Regedit5, Regedit4 }`; `public enum TabularFormat { Csv, Json }`.
   - `public sealed record ExportScope(RegistryPath Key, RegistryBitness Bitness, bool IncludeSubkeys,
@@ -1250,7 +1366,7 @@ bytes 0x00 to 0x27, `Expand` `REG_EXPAND_SZ "%SystemRoot%\x"`, `Multi` `REG_MULT
 }
 [Fact] public void Export_NulNamedValue_IsSkippedAndReported()
 {
-    fake.SetValue(Contoso, "a\0b", RegValueType.String, Sz("x"));
+    fake.SetValue(Contoso, "a\0b", RegValueType.Sz, Sz("x"));
     var r = Export(RegFileFormat.Regedit5, out var result);
     var s = Assert.Single(result.Skipped);
     Assert.Equal("a\0b", s.ValueName);
@@ -1298,8 +1414,11 @@ Expected: build error, `RegFileExporter` is not defined.
   `RegistrySourceException` on a subkey adds a `SkippedItem` and the walk continues; on the
   scope's own key it propagates.
 - CSV: UTF-8 with BOM, RFC 4180, the Data column from `ValueDecoder.Decode(...).Data` but with the
-  full value. JSON: `Utf8JsonWriter` with indentation, `dataHex` always present so nothing is
-  lost.
+  full value. JSON: `Utf8JsonWriter` with
+  `new JsonWriterOptions { Indented = true, NewLine = "\r\n" }`, `dataHex` always present so
+  nothing is lost.
+- Every exporter writes CRLF line ends on any OS (R126): `.reg` as regedit does, CSV per RFC 4180,
+  JSON through `NewLine`. Nothing uses `Environment.NewLine`, so the golden tests pass on Linux.
 
 - [ ] **Step 4: Run the tests to verify they pass**
 
@@ -1309,7 +1428,7 @@ Expected: PASS.
 - [ ] **Step 5: Commit**
 
 ```bash
-git add src/HiveMind.Core/Export tests/HiveMind.Core.Tests/Export
+git add .gitattributes src/HiveMind.Core/Export tests/HiveMind.Core.Tests/Export
 git commit -m "feat(core): export keys as .reg (REGEDIT5 and REGEDIT4), CSV and JSON"
 ```
 
@@ -1326,7 +1445,7 @@ git commit -m "feat(core): export keys as .reg (REGEDIT5 and REGEDIT4), CSV and 
   `CommandTable.cs`, `KeyGesture.cs`; `src/HiveMind.App/Strings/en-US/Resources.resw` (command
   labels and tooltips first; later tasks add their strings)
 - Create: `tests/HiveMind.ViewModels.Tests/HiveMind.ViewModels.Tests.csproj`,
-  `CommandTableTests.cs`, `OperationRunnerTests.cs`, `TestDispatcher.cs`
+  `CommandTableTests.cs`, `OperationRunnerTests.cs`, `TestDispatcher.cs`, `EnUs.cs`
 - Modify: `HiveMind.slnx`, `Directory.Packages.props` (CommunityToolkit.Mvvm at its latest stable
   version), `eng/licenses/` (its notice), `.github/workflows/ci.yml` (linux-tests runs
   `dotnet test tests/HiveMind.ViewModels.Tests -c Release`), `design/mockups/README.md` (Menus
@@ -1351,11 +1470,17 @@ git commit -m "feat(core): export keys as .reg (REGEDIT5 and REGEDIT4), CSV and 
     `IOperationRunner { Task<T> RunAsync<T>(string title, Func<IProgress<OperationProgress>,
     CancellationToken, T> work); IReadOnlyList<RunningOperation> Running { get; } }`;
     `OperationRunner : IOperationRunner` (`OperationRunner(IUiDispatcher, INotificationService,
-    TimeProvider)`); `RunningOperation` with `Title`, `Progress`, `IsBackground`, `Cancel()`,
-    `SendToBackground()`.
+    TimeProvider, Func<string, string> localize)`; its toast text comes through `localize`, the
+    function Task 12's `ShellServices.Localize` carries, R122); `RunningOperation` with `Title`,
+    `Progress`, `IsBackground`, `Cancel()`, `SendToBackground()`.
   - `public enum KeyModifiers { None = 0, Ctrl = 1, Shift = 2, Alt = 4 }` (flags);
-    `public sealed record KeyGesture(string Key, KeyModifiers Modifiers)` with `ToString()`
-    giving `Ctrl+Shift+P`, `Alt+Left`, `Num *`.
+    `public sealed record KeyGesture(string Key, KeyModifiers Modifiers)`. `Key` holds a
+    `Windows.System.VirtualKey` member name (`Delete`, `Left`, `F5`, `P`, `Number1`, `Multiply`),
+    so the App binds with `Enum.Parse<VirtualKey>(Key)`. `ToString()` gives the text tooltips and
+    the palette show, as the mockups' Menus table writes it: `Ctrl+Shift+P`, `Alt+Left`, `Ctrl+1`,
+    `Num *`, `Del` (R127).
+  - Test helpers in `tests/HiveMind.ViewModels.Tests`: `TestDispatcher : IUiDispatcher` with
+    `int UiThreadId` and `Task DrainAsync()`; `EnUs` with `static string Get(string key)`.
   - `public enum CommandId` with one member per M1 command: `NewTab, CloseTab, Export, ExportReg,
     ExportCsv, ExportJson, Exit, CopyPath, CopyPathShort, CopyPathFull, CopyPathPowerShell,
     CopyPathRegHeader, CopyPathNative, CopyPathRegExe, ToggleInspector, ToggleStatusBar,
@@ -1387,6 +1512,11 @@ public void LaterMilestoneGestures_AreUnbound(string key, KeyModifiers m) =>
     Assert.Null(CommandTable.FindByGesture(new KeyGesture(key, m)));
 [Fact] public void TooltipFor_Back_IsBackAltLeft() =>
     Assert.Equal("Back (Alt+Left)", CommandTable.TooltipFor(CommandId.Back, EnUs.Get));
+[Fact] public void KeyGesture_DeleteKey_ShowsAsDel()
+{
+    Assert.Equal("Del", new KeyGesture("Delete", KeyModifiers.None).ToString());
+    Assert.Equal("Num *", new KeyGesture("Multiply", KeyModifiers.None).ToString());
+}
 [Fact] public void EveryLabelAndTooltip_ExistsInEnUsResw()
 [Fact] public void EveryTooltip_IsAtMost25Words()
 [Fact] public void EveryPhase1MenuRow_IsInTheTableOrListedForALaterMilestone()
@@ -1410,8 +1540,9 @@ Expected: build error, `CommandTable` is not defined.
 
 `HiveMind.ViewModels.csproj` targets `net10.0`, references `HiveMind.Core` and
 `CommunityToolkit.Mvvm`, and carries the shared analyzers. `EnUs.Get` in the tests reads the
-`.resw` with `XDocument` through `RepoFiles`. The runner shows progress only after 500 ms, so quick
-operations don't flash.
+`.resw` with `XDocument` through `RepoFiles`; ViewModel tests from here on pass it as the localize
+function and compare shown text with `EnUs.Get(key)`, never an English literal (R122). The runner
+shows progress only after 500 ms, so quick operations don't flash.
 
 - [ ] **Step 4: Run the tests to verify they pass**
 
@@ -1438,7 +1569,7 @@ carried-in R72 (expanding never blocks the UI).
 - Test: `tests/HiveMind.ViewModels.Tests/TreeViewModelTests.cs`
 
 **Interfaces:**
-- Consumes: `IRegistrySource`, `KeyFlags`, `KeyAccess`, `ProtectedHives`, `Wow64Keys`,
+- Consumes: `IRegistrySource`, `KeyAttributes`, `KeyAccess`, `ProtectedHives`, `Wow64Keys`,
   `RegistryNames.ForDisplay`, `IUiDispatcher`, `OperationProgress`.
 - Produces:
   - `TreeViewModel(IRegistrySource source, IUiDispatcher dispatcher, RegistryBitness bitness,
@@ -1450,10 +1581,10 @@ carried-in R72 (expanding never blocks the UI).
     default)`, `Task<int> ExpandAllBelowAsync(TreeRowViewModel row, IProgress<OperationProgress>?
     progress, CancellationToken cancellationToken)` (returns keys expanded),
     `Task RefreshAsync(TreeRowViewModel row)`, `void OnRowRealized(TreeRowViewModel row)`.
-  - `TreeRowViewModel` with `RegistryPath Path`, `string DisplayName`, `int Depth`,
-    `bool IsExpanded`, `bool? HasChildren` (null until known), `bool IsLoading`, `KeyAccess Access`,
-    `KeyFlags Flags`, `Wow64Status Wow64`, `DateTimeOffset? LastWriteTime`, `bool ChangedExternally`,
-    `string AutomationName`.
+  - `TreeRowViewModel` with `RegistryPath Path`, `string DisplayName`, `int Depth`, `bool
+    IsExpanded`, `bool? HasChildren` (null until known), `bool IsLoading`, `KeyAccess Access`,
+    `KeyAttributes Flags`, `Wow64Status Wow64`, `DateTimeOffset? LastWriteTime`, `bool
+    ChangedExternally`, `string AutomationName`.
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -1529,35 +1660,53 @@ git commit -m "feat(viewmodels): add the lazy, batched registry tree"
 - Produces:
   - `public enum ValueColumn { Name, Type, Data, Decoded, Size, LastWrite, Note }`.
   - `ValueListViewModel(IRegistrySource source, IUiDispatcher dispatcher,
-    IIndirectStringResolver? resolver)` with `Task LoadAsync(RegistryPath key, RegistryBitness
+    IIndirectStringResolver? resolver, Func<string, string> localize)` (R122, R128) with `Task LoadAsync(RegistryPath key, RegistryBitness
     bitness, DateTimeOffset? keyLastWrite, CancellationToken cancellationToken = default)`,
     `ObservableCollection<ValueRowViewModel> Rows`, `IReadOnlyList<ValueEntry> Entries`,
     `string FilterText`, `ValueColumn SortColumn`, `bool SortDescending`, `UiMode Mode`,
     `IReadOnlyList<ValueColumn> VisibleColumns`, `ValueRowViewModel? Selected`,
     `string? EmptyStateText`, `Notice? LoadProblem`.
-  - `ValueRowViewModel` with `string Name` (display form; `(Default)` for the default value),
-    `string TypeName`, `string Data`, `string? Decoded`, `long Size`, `DateTimeOffset? LastWrite`,
-    `string? Note`, `bool IsDefault`, `bool IsMalformed`, `string AutomationName`.
+  - `ValueRowViewModel` with `string Name` (display form; `Values_DefaultName` for the default
+    value), `string TypeName`, `string Data`, `string? Decoded`, `long Size`,
+    `DateTimeOffset? LastWrite`, `string? Note` (the M4 guide note, empty in M1),
+    `string? DataNote` (the decoder's note, worded from `NoteKind`; R128), `bool IsDefault`,
+    `bool IsMalformed`, `string AutomationName` (includes `DataNote` when there is one).
 
 - [ ] **Step 1: Write the failing tests**
 
 ```csharp
 [Fact] public async Task Load_KeyWithoutDefault_AddsDefaultRowValueNotSet()
-    // first row: ("(Default)", "REG_SZ", "(value not set)")
+    // first row: (EnUs.Get("Values_DefaultName"), "REG_SZ", EnUs.Get("Values_ValueNotSet"));
+    // en-US "(Default)" and "(value not set)"
 [Fact] public async Task Load_DefaultFirst_ThenNamesOrdinalIgnoreCase()
 [Fact] public void Columns_SimpleMode_NameTypeData()
     // Assert.Equal([ValueColumn.Name, ValueColumn.Type, ValueColumn.Data], vm.VisibleColumns)
 [Fact] public void Columns_ExpertMode_AddsDecodedSizeLastWrite_NeverNote()
 [Fact] public async Task Filter_MatchesNameOrDataIgnoringCase()
 [Fact] public async Task Filter_NoMatches_EmptyStateSaysSo()
-    // "No values match \"xyz\". Clear the filter to see all 12."
+    // string.Format(CultureInfo.CurrentCulture, EnUs.Get("Values_NoMatches"), "xyz", 12);
+    // en-US "No values match \"{0}\". Clear the filter to see all {1}."
 [Fact] public async Task Load_EmptyKey_EmptyStatePointsToSubkeys()
-    // "This key has no values. Its 3 subkeys are in the tree."
+    // string.Format(CultureInfo.CurrentCulture, EnUs.Get("Values_NoValues"), 3);
+    // en-US "This key has no values. Its {0} subkeys are in the tree."
 [Fact] public async Task Sort_BySizeDescending()
 [Fact] public async Task Load_AccessDenied_SetsLoadProblem_NoException()
 [Fact] public async Task Load_CalledTwiceQuickly_OnlyTheLastKeyIsShown()
 [Fact] public async Task Load_LastWriteColumn_IsTheKeysLastWriteTime()
 [Fact] public async Task Load_MalformedValue_RowIsMarked()
+    // a 3-byte REG_DWORD: IsMalformed; DataNote == string.Format(CultureInfo.CurrentCulture,
+    // EnUs.Get("Values_Note_Malformed"), "REG_DWORD", 3); en-US "Malformed: {0} with {1:N0} bytes"
+[Theory]
+[InlineData(ValueNoteKind.Truncated, "Values_Note_Truncated")]
+[InlineData(ValueNoteKind.NotResolved, "Values_Note_NotResolved")]
+[InlineData(ValueNoteKind.NotNulTerminated, "Values_Note_NotNulTerminated")]
+[InlineData(ValueNoteKind.MissingFinalEmptyString, "Values_Note_MissingFinalEmptyString")]
+public async Task Load_DataNote_ComesFromResources(ValueNoteKind kind, string resourceKey)
+    // DataNote is built from EnUs.Get(resourceKey), never from DecodedValue.Note; Truncated's
+    // en-US text "Showing the first {0:N0} of {1:N0} bytes" takes Preview.Length and DataLength
+[Fact] public async Task Load_MultiString_DecodedSummaryComesFromResources()
+    // Decoded == string.Format(CultureInfo.CurrentCulture, EnUs.Get("Values_MultiStringSummary"),
+    // 2, "a | b c"); en-US "{0} items: {1}"
 ```
 
 - [ ] **Step 2: Run the tests to verify they fail**
@@ -1570,7 +1719,10 @@ Expected: build error, `ValueListViewModel` is not defined.
 Decoding runs on the thread pool with the values; the list holds previews only. Last write shows
 the containing key's time because the registry keeps no per-value time; the column header's
 tooltip says so. Note stays empty until GUIDE-07 (M4). The filter has no shortcut in M1 (overview,
-M3 note).
+M3 note). Every shown string comes through `localize`, including the default row and the decoder's
+notes, which are worded from `ValueDecoder`'s `NoteKind`, the `ValueEntry` and the type name; the
+English `DecodedValue.Note` is never shown (R128). Add each new key to the en-US `.resw` with a
+comment.
 
 - [ ] **Step 4: Run the tests to verify they pass**
 
@@ -1605,12 +1757,16 @@ clipboard chip), NAV-05 (back, forward, parent, history), NAV-08 (bitness per ta
   - `public sealed record HostInfo(bool IsElevated, bool InstallFolderAdminOnly,
     string? InstallFolderProblem, DataRootInfo DataRoot, string? DataVolumeFileSystem,
     string UserSid)`. ViewModels can't see Interop types, so the App copies Task 15's verdict in.
+    `DataVolumeFileSystem` is read only through Core's `FileSystemProblems.Describe` (Task 15),
+    never matched against FAT names in a ViewModel (R127).
   - `public sealed record ShellServices(IRegistrySource Source, IUiDispatcher Dispatcher,
     IClipboard Clipboard, IFileDialogs FileDialogs, INotificationService Notices,
     IOperationRunner Operations, IAuditSink Audit, SettingsStore Settings, FavoritesStore
     Favorites, SessionStore Session, IIndirectStringResolver? Resolver, HostInfo Host,
-    Func<string, byte[]> ExportRecoveryKey, TimeProvider Time)`. Later milestones add their
-    services to it.
+    Func<string, byte[]> ExportRecoveryKey, Func<string, string> Localize, TimeProvider Time)`.
+    Later milestones add their services to it. `Localize` maps a `.resw` key to its text: the App
+    wires the `.resw` loader, `TestServices` passes `EnUs.Get`. Every ViewModel that shows text
+    (status bar, details, audit, toasts, dialogs) takes its strings through it (R122).
   - `NavigationHistory` with `const int Capacity = 100`, `void Push(RegistryPath path)`,
     `bool CanGoBack`, `bool CanGoForward`, `RegistryPath? Back()`, `RegistryPath? Forward()`,
     `IReadOnlyList<RegistryPath> Entries`.
@@ -1643,7 +1799,9 @@ clipboard chip), NAV-05 (back, forward, parent, history), NAV-08 (bitness per ta
 public async Task NavigateToText_AnySyntax_ReachesTheKey(string text)
 [Fact] public async Task NavigateToText_ValueName_SelectsTheValue()
 [Fact] public async Task NavigateToText_MissingPath_OffersNearestExistingParent()
-    // Warning notice, Message contains "doesn't exist", ActionLabel == "Go to HKLM\SOFTWARE"
+    // Warning notice; Message == EnUs.Get("Navigate_KeyMissing") with the typed path filled in
+    // (en-US "... doesn't exist"); ActionLabel ==
+    // string.Format(EnUs.Get("Navigate_GoToParent"), @"HKLM\SOFTWARE") (en-US "Go to {0}")
 [Fact] public async Task NavigateToText_NotAPath_ReturnsFalse_ShowsFormatHint()
 [Fact] public async Task BackForwardParent_Work_AndUpdateCanGoFlags()
 [Fact] public void History_KeepsAtMost100()
@@ -1698,7 +1856,8 @@ git commit -m "feat(viewmodels): add the address bar, navigation history and key
 **Interfaces:**
 - Consumes: `IRegistrySource.QueryKey`, `GetSecuritySummary`, `Watch`; `SourceCapabilities`.
 - Produces:
-  - `KeyDetailsViewModel(IRegistrySource source, IUiDispatcher dispatcher)` with
+  - `KeyDetailsViewModel(IRegistrySource source, IUiDispatcher dispatcher,
+    Func<string, string> localize)` (the tab passes `ShellServices.Localize`; R122) with
     `Task LoadAsync(RegistryPath key, RegistryBitness bitness, IReadOnlyList<ValueEntry> values,
     CancellationToken cancellationToken = default)`, `KeyDetails? Details`, `long TotalDataSize`,
     `IReadOnlyList<string> FlagTexts`, `string? Wow64Text`, `bool ShowSecurity`,
@@ -1712,14 +1871,18 @@ git commit -m "feat(viewmodels): add the address bar, navigation history and key
 ```csharp
 [Fact] public async Task Load_ShowsCountsClassLastWriteAndTotalSize()
 [Fact] public async Task Load_FlagTexts()
-    // Volatile -> "Volatile: gone at restart"; SymbolicLink -> "Link to \REGISTRY\MACHINE\SYSTEM\ControlSet001";
+    // each compared with EnUs.Get (R122); en-US: Volatile -> "Volatile: gone at restart";
+    // SymbolicLink -> "Link to {0}" with \REGISTRY\MACHINE\SYSTEM\ControlSet001;
     // VirtualizationEnabled -> "Virtualization: on"
 [Theory]
-[InlineData(KeyAccess.ReadWrite, "You can read and change this key")]
-[InlineData(KeyAccess.ReadOnly, "You can read this key but not change it")]
-public async Task Load_AccessText(KeyAccess access, string text)
+[InlineData(KeyAccess.ReadWrite, "Details_Access_ReadWrite")]
+[InlineData(KeyAccess.ReadOnly, "Details_Access_ReadOnly")]
+public async Task Load_AccessText(KeyAccess access, string resourceKey)
+    // Assert.Equal(EnUs.Get(resourceKey), vm.AccessText); en-US ReadWrite "You can read and
+    // change this key", ReadOnly "You can read this key but not change it"
 [Fact] public async Task Load_Locked_NeverCallsTheSource()
-    // AccessText == "Locked: SAM and SECURITY hold account secrets, so HiveMind never reads them"
+    // AccessText == EnUs.Get("Details_Access_Locked"); en-US "Locked: SAM and SECURITY hold
+    // account secrets, so HiveMind never reads them"
 [Fact] public async Task Load_SourceWithoutSecurity_HidesTheSecuritySection()
 [Fact] public void Watch_AtMost64Keys_LatestVisibleWin()
 [Fact] public async Task Watch_Change_RaisesKeyChangedOnTheUiThread()
@@ -1791,9 +1954,8 @@ path as), NAV-11 (command palette).
 ```csharp
 [Fact] public void CopyPath_Default_UsesTheAbbreviationSetting()
     // UseAbbreviations true -> "HKLM\SOFTWARE\Contoso"; false -> "HKEY_LOCAL_MACHINE\SOFTWARE\Contoso"
-[Fact] public void CopyPath_NulName_RegExeDisabled_WithReason()
 [Fact] public void CopyPath_IsNotJournaled()   // audit.Records is empty: a path is not value data
-[Fact] public void RegeditImport_ReadsValues_SkipsUnparseable()
+[Fact] public async Task RegeditImport_ReadsValues_SkipsUnparseable()
     // "Services" = "Computer\HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services", "Bad" = "nonsense":
     // one imported, Skipped == 1, notice "Imported 1 favorite from regedit. 1 entry wasn't a registry path."
 [Fact] public async Task RegeditImport_NoFavoritesKey_SaysNoneFound()
@@ -1810,6 +1972,9 @@ path as), NAV-11 (command palette).
 [Fact] public void Palette_ListsCommandsWithGestures_AndFavorites()
 [Fact] public void Palette_DisabledCommand_IsShownDisabled()
 ```
+
+The NUL-name test, `CopyPath_NulName_EveryFormatDisabled_WithReason`, is Task 16's: that task owns
+`CanExecute` and `DisabledReason` (R127).
 
 - [ ] **Step 2: Run the tests to verify they fail**
 
@@ -1841,69 +2006,107 @@ git commit -m "feat(viewmodels): add copy path, favorites and the command palett
 (admin-only folder, final path, no reparse points); OR19 (FAT and exFAT).
 
 **Files:**
-- Create: `src/HiveMind.Interop/System/InstallFolderAudit.cs`, `InstallFolderVerdict.cs`,
-  `ElevationStatus.cs`, `VolumeInfo.cs`; `src/HiveMind.ViewModels/Shell/StatusBarViewModel.cs`;
-  `tests/HiveMind.TestKit/Junctions.cs` (test-only junction creation with
-  `FSCTL_SET_REPARSE_POINT`)
+- Create (namespace `HiveMind.Interop.Platform`; R127):
+  `src/HiveMind.Interop/Platform/InstallFolderAudit.cs`, `InstallFolderVerdict.cs`,
+  `ElevationStatus.cs`, `VolumeInfo.cs`; `src/HiveMind.Core/Platform/FileSystemProblems.cs`;
+  `src/HiveMind.ViewModels/Shell/StatusBarViewModel.cs`; `tests/HiveMind.TestKit/Junctions.cs`
+  (test-only junction creation with `FSCTL_SET_REPARSE_POINT`)
 - Modify: `src/HiveMind.Interop/NativeMethods.txt` (`GetVolumeInformationByHandle`,
   `GetFileInformationByHandleEx`)
-- Test: `tests/HiveMind.Interop.Tests/System/InstallFolderAuditTests.cs`,
+- Test: `tests/HiveMind.Interop.Tests/Platform/InstallFolderAuditTests.cs`,
+  `tests/HiveMind.Core.Tests/Platform/FileSystemProblemsTests.cs`,
   `tests/HiveMind.ViewModels.Tests/StatusBarViewModelTests.cs`
 
 **Interfaces:**
 - Consumes: `CreateFile` and `GetFinalPathNameByHandle` (already in `NativeMethods.txt`),
-  `DataRootInfo`, `HostInfo` (Task 12).
+  `DataRootInfo`, `HostInfo` (Task 12), `EnUs` (Task 9).
 - Produces:
   - `public sealed record InstallFolderVerdict(bool AdminOnly, string? Reason, string FinalPath)`;
+    `public enum AuditedFolder { InstallFolder, Ancestor }`;
     `public static class InstallFolderAudit { InstallFolderVerdict Check(string directory);
-    string? FileSystemProblem(string fileSystemName); }`.
+    string? DaclProblem(string sddl, AuditedFolder role); }`. `DaclProblem` is the pure ACE rule
+    (R118): null when the DACL passes for that role, otherwise the reason. `Check` reads each
+    descriptor and calls it.
+  - `namespace HiveMind.Core.Platform; public static class FileSystemProblems { string?
+    Describe(string fileSystemName); }`: the `.resw` key `FileSystem_NoPermissions` for FAT,
+    FAT32 and exFAT in any case, null otherwise. A pure function in Core, so `InstallFolderAudit`
+    and `StatusBarViewModel` share it (R127).
   - `public static class ElevationStatus { bool IsElevated(); }` (`Environment.IsPrivilegedProcess`).
   - `public static class VolumeInfo { string GetFileSystemName(string path); }`.
-  - `StatusBarViewModel(HostInfo host)` with `string SessionText`, `Notice? ElevatedBanner`,
+  - `StatusBarViewModel(HostInfo host, Func<string, string> localize)` (the shell passes
+    `ShellServices.Localize`; R122) with `string SessionText`, `Notice? ElevatedBanner`,
     `Notice? FolderWarning`, `Notice? PortableWarning`, plus the current path, value count and
     selection text the shell feeds it.
 
 - [ ] **Step 1: Write the failing tests**
 
 ```csharp
-[Fact] public void Check_System32_IsAdminOnly()
+[Fact] public void Check_DriversEtc_IsAdminOnly()
+    // Path.Combine(Environment.SystemDirectory, "drivers", "etc"): AdminOnly true (R118)
 [Fact] public void Check_TempFolder_IsNot_AndSaysWho()
     // Reason starts with "Users who aren't administrators can change"
-[Fact] public void Check_JunctionToSystem32_IsNot_ReparsePoint()
-    // Reason contains "reparse point"; FinalPath is the System32 path
+[Fact] public void Check_JunctionToDriversEtc_IsNot_ReparsePoint()
+    // Reason contains "reparse point"; FinalPath is the drivers\etc path
 [Fact] public void Check_UncPath_IsNot()
 [Fact] public void Check_MissingFolder_IsNot()
-[Theory] [InlineData("FAT32")] [InlineData("exFAT")] [InlineData("FAT")]
-public void FileSystemProblem_FatFamily_HasNoPermissions(string fs)
-[Fact] public void FileSystemProblem_Ntfs_IsNull()
+[Fact] public void DaclProblem_InheritOnlyAceOnAncestor_IsIgnored()
+    // Ancestor, "D:(A;;FA;;;SY)(A;;FA;;;BA)(A;OICIIO;FA;;;BU)": null
+[Fact] public void DaclProblem_AncestorGrantsUsersDeleteChild_Fails()
+    // Ancestor, "D:(A;;FA;;;SY)(A;;FA;;;BA)(A;;0x40;;;BU)" (FILE_DELETE_CHILD): not null
+[Fact] public void DaclProblem_AncestorLetsUsersAddFolders_Passes()
+    // Ancestor, "D:(A;;FA;;;SY)(A;;0x4;;;AU)" (C:\'s FILE_ADD_SUBDIRECTORY): null
 [Fact] public void VolumeInfo_SystemDrive_IsNtfsOrRefs()
 
+// tests/HiveMind.Core.Tests/Platform/FileSystemProblemsTests.cs
+[Theory] [InlineData("FAT32")] [InlineData("exFAT")] [InlineData("FAT")] [InlineData("fat32")]
+public void Describe_FatFamily_HasNoPermissions(string fs)
+    // Assert.Equal("FileSystem_NoPermissions", FileSystemProblems.Describe(fs))
+[Fact] public void Describe_Ntfs_IsNull()
+
+// StatusBarViewModel(host, EnUs.Get); text compared with EnUs.Get (R122)
 [Fact] public void NotElevated_StandardUser_NoBanner()
-    // SessionText == "Standard user"; ElevatedBanner == null
+    // SessionText == EnUs.Get("Status_StandardUser") (en-US "Standard user");
+    // ElevatedBanner == null
 [Fact] public void Elevated_ShowsBannerSuggestingANormalStart()
-    // SessionText == "Elevated session"; banner Title "Running as administrator"
+    // SessionText == EnUs.Get("Status_Elevated") (en-US "Elevated session");
+    // banner Title == EnUs.Get("Banner_Elevated_Title") (en-US "Running as administrator")
 [Fact] public void Elevated_FromAFolderOthersCanChange_WarnsWithTheReason()
 [Fact] public void Portable_OnFat_WarnsThatFilesAreReadableByAnyone()
+    // Message == EnUs.Get(FileSystemProblems.Describe("exFAT")!)
 [Fact] public void Portable_FellBack_SaysWhereDataWent()
 ```
 
 - [ ] **Step 2: Run the tests to verify they fail**
 
-Run: `dotnet test tests/HiveMind.Interop.Tests -c Release --filter "FullyQualifiedName~InstallFolder"` and
+Run:
+`dotnet test tests/HiveMind.Interop.Tests -c Release --filter "FullyQualifiedName~InstallFolder"`,
+`dotnet test tests/HiveMind.Core.Tests -c Release --filter "FullyQualifiedName~FileSystemProblems"`,
 `dotnet test tests/HiveMind.ViewModels.Tests -c Release --filter "FullyQualifiedName~StatusBar"`
-Expected: build errors, `InstallFolderAudit` and `StatusBarViewModel` are not defined.
+Expected: build errors, `InstallFolderAudit`, `FileSystemProblems` and `StatusBarViewModel` are
+not defined.
 
 - [ ] **Step 3: Implement**
 
 `Check` opens the folder with `FILE_FLAG_BACKUP_SEMANTICS`, takes its final path, refuses UNC and
-device paths, and walks from the final path up to the volume root: no component may be a reparse
-point, and each DACL may grant write, append, delete, `WRITE_DAC` or `WRITE_OWNER` only to SYSTEM
-(`S-1-5-18`), Administrators (`S-1-5-32-544`), TrustedInstaller
-(`S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464`) or inherit-only CREATOR OWNER
-(`S-1-3-0`); the owner must be one of the first three. The folder's own files and subfolders are
-checked the same way. Any check that can't run means `AdminOnly` false, with the reason. Strings
-live in the `.resw`; the banner suggests running normally (spec 6.6) and never offers elevation
-(R89).
+device paths, and walks from the final path up to the volume root (R118, clarifying R84):
+- Reparse points anywhere on the given path or the final path fail.
+- The install folder itself and everything inside it: any write, append, create, delete,
+  `WRITE_DAC` or `WRITE_OWNER` right held by anyone other than SYSTEM (`S-1-5-18`),
+  Administrators (`S-1-5-32-544`) or TrustedInstaller
+  (`S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464`) fails. Inherit-only
+  CREATOR OWNER (`S-1-3-0`) stays allowed: it only reaches whoever creates a child, and creating
+  one already needs a right the rule forbids.
+- The folders above it: only `DELETE`, `FILE_DELETE_CHILD`, `WRITE_DAC`, `WRITE_OWNER`,
+  `GENERIC_WRITE` and `GENERIC_ALL` fail, and only on ACEs that apply to that folder itself;
+  inherit-only ACEs are skipped. Creating a sibling folder can't replace an existing one, so
+  `C:\` passes.
+- Every component's owner must be SYSTEM, Administrators or TrustedInstaller.
+- A volume `FileSystemProblems.Describe` names fails with that reason.
+
+Any check that can't run means `AdminOnly` false, with the reason. Strings live in the `.resw`;
+the banner suggests running normally (spec 6.6) and never offers elevation (R89).
+`StatusBarViewModel` takes every string through `localize` and reads `DataVolumeFileSystem` only
+through `FileSystemProblems.Describe`.
 
 - [ ] **Step 4: Run the tests to verify they pass**
 
@@ -1912,7 +2115,9 @@ Run: the Step 2 commands. Expected: PASS.
 - [ ] **Step 5: Commit**
 
 ```bash
-git add src/HiveMind.Interop src/HiveMind.ViewModels/Shell tests/HiveMind.TestKit/Junctions.cs tests/HiveMind.Interop.Tests/System tests/HiveMind.ViewModels.Tests
+git add src/HiveMind.Interop src/HiveMind.Core/Platform src/HiveMind.ViewModels/Shell
+git add tests/HiveMind.TestKit/Junctions.cs tests/HiveMind.Interop.Tests/Platform
+git add tests/HiveMind.Core.Tests/Platform tests/HiveMind.ViewModels.Tests
 git commit -m "feat: audit the install folder and show the elevated-session banner"
 ```
 
@@ -1938,6 +2143,7 @@ UX-11 (settings UI logic), VIEW-06 (display options).
     `CommandPaletteViewModel Palette`, `OnboardingViewModel Onboarding`, `ExportViewModel Export`,
     `SettingsViewModel SettingsPage`, `HiveMindSettings Settings`,
     `Task InitializeAsync(IReadOnlyList<string> commandLineArgs)`, `bool CanExecute(CommandId id)`,
+    `string? DisabledReason(CommandId id)` (null when enabled; text through `Localize`),
     `Task ExecuteAsync(CommandId id)`, `KeyTabViewModel NewTab(RegistryPath? path = null)`,
     `void CloseTab(KeyTabViewModel tab)`, `event EventHandler<KeyTabViewModel>? TearOutRequested`,
     `void TearOut(KeyTabViewModel tab)`, `Task FlushSessionAsync()`.
@@ -1979,7 +2185,15 @@ UX-11 (settings UI logic), VIEW-06 (display options).
 [Fact] public void Tips_InspectorOnce_ThenShowTipsAgainResets()
 [Fact] public void Settings_DensityChange_AppliesAndJournals()
 [Fact] public void Execute_ToggleExpertMode_ChangesColumnsInEveryTab()
+[Fact] public async Task CopyPath_NulName_EveryFormatDisabled_WithReason()
+    // from Task 14 (R127, R133); current key Contoso\"a\0b": CanExecute is false for CopyPath
+    // and every CopyPath* format, CopyPathNative included (the clipboard ends text at a NUL);
+    // DisabledReason(CopyPathRegExe) == DisabledReason(CopyPathNative)
+    //     == EnUs.Get("CopyPath_NameHasNul")
 ```
+
+Notices, toasts and dialog text are compared with `EnUs.Get(key)`, never an English literal
+(R122).
 
 - [ ] **Step 2: Run the tests to verify they fail**
 
@@ -1994,7 +2208,10 @@ Expected: build error, `ShellViewModel` is not defined.
 - The session saves on every tab, key or layout change, debounced by 1 s, and on close. With
   several windows or instances, the last save wins.
 - `ExecuteAsync` maps every `CommandId` to the ViewModel call; `CanExecute` is false for copy
-  formats `PathFormatter.CanFormat` rejects.
+  formats `PathFormatter.CanFormat` rejects, and for every copy format when a name in the path
+  holds a NUL (R133); `DisabledReason` says why.
+- `ShellViewModel`, `ExportViewModel` and `OnboardingViewModel` take every notice, toast and
+  dialog string through `services.Localize` (R122).
 - Onboarding explains that history lives in an encrypted journal tied to the Windows profile
   (spec 7.9), and the recovery backup goes through `ExportRecoveryKey` (Phase 0's
   `MasterKeyBackup.Export` in the App) to a file the user picks.
@@ -2027,8 +2244,9 @@ VIEW-06 (status bar, font, density); the views for Tasks 10 to 16.
   `WinUiFileDialogs.cs`, `InAppNotifications.cs`; `src/HiveMind.App/Views/KeyTabView.xaml`,
   `RegistryTreeView.xaml`, `ValueListView.xaml`, `AddressBar.xaml`, `InspectorPane.xaml`,
   `StatusBar.xaml`, `NavigationPane.xaml`, `MenuBarHost.cs`;
+  `src/HiveMind.App/Themes/IconGlyphs.xaml`;
   `src/HiveMind.App/Automation/TreeRowAutomationPeer.cs`, `ValueRowAutomationPeer.cs`;
-  `src/HiveMind.Interop/System/CommonFileDialog.cs`
+  `src/HiveMind.Interop/Platform/CommonFileDialog.cs`
 - Test: `tests/HiveMind.App.UITests/AppSession.cs`, `MainWindowTests.cs`
 
 **Interfaces:**
@@ -2041,7 +2259,11 @@ VIEW-06 (status bar, font, density); the views for Tasks 10 to 16.
 - Produces:
   - `internal static class AppServices { static ShellServices Create(Window window, string
     appDirectory); }`. Layout under the data root: `master.key`, `journal\`, `settings.json`,
-    `favorites.json`, `session.json`.
+    `favorites.json`, `session.json`. It passes `<dataRoot>\journal` to `UserJournal.Open`, which
+    writes its segments directly there (R127). It opens the journal before it reads or writes a
+    store; when `Open` throws `JournalInUseException`, the app shows the localized message
+    "HiveMind is already open for this account." and exits (R139). `Localize` is the `.resw` loader
+    (`Microsoft.Windows.ApplicationModel.Resources.ResourceLoader.GetString`; R122).
   - `WinUiDispatcher(DispatcherQueue queue) : IUiDispatcher`, `WinUiClipboard : IClipboard`,
     `WinUiFileDialogs(Window window) : IFileDialogs`, `InAppNotifications : INotificationService`.
   - `public static class CommonFileDialog` in Interop with `string? PickSave(nint owner, string
@@ -2053,7 +2275,8 @@ VIEW-06 (status bar, font, density); the views for Tasks 10 to 16.
     `AddressBox`, `NavigationPane`, `RegistryTree`, `ValueList`, `ValueFilter`, `InspectorPane`,
     `InspectorToggle`, `StatusBar`, `NoticeArea`.
   - Test helper `AppSession` with `static AppSession Start(params string[] args)`, `Window`,
-    `Automation`, `AppSession Restart()` and `Dispose()`. Once per test run it copies
+    `Automation`, `AppSession Restart()` and `Dispose()`; `Restart` waits for the old process to
+    exit before it starts the new one (R139). Once per test run it copies
     `HIVEMIND_PUBLISH_DIR` into a temp folder and adds a `HiveMind.portable` marker to the copy, so
     settings, session and journal stay in the copy. It never writes into `HIVEMIND_PUBLISH_DIR`
     (CI's "app left its folder alone" check, R57), and it deletes the copy when the run ends.
@@ -2081,12 +2304,13 @@ Each test starts with
 `Assert.SkipUnless(OperatingSystem.IsWindows() && PublishFolder.Path is not null, ...)`. The tests
 only read the live registry, and they don't assume whether the runner is elevated.
 
-- [ ] **Step 2: Run the tests to verify they fail**
+- [ ] **Step 2: Record the failing state (no local run)**
 
-Run: `pwsh -File eng/Publish-HiveMind.ps1 -RuntimeIdentifier win-x64 -OutputDirectory artifacts/publish/win-x64`.
-Then, with `HIVEMIND_PUBLISH_DIR` set to that folder, run
-`dotnet test tests/HiveMind.App.UITests -c Release --filter "FullyQualifiedName~MainWindowTests"`.
-Expected: FAIL, no element with AutomationId `AddressBox`.
+The UI tests run only in CI (R123). Record in the task report that `MainWindowTests` was written
+before the implementation; that is the RED step. Don't push this step on its own (R8).
+Run: `dotnet build HiveMind.slnx -c Release`.
+Expected: the build succeeds with `MainWindowTests` compiled; nothing publishes or launches
+`HiveMind.exe`.
 
 - [ ] **Step 3: Implement**
 
@@ -2095,18 +2319,24 @@ Expected: FAIL, no element with AutomationId `AddressBox`.
   set. WinUI's `TreeView` isn't used because it needs a node object for every child before
   virtualization helps.
 - Icons come from `SymbolThemeFontFamily`: Segoe Fluent Icons on Windows 11, Segoe MDL2 Assets on
-  Windows 10. M1 bundles no icon font. Badges have text equivalents in `AutomationName`.
+  Windows 10. M1 bundles no icon font. Every glyph is named once, in
+  `src/HiveMind.App/Themes/IconGlyphs.xaml`, and views use only those names, so M4's icon-font
+  option (R115) swaps one dictionary. Badges have text equivalents in `AutomationName`.
 - `MicaBackdrop` where it is supported, the theme background otherwise. The window title stays
   `HiveMind`, so `ShellSmokeTests` keeps passing.
 - Menus, accelerators and tooltips are built from `CommandTable`. A disabled item stays visible
   and its tooltip gives the reason. M1 adds no Windows App SDK component beyond WinUI. A later
   milestone that adds one also adds a launch test for it (OR28).
-- Help topics opens the user guide through `Windows.System.Launcher`. In an elevated session it
-  instead shows the address with a Copy button, so no browser starts elevated.
+- Help topics opens the Help page, which Task 18 adds. The guide ships inside the app (R114).
+- The value list shows a row's `DataNote` as the Data cell's tooltip, with a warning glyph when
+  `IsMalformed` (R128).
 
-- [ ] **Step 4: Run the tests to verify they pass**
+- [ ] **Step 4: Build, run the non-UI tests, and let CI run the UI tests**
 
-Run: the Step 2 commands, filtered to `MainWindowTests` and to `ShellSmokeTests`. Expected: PASS.
+Run: `dotnet build HiveMind.slnx -c Release` and
+`dotnet test HiveMind.slnx -c Release --no-build --filter "FullyQualifiedName!~UITests"`.
+Expected: zero warnings, PASS. GREEN for `MainWindowTests` and `ShellSmokeTests` is CI's "UI
+smoke tests" step after the push (R123).
 
 - [ ] **Step 5: Commit**
 
@@ -2121,21 +2351,43 @@ git commit -m "feat(app): build the main window over the ViewModels"
 
 **Features:** NAV-06 and NAV-11 (favorites dialog, command palette); IO-01 and IO-02 (export
 dialog); UX-04 (first run, the Inspector teaching tip, empty states); UX-06 (progress and
-background toasts); UX-11 (settings page); UX-02 (shortcuts window).
+background toasts); UX-11 (settings page); UX-02 (shortcuts window); the in-app user guide
+(R114).
 
 **Files:**
 - Create: `src/HiveMind.App/Views/CommandPaletteDialog.xaml`, `ExportDialog.xaml`,
   `SettingsPage.xaml`, `FavoritesDialog.xaml`, `OnboardingDialog.xaml`, `AboutDialog.xaml`,
-  `ShortcutsDialog.xaml`, `OperationProgressHost.xaml`
-- Modify: `src/HiveMind.App/MainWindow.xaml(.cs)`, `Strings/en-US/Resources.resw`
-- Test: `tests/HiveMind.App.UITests/DialogTests.cs`
+  `ShortcutsDialog.xaml`, `OperationProgressHost.xaml`, `HelpPage.xaml`
+- Create: `src/HiveMind.ViewModels/Help/GuideDocument.cs`, `GuideBlock.cs`, `HelpViewModel.cs`;
+  `docs/user-guide.md` (a stub: the title and the section headings Task 22 fills in)
+- Modify: `src/HiveMind.App/MainWindow.xaml(.cs)`, `Strings/en-US/Resources.resw`,
+  `src/HiveMind.App/HiveMind.App.csproj` (`docs/user-guide.md` as a `Content` item linked to
+  `user-guide.md`, `CopyToPublishDirectory` `PreserveNewest`)
+- Test: `tests/HiveMind.App.UITests/DialogTests.cs`,
+  `tests/HiveMind.ViewModels.Tests/GuideDocumentTests.cs`
 
 **Interfaces:**
 - Consumes: `CommandPaletteViewModel` and `FavoritesViewModel` (Task 14); `ExportViewModel`,
   `OnboardingViewModel`, `SettingsViewModel` and `TeachingTipCatalog` (Task 16);
-  `IOperationRunner.Running` (Task 9).
-- Produces: AutomationIds `CommandPalette`, `ExportDialog`, `SettingsPage`, `FavoritesDialog`,
-  `OnboardingDialog`, `ShortcutsDialog`, `AboutDialog` and `TeachingTip_inspector`.
+  `IOperationRunner.Running` (Task 9); `HostInfo.IsElevated` (Task 12).
+- Produces:
+  - AutomationIds `CommandPalette`, `ExportDialog`, `SettingsPage`, `FavoritesDialog`,
+    `OnboardingDialog`, `ShortcutsDialog`, `AboutDialog`, `HelpPage` and `TeachingTip_inspector`.
+  - `GuideDocument.Parse(string markdown) -> GuideDocument` with `IReadOnlyList<GuideBlock>
+    Blocks` and `IReadOnlyList<int> UnsupportedLines` (1-based lines the subset can't express);
+    `public const int MaxBytes = 1_048_576`.
+  - Blocks: `HeadingBlock(int Level, string Text, string Anchor)`,
+    `ParagraphBlock(IReadOnlyList<GuideInline> Inlines)`, `ListBlock(bool Ordered,
+    IReadOnlyList<IReadOnlyList<GuideInline>> Items)`, `TableBlock(IReadOnlyList<string> Header,
+    IReadOnlyList<IReadOnlyList<string>> Rows)`, `CodeBlock(string Text)`. Inlines:
+    `TextRun(string Text, bool Bold, bool Code)`, `LinkRun(string Text, Uri? Target, string?
+    Anchor)`.
+  - `HelpViewModel(HostInfo host, IClipboard clipboard)` with `GuideDocument? Guide`,
+    `string? LoadError`, `Task LoadAsync(string guidePath)`, `void FollowLink(LinkRun link)`,
+    `string? CopyableAddress`, `event EventHandler<Uri>? LaunchRequested` and
+    `event EventHandler<string>? AnchorRequested`. The App handles `LaunchRequested` with
+    `Windows.System.Launcher`.
+  - `docs/user-guide.md`, which ships as `user-guide.md` in the publish root. Task 22 writes it.
 
 - [ ] **Step 1: Write the failing UI tests**
 
@@ -2149,30 +2401,65 @@ background toasts); UX-11 (settings page); UX-02 (shortcuts window).
 [Fact] public void Favorites_AddThenCtrl1_Navigates()
 [Fact] public void ShortcutsWindow_ListsEveryCommandTableGesture()
 [Fact] public void About_ShowsVersionLicenseAndNoticesLink()
+[Fact] public void F1_OpensTheHelpPage_FromTheAppFolder()
+    // HelpPage shows the heading "HiveMind user guide", read from the portable copy's user-guide.md
+```
+
+```csharp
+// GuideDocumentTests (ViewModels, runs on Linux)
+[Fact] public void Parse_HeadingsParagraphsListsTablesCodeAndLinks()
+[Fact] public void Parse_RawHtmlAndImages_StayText()
+    // "<script>x</script>" -> one ParagraphBlock with the TextRun "<script>x</script>";
+    // "![logo](logo.png)" -> a TextRun, never an image
+[Fact] public void Parse_OnlyHttpsLinksGetATarget()
+    // https://example.org -> Target set; http:, file:, ms-settings: and javascript: -> Target null;
+    // "#keyboard-shortcuts" -> Anchor "keyboard-shortcuts", Target null
+[Fact] public void Parse_LinesOutsideTheSubset_AreReported()
+    // "> quote" and "<details>" -> their line numbers in UnsupportedLines
+[Fact] public async Task Load_FileOverMaxBytes_SetsLoadErrorAndLeavesGuideNull()
+[Fact] public async Task Load_MissingFile_SetsLoadError()
+[Fact] public void FollowLink_Elevated_SetsCopyableAddressAndNeverLaunches()
+[Fact] public void FollowLink_NotElevated_RaisesLaunchRequested()
+[Fact] public void UserGuide_UsesOnlyTheSupportedSubset()
+    // GuideDocument.Parse(docs/user-guide.md).UnsupportedLines is empty
 ```
 
 - [ ] **Step 2: Run the tests to verify they fail**
 
-Run: publish as in Task 17, then
-`dotnet test tests/HiveMind.App.UITests -c Release --filter "FullyQualifiedName~DialogTests"`.
-Expected: FAIL, no element with AutomationId `OnboardingDialog`.
+Run: `dotnet test tests/HiveMind.ViewModels.Tests -c Release --filter "FullyQualifiedName~GuideDocument"`.
+Expected: build error, `GuideDocument` is not defined.
+`DialogTests` runs only in CI (R123): record in the task report that it was written before the
+implementation, as its RED step. Don't push this step on its own (R8).
 
 - [ ] **Step 3: Implement**
 
-Dialogs are `ContentDialog`s, except Settings (a page in the navigation pane) and the palette (a
-light-dismiss flyout at the top of the window). The export dialog offers REGEDIT5, REGEDIT4, CSV
-and JSON, plus "Include subkeys" (on by default). About lists the version, Apache-2.0 and
-`THIRD-PARTY-NOTICES`; its only contact address is `hivemindregedit@protonmail.com`.
+- Dialogs are `ContentDialog`s, except Settings and Help (pages in the navigation pane) and the
+  palette (a light-dismiss flyout at the top of the window). The export dialog offers REGEDIT5,
+  REGEDIT4, CSV and JSON, plus "Include subkeys" (on by default). About lists the version,
+  Apache-2.0 and `THIRD-PARTY-NOTICES`; its only contact address is
+  `hivemindregedit@protonmail.com`.
+- Help topics (F1) opens the Help page, which loads `user-guide.md` from the app folder (R114).
+  The subset is ATX headings (levels 1 to 3), paragraphs, `-` and `1.` lists one level deep, pipe
+  tables, fenced code, inline code, `**bold**` and `[text](target)` links. Anchors are GitHub's
+  (lowercase, spaces to `-`, punctuation dropped), so in-page links work in the app and on
+  GitHub alike.
+- `HelpPage` renders blocks with `RichTextBlock` and a `Grid` per table. No WebView, no HTML and
+  no images. `FollowLink` with a `Target` raises `LaunchRequested`, or, when `HostInfo.IsElevated`,
+  sets `CopyableAddress` instead, which the page shows with a Copy button, so no browser starts
+  elevated. A link with an `Anchor` scrolls the page; any other link does nothing.
 
-- [ ] **Step 4: Run the tests to verify they pass**
+- [ ] **Step 4: Build, run the non-UI tests, and let CI run the UI tests**
 
-Run: the Step 2 command. Expected: PASS.
+Run: `dotnet build HiveMind.slnx -c Release` and
+`dotnet test HiveMind.slnx -c Release --no-build --filter "FullyQualifiedName!~UITests"`.
+Expected: zero warnings, PASS, `GuideDocumentTests` included. GREEN for `DialogTests` is CI's
+"UI smoke tests" step after the push (R123).
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add src/HiveMind.App tests/HiveMind.App.UITests
-git commit -m "feat(app): add the dialogs, settings page, onboarding and help"
+git add src/HiveMind.App src/HiveMind.ViewModels docs/user-guide.md tests/HiveMind.App.UITests tests/HiveMind.ViewModels.Tests
+git commit -m "feat(app): add the dialogs, settings page, onboarding and the in-app guide"
 ```
 
 ---
@@ -2226,9 +2513,10 @@ parity list (spec 10 exit criterion).
 
 - [ ] **Step 2: Run the tests to verify they fail**
 
-Run: publish as in Task 17, then
-`dotnet test tests/HiveMind.App.UITests -c Release --filter "FullyQualifiedName~AccessibilityTests|FullyQualifiedName~RegeditParityTests"`.
-Expected: build error, `AxeWindows` isn't referenced.
+Run: `dotnet build HiveMind.slnx -c Release`.
+Expected: build error, `AxeWindows` isn't referenced. Don't push this step on its own (R8).
+`AccessibilityTests`, `RegeditParityTests` and the pseudo-localized run run only in CI (R123):
+record in the task report that they were written before the implementation, as their RED step.
 
 - [ ] **Step 3: Implement**
 
@@ -2238,8 +2526,11 @@ They are recorded at the Phase 1 wrap-up (the overview's exit criteria).
 
 - [ ] **Step 4: Run the tests to verify they pass**
 
-Run: the Step 2 command, and `dotnet test tests/HiveMind.Policy.Tests -c Release`.
-Expected: PASS.
+Run: `dotnet build HiveMind.slnx -c Release` and
+`dotnet test HiveMind.slnx -c Release --no-build --filter "FullyQualifiedName!~UITests"`.
+Expected: zero warnings, PASS, `ResourcePolicyTests` included. Never publish with
+`-PseudoLocalize` locally. GREEN for the UI tests and the pseudo-localized run is CI after the
+push (R123).
 
 - [ ] **Step 5: Commit**
 
@@ -2258,9 +2549,11 @@ scenario (spec 10 exit criterion); OR28.
 **Files:**
 - Create: `eng/New-PortableZip.ps1`, `eng/release-gate/scenarios/03-browse-and-export.ps1`,
   `tests/HiveMind.App.UITests/ImportAuditTests.cs`, `PeImports.cs`
-- Modify: `.github/workflows/ci.yml` (build the ZIP after signing and check it; the Defender gate's
-  test mode runs scenario 03), `docs/security/threat-model.md` (the OR2 and OR3 rows record the
-  audit's result)
+- Modify: `.github/workflows/ci.yml` (build the ZIP after signing and check it; a "Defender
+  scenario 03 (portable copy)" step on the x64 `windows` job), `docs/security/threat-model.md`
+  (the OR2 and OR3 rows record the audit's result)
+- Unchanged: `eng/release-gate/Invoke-DefenderGate.ps1` and its test mode, which runs no scenario;
+  CI still asserts an empty `scenarios` array there (R124).
 
 **Interfaces:**
 - Consumes: the publish folders; the AutomationIds `AddressBox` and `RegistryTree`.
@@ -2271,7 +2564,12 @@ scenario (spec 10 exit criterion); OR28.
     `System.Reflection.PortableExecutable.PEReader`.
   - Scenario 03 takes `-PublishDirectory`, like 01 and 02. Through `UIAutomationClient` it opens
     `HKEY_CURRENT_USER\Control Panel\Desktop` and exports it as REGEDIT5 to a temp file. It checks
-    that the first line is `Windows Registry Editor Version 5.00`, closes the app and exits 0.
+    that the first line is `Windows Registry Editor Version 5.00`, closes the app and exits 0. On
+    the release VMs the gate runs it with 01 and 02 (it runs every `*.ps1` in `scenarios`).
+  - The CI step "Defender scenario 03 (portable copy)", after "UI smoke tests" and before "Check
+    the app left its folder alone": it copies `artifacts/publish/win-x64` under `RUNNER_TEMP`, adds
+    `HiveMind.portable` to the copy (R110), runs scenario 03 directly with `-PublishDirectory`
+    set to the copy, and fails on a non-zero exit code (R124).
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -2283,23 +2581,28 @@ scenario (spec 10 exit criterion); OR28.
 ```
 
 In CI, "Check the portable ZIP" fails unless the ZIP holds every file in the signed folder's list,
-plus `HiveMind.portable`, and no `HiveMind-data` folder.
+`user-guide.md` among them (R114), plus `HiveMind.portable`, and no `HiveMind-data` folder.
 
 - [ ] **Step 2: Run the tests to verify they fail**
 
-Run: `dotnet test tests/HiveMind.App.UITests -c Release --filter "FullyQualifiedName~ImportAudit"`.
-Expected: build error, `PeImports` is not defined.
+Run: `dotnet build HiveMind.slnx -c Release`.
+Expected: build error, `PeImports` is not defined. Don't push this step on its own (R8).
+`ImportAuditTests` and scenario 03 run only in CI (R123): record in the task report that they
+were written before the implementation, as their RED step.
 
 - [ ] **Step 3: Implement**
 
 `PeImports` maps RVAs through the section table and only reads. Record OR2's import list in the
-threat model row. Scenario 03 follows the structure and exit codes of scenario 01.
+threat model row. Scenario 03 follows the structure and exit codes of scenario 01, and runs on
+Windows PowerShell 5.1 and PowerShell 7.
 
-- [ ] **Step 4: Run the tests to verify they pass**
+- [ ] **Step 4: Build, run the non-UI tests, and let CI run the rest**
 
-Run: the Step 2 command, then `pwsh -File eng/release-gate/Invoke-DefenderGate.ps1` in test mode,
-as the CI step runs it.
-Expected: PASS, and the test-mode report lists scenario 03.
+Run: `dotnet build HiveMind.slnx -c Release` and
+`dotnet test HiveMind.slnx -c Release --no-build --filter "FullyQualifiedName!~UITests"`.
+Expected: zero warnings, PASS. Never run scenario 03 or the gate locally (R123). GREEN is CI after
+the push: "UI smoke tests" passes `ImportAuditTests`, "Defender scenario 03 (portable copy)"
+exits 0, and both gate test-mode steps still see an empty `scenarios` array (R124).
 
 - [ ] **Step 5: Commit**
 
@@ -2318,12 +2621,13 @@ OR15 (the signed ARM64 smoke check) and R86 (the laptop cold-start row is the ow
 **Files:**
 - Create: `benchmarks/HiveMind.Benchmarks/NavigationCheck.cs`
 - Modify: `benchmarks/HiveMind.Benchmarks/BudgetCheck.cs`, `Program.cs`,
-  `HiveMind.Benchmarks.csproj` (references `HiveMind.ViewModels`), `.github/workflows/ci.yml`
-  (the `windows-arm64-tests` job)
+  `HiveMind.Benchmarks.csproj` (references `HiveMind.ViewModels` and `HiveMind.Interop`) and its
+  `packages.lock.json` (R6, R127), `.github/workflows/ci.yml` (the `windows-arm64-tests` job)
 
 **Interfaces:**
 - Consumes: `TreeViewModel` (Task 10) and `KeyTabViewModel` (Task 12); `LiveSource.ForRoots`
-  (Task 5); `TempHive` (TestKit); Phase 0's `budget` and `startup` commands.
+  and `LiveSource.Create` (Task 5); `TempHive` (TestKit); Phase 0's `budget` and `startup`
+  commands.
 - Produces: `NavigationCheck.MeasureTreeExpand()` and `NavigationCheck.MeasureNavigate()`, both
   returning Phase 0's run summaries. Both run on a `TempHive`, through a single-thread dispatcher.
   They add two `budget` rows:
@@ -2333,9 +2637,11 @@ OR15 (the signed ARM64 smoke check) and R86 (the laptop cold-start row is the ow
 
 - [ ] **Step 1: Write the failing check**
 
-`dotnet run --project benchmarks/HiveMind.Benchmarks -c Release -- self-check` gains two cases.
-Each runs one new measurement once, on a 100-key `TempHive`, and fails when its row is missing
-from the report.
+`dotnet run --project benchmarks/HiveMind.Benchmarks -c Release -- self-check` gains three cases.
+Two run one new measurement once, on a 100-key `TempHive`, and fail when its row is missing from
+the report. The third is the live 32-bit read moved out of Task 5 (R120): it fails unless
+`LiveSource.Create().EnumerateSubKeys(HKLM\SOFTWARE, RegistryBitness.Bits32)` holds no
+`WOW6432Node`. It only reads, and it skips with a note on a 32-bit OS.
 
 - [ ] **Step 2: Run it to verify it fails**
 
@@ -2346,7 +2652,8 @@ Expected: FAIL, "tree expand 10,000" row missing.
 
 `windows-arm64-tests` gains steps on both sides of its Test step:
 - Before it: "Trust fixtures", as in the x64 job, so the `PeerVerifier` fixture tests run on
-  ARM64.
+  ARM64 (R125, amending R60). If the fixtures can't be built on the ARM64 runner, drop this step
+  and step 4 below; R60 stands, and the task report says why.
 - After it, in order:
   1. Publish win-arm64.
   2. Create the dev certificate.
@@ -2377,8 +2684,10 @@ git commit -m "perf: measure tree expand and navigation; add the signed ARM64 sm
 **Features:** closes M1. No product code.
 
 **Files:**
-- Create: `docs/user-guide.md`, `docs/benchmarks/phase-1-m1.md`
+- Create: `docs/benchmarks/phase-1-m1.md`
 - Modify:
+  - `docs/user-guide.md`: Task 18's stub becomes the guide. It ships in the app (R114), so it
+    stays inside the Markdown subset that `UserGuide_UsesOnlyTheSupportedSubset` checks.
   - `docs/superpowers/decisions/2026-12-01-phase-1-decisions.md`: the M1 task log and the
     decisions taken while executing.
   - `docs/development.md`: the ViewModels project, `AppSession`, the pseudo-localized build and
@@ -2407,7 +2716,7 @@ git commit -m "perf: measure tree expand and navigation; add the signed ARM64 sm
 - [ ] **Step 2: Run it to verify it fails**
 
 Run: `dotnet test tests/HiveMind.ViewModels.Tests -c Release --filter "FullyQualifiedName~UserGuide"`.
-Expected: FAIL, `docs/user-guide.md` not found.
+Expected: FAIL, the stub guide has no "Keyboard shortcuts" table.
 
 - [ ] **Step 3: Write the documents**
 
@@ -2421,9 +2730,10 @@ Expected: FAIL, `docs/user-guide.md` not found.
   - the journal and the recovery key;
   - the keyboard shortcuts table;
   - what M1 doesn't do yet: no editing, no search, no elevation.
-- The decision log already holds R90 to R110 from planning (the rulings below are R93 to R110).
-  Task 22 checks that the task log has an entry for every M1 task and that every decision taken
-  while executing is logged, R111 onward, each with decision, why and cost if wrong.
+- The decision log already holds R90 to R115 from planning (the rulings below are R93 to R110;
+  R111 to R115 record the owner's answers). Task 22 checks that the task log has an entry for
+  every M1 task and that every decision taken while executing is logged, R118 onward, each with
+  decision, why and cost if wrong.
 
 - [ ] **Step 4: Run it to verify it passes**
 
@@ -2467,7 +2777,7 @@ R110, in this order, each with decision, why and cost if wrong.
 11. **The tree is a flattened, virtualized `ListView`** with its own automation peer. Cost if
     wrong: the peer is redone if a later milestone adopts WinUI's `TreeView`.
 12. **Icons come from `SymbolThemeFontFamily`.** M1 doesn't bundle the Fluent UI System Icons
-    font. Cost if wrong: a later visual pass swaps the glyphs.
+    font; M4 adds it as an option (R115). Cost if wrong: none for M1's look.
 13. **The Menus table gains two phase-1 rows:** Edit > Copy path as > reg.exe path, and
     View > Font.... Cost if wrong: two menu rows.
 14. **A new tab opens at "This PC".** Cost if wrong: one default.
@@ -2480,7 +2790,7 @@ R110, in this order, each with decision, why and cost if wrong.
 18. **UI tests run a portable copy of the publish folder**, never the folder itself (R57). Cost if
     wrong: test time spent copying.
 
-## Owner actions and open questions
+## Owner actions and the owner's answers
 
 After M1 merges (the overview's owner actions also apply):
 1. **Laptop cold start (R86).** Restart the laptop, run
@@ -2490,12 +2800,16 @@ After M1 merges (the overview's owner actions also apply):
    builds Pending changes.
 3. **Approve the M1 pull request.** Nothing is released (R75).
 
-Open questions for the owner. Task 22 copies them into the handoff.
-1. Encrypted exports (spec 7.9): in which milestone, or in a later phase?
-2. Keep the portable marker name `HiveMind.portable` and the per-SID folder layout?
-3. After the R85 sessions: keep the classic menu bar, or move to a compact menu button?
-4. Help topics opens `docs/user-guide.md` on GitHub. Is that acceptable, or should the guide ship
-   in the ZIP?
-5. Should a later milestone bundle the Fluent UI System Icons font (MIT)?
+The owner answered the plan's five questions on 2026-12-01. The decision log records the answers
+as R111 to R115:
+1. **Encrypted exports (R111).** Passphrase encryption arrives in M4, beside the sensitive-export
+   warning; recipient certificates move to Phase 4. M1's exports are unencrypted.
+2. **Portable layout (R112).** `HiveMind.portable` and `HiveMind-data\<user SID>` stand.
+3. **Menu bar (R113).** The classic menu bar stays; the R85 sessions don't reopen it.
+4. **User guide (R114).** The guide ships inside the app and Help topics shows it offline (Tasks
+   18 and 22).
+5. **Icon font (R115).** M4 adds the Fluent UI System Icons font as an option; the system symbol
+   font stays the default.
 
-Settled while planning: the Phase 1 decision log is a new file (R90).
+Settled while planning: the Phase 1 decision log is a new file (R90). The owner chose how M1 is
+executed on 2026-12-02 (R116).

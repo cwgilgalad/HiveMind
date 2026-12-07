@@ -49,22 +49,24 @@ public sealed class TempHive : IDisposable
     /// <param name="parentDirectory">The folder to create the hive folder in. The default is the user's temp folder.</param>
     /// <returns>The loaded hive.</returns>
     /// <exception cref="Win32Exception">Windows could not load the hive.</exception>
-    public static TempHive Create(string? parentDirectory = null)
+    public static TempHive Create(string? parentDirectory = null) => Load(writeHiveFile: null, parentDirectory);
+
+    /// <summary>
+    /// Creates a new folder under <paramref name="parentDirectory"/>, lets
+    /// <paramref name="writeHiveFile"/> write a hive file there, and loads it. A test uses this for a
+    /// hive whose keys need their own security descriptors, which a loaded app hive refuses to change
+    /// (see <see cref="OfflineHive"/>).
+    /// </summary>
+    /// <param name="writeHiveFile">Writes the hive file at the full path it is given.</param>
+    /// <param name="parentDirectory">
+    /// The folder to create the hive folder in. The default is the user's temp folder.
+    /// </param>
+    /// <returns>The loaded hive.</returns>
+    /// <exception cref="Win32Exception">Windows could not load the hive.</exception>
+    public static TempHive CreateFrom(Action<string> writeHiveFile, string? parentDirectory = null)
     {
-        var parent = Path.GetFullPath(parentDirectory ?? Path.GetTempPath());
-        var folder = Path.Combine(parent, $"HiveMind-Hive-{Guid.NewGuid():N}");
-        Directory.CreateDirectory(folder);
-        var hivePath = Path.Combine(folder, HiveFileName);
-
-        var status = PInvoke.RegLoadAppKey(ToExtendedLengthPath(hivePath), out var root, (uint)REG_SAM_FLAGS.KEY_ALL_ACCESS, PInvoke.REG_PROCESS_APPKEY);
-        if (status != WIN32_ERROR.ERROR_SUCCESS)
-        {
-            root.Dispose();
-            Directory.Delete(folder, recursive: true);
-            throw new Win32Exception((int)status, $"RegLoadAppKeyW could not load '{hivePath}' ({status}).");
-        }
-
-        return new TempHive(folder, hivePath, root);
+        ArgumentNullException.ThrowIfNull(writeHiveFile);
+        return Load(writeHiveFile, parentDirectory);
     }
 
     /// <summary>
@@ -116,6 +118,38 @@ public sealed class TempHive : IDisposable
         }
 
         DeleteFolder();
+    }
+
+    private static TempHive Load(Action<string>? writeHiveFile, string? parentDirectory)
+    {
+        var parent = Path.GetFullPath(parentDirectory ?? Path.GetTempPath());
+        var folder = Path.Combine(parent, $"HiveMind-Hive-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(folder);
+        var hivePath = Path.Combine(folder, HiveFileName);
+
+        try
+        {
+            writeHiveFile?.Invoke(hivePath);
+        }
+        catch
+        {
+            Directory.Delete(folder, recursive: true);
+            throw;
+        }
+
+        var status = PInvoke.RegLoadAppKey(
+            ToExtendedLengthPath(hivePath),
+            out var root,
+            (uint)REG_SAM_FLAGS.KEY_ALL_ACCESS,
+            PInvoke.REG_PROCESS_APPKEY);
+        if (status != WIN32_ERROR.ERROR_SUCCESS)
+        {
+            root.Dispose();
+            Directory.Delete(folder, recursive: true);
+            throw new Win32Exception((int)status, $"RegLoadAppKeyW could not load '{hivePath}' ({status}).");
+        }
+
+        return new TempHive(folder, hivePath, root);
     }
 
     // RegLoadAppKeyW rejects a path of MAX_PATH or more unless it has the \\?\ prefix, and the spec

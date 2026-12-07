@@ -127,7 +127,10 @@
         }
       },
       "hivemind.testing": {
-        "type": "Project"
+        "type": "Project",
+        "dependencies": {
+          "HiveMind.Core": "[0.0.0-dev, )"
+        }
       },
       "hivemind.testkit": {
         "type": "Project"
