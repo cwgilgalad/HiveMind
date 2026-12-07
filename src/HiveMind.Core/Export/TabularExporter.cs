@@ -69,7 +69,8 @@ public sealed class TabularExporter
     {
         protected string KeyPath { get; private set; } = "";
 
-        // R148: the key's, from QueryKey, in UTC round-trip form; null when unknown.
+        // R148 as amended: the key's, from QueryKey, in UTC round-trip form ending in Z; null when
+        // unknown. A "+00:00" offset would come out of the JSON encoder with its plus sign escaped.
         protected string? LastWriteTime { get; private set; }
 
         protected string? ClassName { get; private set; }
@@ -84,15 +85,15 @@ public sealed class TabularExporter
         public void BeginKey(RegistryPath path, KeyDetails? details)
         {
             KeyPath = path.ToString();
-            LastWriteTime = details?.LastWriteTime?.ToUniversalTime().ToString("o", CultureInfo.InvariantCulture);
+            LastWriteTime = details?.LastWriteTime?.UtcDateTime.ToString("o", CultureInfo.InvariantCulture);
             ClassName = details?.ClassName;
         }
 
         public string? WriteValue(string name, RegValueType type, byte[] data)
         {
-            // The text the value list shows, unexpanded and unresolved (ValueDecoder caps it at 64 KiB
-            // of data; the raw bytes are all in dataHex for JSON).
-            var text = ValueDecoder.Decode(new ValueEntry(name, type, data.Length, data), resolver: null).Data;
+            // The text the value list shows, unexpanded and unresolved, for the whole value: the list's
+            // 64 KiB preview cap doesn't apply to an export.
+            var text = ValueDecoder.DecodeAll(new ValueEntry(name, type, data.Length, data), resolver: null).Data;
             WriteRow(name, type.Name, text, data);
             return null;
         }

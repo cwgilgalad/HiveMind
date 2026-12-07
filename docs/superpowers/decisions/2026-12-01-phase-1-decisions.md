@@ -827,6 +827,40 @@ rulings record the answers, in the order the questions were asked.
 - **Cost if wrong:** a hand-edited session with one broken tab loses all of its tabs, not just
   that one. The damaged copy is kept, so the user can recover them.
 
+### R148: What the exporters do where the plan leaves a choice (Task 8)
+
+- **Decision:** `.reg` files wrap hex data the way regedit does: after a byte and its comma, a
+  line that has reached 77 characters ends with a backslash and the next starts with two spaces,
+  so a continuation line holds 25 bytes. A `REG_SZ` is written quoted only when its data ends in
+  one NUL and holds no other NUL, CR or LF; otherwise REGEDIT5 writes it as `hex(1):` and
+  REGEDIT4 skips it. A key or value name with a NUL is skipped in `.reg` files, with its
+  subtree, and kept in CSV and JSON. A 32-bit-view export adds a comment line saying to import
+  it with `reg import <file> /reg:32`. A key that can't be read for a reason other than access
+  or deletion is skipped as "The key couldn't be read". `ExportScope.ValueNames` filters only
+  the key the export starts from. A CSV field that starts with `=`, `+`, `-`, `@`, a tab or CR
+  gets a leading apostrophe.
+- **Amended at Task 8's inspection:** a `REG_SZ` is quoted whenever regedit's own export quotes
+  it: its data is whole UTF-16 code units, and its text, up to the first NUL if there is one,
+  holds no CR or LF and is followed only by NULs. So an empty, unterminated or NUL-padded string
+  is quoted, and an import writes its text and one NUL. Only data regedit would cut short (an
+  odd length, text after a NUL, a line break) stays `hex(1):` in REGEDIT5 and is skipped in
+  REGEDIT4. A name with a CR or LF is left out of `.reg` files as "The name contains a line
+  break, which .reg files can't carry". REGEDIT4 writes in the system's ANSI code page, or in
+  1252 where the code-pages provider knows none. The CSV and JSON data column holds the whole
+  value, not the value list's 64 KiB preview, and the last write time is UTC ending in `Z`.
+  JSON keeps the default encoder, which writes `+`, `"` and every character past ASCII as
+  Unicode escapes: valid JSON that reads back to the same text.
+- **Why:** a file regedit and `reg import` read the same way HiveMind wrote it, and no value
+  silently changed on the way out. Quoting a string with text after a NUL or a line break would
+  cut it or break the file on import. Matching regedit wherever regedit is safe keeps a HiveMind
+  file comparable with one regedit wrote: the REGEDIT5 output was checked byte for byte against
+  `reg export` on six keys, one of them a 31-key subtree, and matched exactly. A raw line break
+  in a name would start a line that an import reads as a key or a value of its own. A `+00:00`
+  offset would have its plus sign escaped in JSON.
+- **Cost if wrong:** a `.reg` file can differ from regedit's own export in layout. An
+  unterminated or NUL-padded string comes back from an import with one terminating NUL, not its
+  original bytes, as it does from regedit's own file.
+
 ## Planning questions
 
 The M1 plan asked the owner five questions: encrypted exports, the portable layout, the menu bar,
@@ -888,3 +922,8 @@ R115). The owner chose how M1 is executed on 2026-12-02 (R116).
 - Task 7, settings, favorites and session stores: done, CI green. The inspection found no
   defects and corrected R143's pointer to the address bar, which is Task 12. R147 records what
   the task settled beyond the plan, among them that a file without a format version is damaged.
+- Before Task 8: R148.
+- Task 8, exporters: done, CI green. The inspection made the CSV and JSON data column hold the
+  whole value, not the 64 KiB preview, quoted the strings regedit quotes (empty, unterminated or
+  NUL-padded) where the task wrote them as hex, and ended timestamps in `Z`. R148 records the
+  amendment, and the `.reg` output now matches `reg export` byte for byte on six keys.

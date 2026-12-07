@@ -129,7 +129,7 @@ public sealed class TabularExporterTests
         _fake.SetValue(key, "+name", RegValueType.Sz, Sz("plain"));
         var rows = ParseCsv(CsvText(new ExportScope(key, RegistryBitness.Bits64, IncludeSubkeys: false), out _));
         string[] expected =
-            [@"HKEY_LOCAL_MACHINE\SOFTWARE\Formula", "'+name", "REG_SZ", "plain", "2026-01-01T00:00:00.0000000+00:00", "'@cls"];
+            [@"HKEY_LOCAL_MACHINE\SOFTWARE\Formula", "'+name", "REG_SZ", "plain", "2026-01-01T00:00:00.0000000Z", "'@cls"];
         Assert.Equal(expected, rows[1]);
     }
 
@@ -173,6 +173,25 @@ public sealed class TabularExporterTests
         var huge = Last(document);
         Assert.Equal("Huge", huge.GetProperty("name").GetString());
         Assert.Equal(Convert.ToHexStringLower(data), huge.GetProperty("dataHex").GetString());
+    }
+
+    // The data column holds the whole value, not the value list's 64 KiB preview.
+    [Theory]
+    [InlineData(TabularFormat.Csv)]
+    [InlineData(TabularFormat.Json)]
+    public void Tabular_LargeString_DataHoldsTheWholeValue(TabularFormat format)
+    {
+        var expected = new string([.. Enumerable.Range(0, 40_000).Select(i => (char)('a' + (i % 26)))]);
+        _fake.SetValue(Child, "Huge", RegValueType.Sz, Sz(expected));
+        if (format == TabularFormat.Csv)
+        {
+            Assert.Equal(expected, ParseCsv(CsvText(Scope(), out _))[^1][3]);
+        }
+        else
+        {
+            using var document = JsonDocument.Parse(JsonText(Scope(), out _));
+            Assert.Equal(expected, Last(document).GetProperty("data").GetString());
+        }
     }
 
     // A registry name or string can hold a lone surrogate, which UTF-8 can't: CSV and JSON write

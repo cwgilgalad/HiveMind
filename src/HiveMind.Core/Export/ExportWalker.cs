@@ -12,8 +12,8 @@ internal static class SkipReasons
     public const string NotInCodePage = "REGEDIT4 can't carry these characters; export as REGEDIT5";
     public const string Unreadable = "The key couldn't be read";
 
-    // Not in R148: a raw CR or LF in a name would start a new line, which an import reads as a key or
-    // a value of its own, so .reg exports leave such a name out like a NUL one.
+    // R148 as amended: a raw CR or LF in a name would start a new line, which an import reads as a
+    // key or a value of its own, so .reg exports leave such a name out like a NUL one.
     public const string LineBreakInName = "The name contains a line break, which .reg files can't carry";
 }
 

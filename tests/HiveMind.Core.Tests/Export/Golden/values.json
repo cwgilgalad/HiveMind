@@ -5,7 +5,7 @@
     "type": "REG_SZ",
     "data": "Default text",
     "dataHex": "440065006600610075006c007400200074006500780074000000",
-    "lastWriteTime": "2026-01-01T00:00:00.0000000\u002B00:00",
+    "lastWriteTime": "2026-01-01T00:00:00.0000000Z",
     "className": null
   },
   {
@@ -14,7 +14,7 @@
     "type": "REG_SZ",
     "data": "C:\\Program Files\\Contoso",
     "dataHex": "43003a005c00500072006f006700720061006d002000460069006c00650073005c0043006f006e0074006f0073006f000000",
-    "lastWriteTime": "2026-01-01T00:00:00.0000000\u002B00:00",
+    "lastWriteTime": "2026-01-01T00:00:00.0000000Z",
     "className": null
   },
   {
@@ -23,7 +23,7 @@
     "type": "REG_SZ",
     "data": "say \u0022hi\u0022",
     "dataHex": "730061007900200022006800690022000000",
-    "lastWriteTime": "2026-01-01T00:00:00.0000000\u002B00:00",
+    "lastWriteTime": "2026-01-01T00:00:00.0000000Z",
     "className": null
   },
   {
@@ -32,7 +32,7 @@
     "type": "REG_DWORD",
     "data": "0x00000003 (3)",
     "dataHex": "03000000",
-    "lastWriteTime": "2026-01-01T00:00:00.0000000\u002B00:00",
+    "lastWriteTime": "2026-01-01T00:00:00.0000000Z",
     "className": null
   },
   {
@@ -41,7 +41,7 @@
     "type": "REG_QWORD",
     "data": "0x0102030405060708 (72623859790382856)",
     "dataHex": "0807060504030201",
-    "lastWriteTime": "2026-01-01T00:00:00.0000000\u002B00:00",
+    "lastWriteTime": "2026-01-01T00:00:00.0000000Z",
     "className": null
   },
   {
@@ -50,7 +50,7 @@
     "type": "REG_BINARY",
     "data": "00 01 02 03 04 05 06 07 08 09 0a 0b 0c 0d 0e 0f 10 11 12 13 14 15 16 17 18 19 1a 1b 1c 1d 1e 1f 20 21 22 23 24 25 26 27",
     "dataHex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f2021222324252627",
-    "lastWriteTime": "2026-01-01T00:00:00.0000000\u002B00:00",
+    "lastWriteTime": "2026-01-01T00:00:00.0000000Z",
     "className": null
   },
   {
@@ -59,7 +59,7 @@
     "type": "REG_EXPAND_SZ",
     "data": "%SystemRoot%\\x",
     "dataHex": "2500530079007300740065006d0052006f006f00740025005c0078000000",
-    "lastWriteTime": "2026-01-01T00:00:00.0000000\u002B00:00",
+    "lastWriteTime": "2026-01-01T00:00:00.0000000Z",
     "className": null
   },
   {
@@ -68,7 +68,7 @@
     "type": "REG_MULTI_SZ",
     "data": "a b",
     "dataHex": "61000000620000000000",
-    "lastWriteTime": "2026-01-01T00:00:00.0000000\u002B00:00",
+    "lastWriteTime": "2026-01-01T00:00:00.0000000Z",
     "className": null
   },
   {
@@ -77,7 +77,7 @@
     "type": "REG_NONE",
     "data": "00 ff",
     "dataHex": "00ff",
-    "lastWriteTime": "2026-01-01T00:00:00.0000000\u002B00:00",
+    "lastWriteTime": "2026-01-01T00:00:00.0000000Z",
     "className": null
   },
   {
@@ -86,7 +86,7 @@
     "type": "REG_DWORD",
     "data": "0x00000001 (1)",
     "dataHex": "01000000",
-    "lastWriteTime": "2026-01-01T00:00:00.0000000\u002B00:00",
+    "lastWriteTime": "2026-01-01T00:00:00.0000000Z",
     "className": null
   }
 ]

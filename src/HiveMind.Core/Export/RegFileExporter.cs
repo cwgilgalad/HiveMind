@@ -174,18 +174,27 @@ public sealed class RegFileExporter
 
         public void Flush() => _sink.Flush();
 
-        // R148: quoted only when the data is whole UTF-16 code units ending in exactly one NUL, with no
-        // other NUL, CR or LF. Anything else would not import as the same bytes.
+        // R148 as amended: quoted as regedit's own export quotes it, when the data is whole UTF-16 code
+        // units whose text, up to the first NUL if there is one, holds no CR or LF and is followed only
+        // by NULs. An import writes the text and one NUL, so a missing terminator comes back and NUL
+        // padding doesn't, as with regedit. Anything else, where regedit would lose text, keeps its
+        // exact bytes as hex(1).
         private static string? QuotableText(byte[] data)
         {
             var units = Utf16Units(data);
-            if (units is null || units.Length == 0 || units[^1] != '\0')
+            if (units is null)
             {
                 return null;
             }
 
-            var text = units[..^1];
-            return text.AsSpan().IndexOfAny('\0', '\r', '\n') < 0 ? text : null;
+            var end = units.AsSpan().IndexOf('\0');
+            if (end >= 0 && units.AsSpan(end).ContainsAnyExcept('\0'))
+            {
+                return null;
+            }
+
+            var text = end < 0 ? units : units[..end];
+            return text.AsSpan().IndexOfAny('\r', '\n') < 0 ? text : null;
         }
 
         // The data as UTF-16 LE code units, lone surrogates kept, or null when its length is odd.

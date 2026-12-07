@@ -149,33 +149,54 @@ public sealed class RegFileExporterTests
         Assert.Equal(Convert.ToHexStringLower(data), hex);
     }
 
+    // R148 as amended: an unterminated or NUL-padded string is quoted, as regedit's own export writes
+    // it; an import then stores the text with one NUL.
     [Theory]
-    [InlineData(new byte[] { 0x61, 0x00 }, "61,00")]
-    [InlineData(new byte[] { 0x61, 0x00, 0x00, 0x00, 0x00, 0x00 }, "61,00,00,00,00,00")]
+    [InlineData(new byte[] { 0x61, 0x00 }, "a")]
+    [InlineData(new byte[] { 0x61, 0x00, 0x00, 0x00, 0x00, 0x00 }, "a")]
+    [InlineData(new byte[] { 0x00, 0x00, 0x00, 0x00 }, "")]
+    public void Regedit5_UnterminatedOrPaddedString_IsQuoted(byte[] data, string text)
+    {
+        _fake.SetValue(Contoso, "S", RegValueType.Sz, data);
+        var exported = ExportText(RegFileFormat.Regedit5, out var result);
+        Assert.Contains("\"S\"=\"" + text + "\"\r\n", exported);
+        Assert.Empty(result.Skipped);
+    }
+
+    [Theory]
     [InlineData(new byte[] { 0x61, 0x00, 0x0A, 0x00, 0x00, 0x00 }, "61,00,0a,00,00,00")]
     [InlineData(new byte[] { 0x0D, 0x00, 0x00, 0x00 }, "0d,00,00,00")]
     [InlineData(new byte[] { 0x61, 0x00, 0x00 }, "61,00,00")]
+    [InlineData(new byte[] { 0x61, 0x00, 0x00, 0x00, 0x62, 0x00, 0x00, 0x00 }, "61,00,00,00,62,00,00,00")]
+    [InlineData(new byte[] { 0x61, 0x00, 0x00, 0x00, 0x62, 0x00 }, "61,00,00,00,62,00")]
     public void Regedit5_StringThatCantBeQuoted_IsWrittenAsHex1(byte[] data, string hex)
     {
-        // R148: quoted only when the data is whole UTF-16 code units ending in exactly one NUL, with
-        // no other NUL, CR or LF; anything else keeps its exact bytes as hex(1).
+        // R148 as amended: a CR or LF, an odd length, or text after a NUL keeps the exact bytes as
+        // hex(1), where regedit's own export would lose some of them.
         _fake.SetValue(Contoso, "S", RegValueType.Sz, data);
         var text = ExportText(RegFileFormat.Regedit5, out var result);
         Assert.Contains("\"S\"=hex(1):" + hex + "\r\n", text);
         Assert.Empty(result.Skipped);
     }
 
-    [Fact] public void Regedit5_EmptyString_IsWrittenAsEmptyHex1()
+    [Fact] public void Regedit5_EmptyString_IsWrittenAsEmptyQuotes()
     {
         _fake.SetValue(Contoso, "S", RegValueType.Sz, []);
-        Assert.Contains("\"S\"=hex(1):\r\n", ExportText(RegFileFormat.Regedit5));
+        Assert.Contains("\"S\"=\"\"\r\n", ExportText(RegFileFormat.Regedit5));
+    }
+
+    [Fact] public void Regedit4_UnterminatedString_IsQuoted()
+    {
+        _fake.SetValue(Contoso, "S", RegValueType.Sz, [0x61, 0x00]);
+        var exported = ExportText(RegFileFormat.Regedit4, out var result);
+        Assert.Contains("\"S\"=\"a\"\r\n", exported);
+        Assert.Empty(result.Skipped);
     }
 
     [Theory]
-    [InlineData(new byte[] { 0x61, 0x00 })]
-    [InlineData(new byte[] { 0x61, 0x00, 0x00, 0x00, 0x00, 0x00 })]
     [InlineData(new byte[] { 0x61, 0x00, 0x0A, 0x00, 0x00, 0x00 })]
     [InlineData(new byte[] { 0x61, 0x00, 0x00 })]
+    [InlineData(new byte[] { 0x61, 0x00, 0x00, 0x00, 0x62, 0x00, 0x00, 0x00 })]
     public void Regedit4_StringThatCantBeQuoted_IsSkipped(byte[] data)
     {
         _fake.SetValue(Contoso, "S", RegValueType.Sz, data);
