@@ -901,6 +901,29 @@ rulings record the answers, in the order the questions were asked.
   hex: no column is that wide, a screen reader would read all of it, and the view would lay it
   out again on every scroll. The whole value is in an export (R148) and in M2's value editor.
 
+### R151: Exports follow symbolic links, but never around a loop (F-LOOP, after Task 11)
+
+- **Decision:** an export follows a symbolic link below its scope key, as regedit does, within
+  these limits.
+  - The walk reads every key it reaches with `QueryKey`, so it knows which keys are links.
+    `KeyDetails` gains `NativePath`: the key's full kernel name after any link is followed,
+    such as `\REGISTRY\MACHINE\SOFTWARE\Contoso`, or null when the source can't tell.
+  - A link below the scope key is skipped and reported (`SkipReasons.LinkLoop`) when its
+    `NativePath` is the `NativePath` of a key on the walk's current chain, from the scope key
+    down to the link's parent, or an ancestor of one. Where those paths are unknown, a link
+    whose `LinkTarget` matches a link the chain already followed is skipped the same way.
+  - A link whose target is in SAM or SECURITY is skipped as locked, the scope key included,
+    and `LiveSource.QueryKey` describes such a link without following it (SEC-06).
+  - The walk goes no deeper than 512 names below the root, the registry's own nesting limit
+    (`ExportWalker.MaxDepth`); a key past it is skipped and reported (`SkipReasons.TooDeep`).
+- **Why:** a link back to the scope key or an ancestor nests the same keys until the kernel
+  gives up, and two such links grow the file exponentially, so an export would hang or fill
+  the disk. Skipping every link would be simpler but would lose real data:
+  `HKCU\Software\Classes` is a link, and an export of `HKCU\Software` must hold it. A walked
+  path can run through links, so only the kernel's own name for a key tells two keys apart.
+- **Cost if wrong:** one more `QueryKey` per key in a `.reg` export, and one more kernel call
+  in each `QueryKey`.
+
 ## Planning questions
 
 The M1 plan asked the owner five questions: encrypted exports, the portable layout, the menu bar,
@@ -978,3 +1001,4 @@ R115). The owner chose how M1 is executed on 2026-12-02 (R116).
 - Task 11, the value list: done, CI green. The inspection capped a cell's text at 1,024
   characters, so a large binary value no longer fills a cell and a screen-reader name with
   hex; R150 records the amendment.
+- Before the F-LOOP fix: R151.
