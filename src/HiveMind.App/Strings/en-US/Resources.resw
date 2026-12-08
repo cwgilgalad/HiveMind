@@ -533,4 +533,28 @@
     <value>HiveMind never reads the SAM and SECURITY hives, which hold password hashes and other secrets.</value>
     <comment>The message of the value list's notice for a key in HKLM\SAM or HKLM\SECURITY.</comment>
   </data>
+  <data name="Navigate_KeyMissingTitle" xml:space="preserve">
+    <value>Key not found</value>
+    <comment>The title of the notice shown when the key the user went to is missing or can't be opened.</comment>
+  </data>
+  <data name="Navigate_KeyMissing" xml:space="preserve">
+    <value>{0} doesn't exist, or HiveMind can't open it. The tab shows the nearest key above it.</value>
+    <comment>The message of the key-not-found notice. {0} is the path the user asked for, as the address bar shows it. A key the user can't read stops the search too, so the text says either may be the cause.</comment>
+  </data>
+  <data name="Navigate_GoToParent" xml:space="preserve">
+    <value>Go to {0}</value>
+    <comment>The button on the key-not-found notice. {0} is the nearest key that could be opened, as the address bar shows it.</comment>
+  </data>
+  <data name="Navigate_NotAPathTitle" xml:space="preserve">
+    <value>Not a registry path</value>
+    <comment>The title of the notice shown when the text typed or pasted into the address bar is not a registry path.</comment>
+  </data>
+  <data name="Navigate_NotAPath" xml:space="preserve">
+    <value>Type a key's path, such as HKLM\SOFTWARE or HKEY_LOCAL_MACHINE\SOFTWARE. HiveMind also reads regedit's Computer\ paths, PowerShell's HKLM:\ paths, native \REGISTRY\ paths, .reg file headers and reg query lines.</value>
+    <comment>The message of the not-a-path notice: the path forms the address bar accepts. Keep the paths as they are.</comment>
+  </data>
+  <data name="Tab_ThisPC" xml:space="preserve">
+    <value>This PC</value>
+    <comment>The title of a tab that shows no key yet, only the registry's root keys.</comment>
+  </data>
 </root>

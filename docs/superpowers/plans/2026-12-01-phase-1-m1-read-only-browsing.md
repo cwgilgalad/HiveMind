@@ -1796,7 +1796,7 @@ clipboard chip), NAV-05 (back, forward, parent, history), NAV-08 (bitness per ta
     `void CopyPath(PathFormat? format = null)` (its body arrives in Task 14). Task 13 adds
     `KeyDetailsViewModel Details`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```csharp
 [Theory]
@@ -1822,23 +1822,23 @@ public async Task NavigateToText_AnySyntax_ReachesTheKey(string text)
 [Fact] public async Task Navigate_NeverCallsTheSourceOnTheUiThread()
 ```
 
-- [ ] **Step 2: Run the tests to verify they fail**
+- [x] **Step 2: Run the tests to verify they fail**
 
 Run: `dotnet test tests/HiveMind.ViewModels.Tests -c Release --filter "FullyQualifiedName~AddressBar|FullyQualifiedName~NavigationHistory|FullyQualifiedName~KeyTab"`
 Expected: build error, `NavigationHistory` is not defined.
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 `NavigateAsync` reveals the key in the tree, loads values and details, pushes history, remembers
 the path, updates `Title` (the leaf name) and records `JournalAction.Navigation` with
 `AuditKinds.Navigate` (the sink drops it unless Verbose audit is on). A missing key reveals the
 nearest existing ancestor and shows the Warning notice.
 
-- [ ] **Step 4: Run the tests to verify they pass**
+- [x] **Step 4: Run the tests to verify they pass**
 
 Run: the Step 2 command. Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/HiveMind.ViewModels/Address src/HiveMind.ViewModels/Shell tests/HiveMind.ViewModels.Tests
