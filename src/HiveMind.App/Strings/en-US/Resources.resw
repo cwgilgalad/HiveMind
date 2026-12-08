@@ -424,4 +424,109 @@
     <value>Keys expanded: {0:N0}. Current key: {1}</value>
     <comment>Expand-all-below progress. {0} is how many keys are expanded so far, {1} the path of the key being expanded.</comment>
   </data>
+  <!-- Values -->
+  <data name="Values_DefaultName" xml:space="preserve">
+    <value>(Default)</value>
+    <comment>The Name cell of a key's default value, whose stored name is empty. Keep the parentheses, as regedit shows it.</comment>
+  </data>
+  <data name="Values_ValueNotSet" xml:space="preserve">
+    <value>(value not set)</value>
+    <comment>The Data cell of the default-value row when the key has no default value.</comment>
+  </data>
+  <data name="Values_NoValues" xml:space="preserve">
+    <value>This key has no values. Its {0:N0} subkeys are in the tree.</value>
+    <comment>The value list's empty state for a key with no values and two or more subkeys. {0} is how many subkeys it has.</comment>
+  </data>
+  <data name="Values_NoValuesOneSubkey" xml:space="preserve">
+    <value>This key has no values. Its one subkey is in the tree.</value>
+    <comment>The value list's empty state for a key with no values and exactly one subkey.</comment>
+  </data>
+  <data name="Values_NoValuesOnly" xml:space="preserve">
+    <value>This key has no values.</value>
+    <comment>The value list's empty state for a key with no values and no subkeys, or whose subkeys couldn't be counted.</comment>
+  </data>
+  <data name="Values_NoMatches" xml:space="preserve">
+    <value>No values match "{0}". Clear the filter to see all {1:N0}.</value>
+    <comment>The value list's empty state when the filter hides every value. {0} is the filter text, {1} how many values the key has (two or more).</comment>
+  </data>
+  <data name="Values_NoMatchesOne" xml:space="preserve">
+    <value>No values match "{0}". Clear the filter to see its one value.</value>
+    <comment>The value list's empty state when the filter hides the key's only value. {0} is the filter text.</comment>
+  </data>
+  <data name="Values_Note_Malformed" xml:space="preserve">
+    <value>Malformed: {0} with {1:N0} bytes</value>
+    <comment>The Data cell's note when a value's data can't be what its type says, so it is shown as hex. {0} is the type, such as REG_DWORD; {1} is the data's size in bytes (not one).</comment>
+  </data>
+  <data name="Values_Note_MalformedOneByte" xml:space="preserve">
+    <value>Malformed: {0} with 1 byte</value>
+    <comment>The Data cell's note when a value's data is a single byte its type can't hold, so it is shown as hex. {0} is the type, such as REG_DWORD.</comment>
+  </data>
+  <data name="Values_Note_Truncated" xml:space="preserve">
+    <value>Showing the first {0:N0} of {1:N0} bytes</value>
+    <comment>The Data cell's note when a value is larger than the list reads. {0} is how many bytes are shown, {1} the value's full size in bytes.</comment>
+  </data>
+  <data name="Values_Note_NotResolved" xml:space="preserve">
+    <value>Not resolved</value>
+    <comment>The Data cell's note when an indirect string (one starting with @) couldn't be looked up, so its raw text is shown.</comment>
+  </data>
+  <data name="Values_Note_NotNulTerminated" xml:space="preserve">
+    <value>Not NUL-terminated</value>
+    <comment>The Data cell's note when a string value's data lacks the NUL character that should end it. NUL is the name of the character; keep it.</comment>
+  </data>
+  <data name="Values_Note_MissingFinalEmptyString" xml:space="preserve">
+    <value>Missing the final empty string</value>
+    <comment>The Data cell's note when a REG_MULTI_SZ value lacks the empty string that should end its list.</comment>
+  </data>
+  <data name="Values_MultiStringSummary" xml:space="preserve">
+    <value>{0:N0} items: {1}</value>
+    <comment>The Decoded cell of a REG_MULTI_SZ value with two or more strings. {0} is how many, {1} the strings separated by " | ".</comment>
+  </data>
+  <data name="Values_MultiStringSummaryOne" xml:space="preserve">
+    <value>1 item: {0}</value>
+    <comment>The Decoded cell of a REG_MULTI_SZ value with one string. {0} is the string.</comment>
+  </data>
+  <data name="Values_MultiStringSummaryNone" xml:space="preserve">
+    <value>No items</value>
+    <comment>The Decoded cell of a REG_MULTI_SZ value that holds no strings.</comment>
+  </data>
+  <data name="Values_Row_Join" xml:space="preserve">
+    <value>{0}, {1}</value>
+    <comment>Joins the parts of a value row's screen-reader name: name, type, data and any note. {0} is the parts so far, {1} the next part.</comment>
+  </data>
+  <data name="Values_Column_LastWrite_Tooltip" xml:space="preserve">
+    <value>The time the key was last written. Windows keeps no time for each value, so every row shows the key's time.</value>
+    <comment>The tooltip of the value list's Last write column header.</comment>
+  </data>
+  <data name="Values_Denied_Title" xml:space="preserve">
+    <value>Can't read this key's values</value>
+    <comment>The title of the value list's notice when the user may not read the key's values.</comment>
+  </data>
+  <data name="Values_Denied_Message" xml:space="preserve">
+    <value>You don't have permission to read this key's values. Some keys can be read only by an administrator, or only by Windows itself.</value>
+    <comment>The message of the value list's notice when the user may not read the key's values.</comment>
+  </data>
+  <data name="Values_NotFound_Title" xml:space="preserve">
+    <value>This key no longer exists</value>
+    <comment>The title of the value list's notice when the selected key was deleted before its values were read.</comment>
+  </data>
+  <data name="Values_NotFound_Message" xml:space="preserve">
+    <value>Another program may have deleted or renamed it. Refresh to see the keys that exist now.</value>
+    <comment>The message of the value list's notice when the selected key was deleted before its values were read.</comment>
+  </data>
+  <data name="Values_Unavailable_Title" xml:space="preserve">
+    <value>Can't show this key's values</value>
+    <comment>The title of the value list's notice when Windows reported an error, other than a missing key or a denied read, while the values were read.</comment>
+  </data>
+  <data name="Values_Unavailable_Message" xml:space="preserve">
+    <value>Windows reported an error while reading them. Refresh to try again.</value>
+    <comment>The message of the value list's notice when Windows reported an error while the values were read.</comment>
+  </data>
+  <data name="Values_Locked_Title" xml:space="preserve">
+    <value>This key is locked</value>
+    <comment>The title of the value list's notice for a key in HKLM\SAM or HKLM\SECURITY, which HiveMind never reads.</comment>
+  </data>
+  <data name="Values_Locked_Message" xml:space="preserve">
+    <value>HiveMind never reads the SAM and SECURITY hives, which hold password hashes and other secrets.</value>
+    <comment>The message of the value list's notice for a key in HKLM\SAM or HKLM\SECURITY.</comment>
+  </data>
 </root>

@@ -1677,7 +1677,7 @@ git commit -m "feat(viewmodels): add the lazy, batched registry tree"
     `string? DataNote` (the decoder's note, worded from `NoteKind`; R128), `bool IsDefault`,
     `bool IsMalformed`, `string AutomationName` (includes `DataNote` when there is one).
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```csharp
 [Fact] public async Task Load_KeyWithoutDefault_AddsDefaultRowValueNotSet()
@@ -1714,12 +1714,12 @@ public async Task Load_DataNote_ComesFromResources(ValueNoteKind kind, string re
     // 2, "a | b c"); en-US "{0} items: {1}"
 ```
 
-- [ ] **Step 2: Run the tests to verify they fail**
+- [x] **Step 2: Run the tests to verify they fail**
 
 Run: `dotnet test tests/HiveMind.ViewModels.Tests -c Release --filter "FullyQualifiedName~ValueListViewModel"`
 Expected: build error, `ValueListViewModel` is not defined.
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 Decoding runs on the thread pool with the values; the list holds previews only. Last write shows
 the containing key's time because the registry keeps no per-value time; the column header's
@@ -1731,12 +1731,12 @@ comment.
 R150 settles the rest: the default row stays first under every sort, counts count `Entries`
 only, a count of one has its own empty-state strings, and rows arrive at most 256 at a time.
 
-- [ ] **Step 4: Run the tests to verify they pass**
+- [x] **Step 4: Run the tests to verify they pass**
 
 Run: `dotnet test tests/HiveMind.ViewModels.Tests -c Release --filter "FullyQualifiedName~ValueListViewModel"`
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/HiveMind.ViewModels/Values tests/HiveMind.ViewModels.Tests
