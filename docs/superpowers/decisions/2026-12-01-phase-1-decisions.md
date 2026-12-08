@@ -861,6 +861,19 @@ rulings record the answers, in the order the questions were asked.
   unterminated or NUL-padded string comes back from an import with one terminating NUL, not its
   original bytes, as it does from regedit's own file.
 
+### R149: The tree takes its strings through the localize function (Task 10)
+
+- **Decision:** `TreeViewModel` takes `Func<string, string> localize` as its last constructor
+  parameter. A row's `AutomationName` (its name, expanded or collapsed, its level and its badges)
+  is built from `.resw` keys through it, and the test compares it with text built from
+  `EnUs.Get`. Task 12's `KeyTabViewModel` passes `ShellServices.Localize`; Task 21's
+  benchmark passes any function, since it reads no text.
+- **Why:** R122 has every ViewModel that shows text take its strings through the function, and
+  a screen reader speaks `AutomationName`. The plan's signature for the tree came before R122
+  and wasn't changed with Tasks 9, 12, 13, 15 and 16.
+- **Cost if wrong:** one more constructor parameter, and a test that no longer pins the
+  English wording of a row's name.
+
 ## Planning questions
 
 The M1 plan asked the owner five questions: encrypted exports, the portable layout, the menu bar,
@@ -931,3 +944,4 @@ R115). The owner chose how M1 is executed on 2026-12-02 (R116).
   run stopped at the usage limit and a second run finished its work. The inspection found no
   defects. The license gate now checks the ViewModels project's packages as a shipped project's,
   since its notices come from the restore closure, not from files under `eng/licenses`.
+- Before Task 10: R149.

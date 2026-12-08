@@ -1576,7 +1576,8 @@ carried-in R72 (expanding never blocks the UI).
   `RegistryNames.ForDisplay`, `IUiDispatcher`, `OperationProgress`.
 - Produces:
   - `TreeViewModel(IRegistrySource source, IUiDispatcher dispatcher, RegistryBitness bitness,
-    int expandAllLimit)` with `const int BatchSize = 256`, `ObservableCollection<TreeRowViewModel>
+    int expandAllLimit, Func<string, string> localize)` (R122, R149; a limit below 1 means
+    10,000, R147) with `const int BatchSize = 256`, `ObservableCollection<TreeRowViewModel>
     Rows` (the flattened visible rows, starting with the source's roots), `TreeRowViewModel?
     Selected`, `bool ShowTimestamps`, `Task ExpandAsync(TreeRowViewModel row, CancellationToken
     cancellationToken = default)`, `void Collapse(TreeRowViewModel row)`,
@@ -1606,7 +1607,8 @@ carried-in R72 (expanding never blocks the UI).
 [Fact] public async Task RealizeRow_ChildDeletedAfterListing_RowIsRemoved()
 [Fact] public async Task RealizeRow_ChildDeniedAfterListing_RowShowsLock()
 [Fact] public async Task RealizeRow_FlagsBecomeBadges()
-    // Volatile, SymbolicLink and HiveRoot flags; AutomationName == "Run, collapsed, level 4, volatile"
+    // Volatile, SymbolicLink and HiveRoot flags; AutomationName is built from EnUs.Get keys
+    // (R149); en-US "Run, collapsed, level 4, volatile"
 [Fact] public async Task RealizeRow_NulName_DisplaysU2400()
 [Fact] public async Task ShowTimestamps_RowsCarryLastWriteTime()
 [Fact] public async Task Reveal_DeepPath_ExpandsAncestorsAndSelects()
