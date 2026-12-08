@@ -134,6 +134,13 @@ public sealed class LiveSource : IRegistrySource
         }
 
         var target = ReadLinkTarget(path, link);
+        if (target is not null && ProtectedHives.IsProtectedNativePath(target))
+        {
+            // R151 and SEC-06: a link into SAM or SECURITY is described as itself and never
+            // followed, so this call opens nothing in those hives.
+            return Describe(path, link, flags, target);
+        }
+
         SafeRegistryHandle followed;
         try
         {
@@ -465,7 +472,25 @@ public sealed class LiveSource : IRegistrySource
             ToTime(NtRegistry.ReadInt64(buffer, 0)),
             ToCount(NtRegistry.ReadUInt32(buffer, FullMaxValueDataLength)),
             flags,
-            linkTarget);
+            linkTarget,
+            ReadNativePath(key));
+    }
+
+    // R151: the key's kernel name, which an export compares to tell a link back into itself from a
+    // new key. NtQueryKey(KeyNameInformation) answers ULONG NameLength then the name; the buffer
+    // grows on the buffer statuses. Any failure gives null and never fails the query.
+    private static string? ReadNativePath(SafeRegistryHandle key)
+    {
+        var buffer = new byte[256];
+        if (NtRegistry.QueryKey(key, NtRegistry.KeyInformationClass.Name, ref buffer) != NtRegistry.StatusSuccess)
+        {
+            return null;
+        }
+
+        var length = NtRegistry.ReadUInt32(buffer, 0);
+        return length > (uint)(buffer.Length - sizeof(uint)) || length % sizeof(char) != 0
+            ? null
+            : NtRegistry.ReadString(buffer, sizeof(uint), (int)length);
     }
 
     private static KeyDetails DescribeWin32(
@@ -506,7 +531,8 @@ public sealed class LiveSource : IRegistrySource
                 ToTime(lastWrite),
                 ToCount(maxValueLength),
                 flags,
-                linkTarget);
+                linkTarget,
+                ReadNativePath(key));
         }
     }
 

@@ -34,6 +34,23 @@ public sealed class LiveSourceTests
 
     static byte[] Bytes(params byte[] bytes) => bytes;
 
+    // Whether Windows follows the link at this path in the hive, opened as RegOpenKeyEx opens any
+    // key. The kernel reopens a link's target by its full name, and Windows refuses names under
+    // \REGISTRY\A, where app hives live, so a link inside an app hive may never be followed.
+    internal static bool FollowsLink(TempHive hive, string linkPath)
+    {
+        using var root = hive.OpenRoot();
+        try
+        {
+            using var followed = root.OpenSubKey(linkPath);
+            return followed is not null;
+        }
+        catch (Exception ex) when (ex is System.Security.SecurityException or UnauthorizedAccessException or IOException)
+        {
+            return false;
+        }
+    }
+
     static void CreateKeys(TempHive hive, params string[] paths)
     {
         using var root = hive.OpenRoot();
@@ -282,6 +299,48 @@ public sealed class LiveSourceTests
         var d = Over(hive).QueryKey(Hklm("link"), Bits64);
         Assert.True(d.Flags.HasFlag(KeyAttributes.SymbolicLink));
         Assert.Equal(targetPath, d.LinkTarget);
+    }
+
+    [Fact] public void QueryKey_PlainKey_NativePathIsTheKernelName()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Windows only");
+        using var hive = TempHive.Create();
+        using var plain = NulNames.CreateKey(hive.Root, "plain");
+        // Past the first 256-byte answer, so the name's buffer has to grow.
+        var longName = new string('n', 200);
+        using var deep = NulNames.CreateKey(plain, longName);
+        var source = Over(hive);
+        Assert.Equal(NulNames.GetNtPath(hive.Root), source.QueryKey(Root, Bits64).NativePath);
+        Assert.Equal(NulNames.GetNtPath(plain), source.QueryKey(Hklm("plain"), Bits64).NativePath);
+        Assert.Equal(NulNames.GetNtPath(deep), source.QueryKey(Hklm("plain", longName), Bits64).NativePath);
+    }
+
+    [Fact] public void QueryKey_SymbolicLink_NativePathIsTheTargets()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Windows only");
+        using var hive = TempHive.Create();
+        using var target = NulNames.CreateKey(hive.Root, "target");
+        var targetPath = NulNames.GetNtPath(target);
+        using var link = NulNames.TryCreateLink(hive.Root, "link", targetPath);
+        Assert.SkipWhen(link is null, "App hives refuse symbolic links on this Windows build");
+        Assert.SkipWhen(!FollowsLink(hive, "link"), "App hives refuse symbolic links on this Windows build");
+        var d = Over(hive).QueryKey(Hklm("link"), Bits64);
+        Assert.True(d.Flags.HasFlag(KeyAttributes.SymbolicLink));
+        Assert.Equal(targetPath, d.LinkTarget);
+        Assert.Equal(targetPath, d.NativePath);
+    }
+
+    [Fact] public void QueryKey_LinkIntoSam_IsNotFollowed()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Windows only");
+        const string Sam = @"\REGISTRY\MACHINE\SAM\SAM";
+        using var hive = TempHive.Create();
+        using var link = NulNames.TryCreateLink(hive.Root, "evil", Sam);
+        Assert.SkipWhen(link is null, "App hives refuse symbolic links on this Windows build");
+        var d = Over(hive).QueryKey(Hklm("evil"), Bits64);
+        Assert.True(d.Flags.HasFlag(KeyAttributes.SymbolicLink));
+        Assert.Equal(Sam, d.LinkTarget);
+        Assert.Equal(NulNames.GetNtPath(link!), d.NativePath);
     }
 
     [Fact] public void QueryKey_DeniedKey_ThrowsAccessDeniedWithNativeError5()
