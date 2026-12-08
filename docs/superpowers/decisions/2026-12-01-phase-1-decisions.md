@@ -927,3 +927,7 @@ R115). The owner chose how M1 is executed on 2026-12-02 (R116).
   whole value, not the 64 KiB preview, quoted the strings regedit quotes (empty, unterminated or
   NUL-padded) where the task wrote them as hex, and ended timestamps in `Z`. R148 records the
   amendment, and the `.reg` output now matches `reg export` byte for byte on six keys.
+- Task 9, ViewModels project, platform services and command table: done, CI green. The first
+  run stopped at the usage limit and a second run finished its work. The inspection found no
+  defects. The license gate now checks the ViewModels project's packages as a shipped project's,
+  since its notices come from the restore closure, not from files under `eng/licenses`.
