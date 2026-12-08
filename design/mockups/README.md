@@ -142,6 +142,7 @@ again and Help > Why was this denied?
 | Edit | Copy path as > PowerShell path (HKLM:\\...) |  | 6.8; NAV-07 | 1 |
 | Edit | Copy path as > .reg file header |  | 6.8; NAV-07 | 1 |
 | Edit | Copy path as > Native path (\\REGISTRY\\...) |  | 6.8; NAV-07 | 1 |
+| Edit | Copy path as > reg.exe path |  | 6.8; NAV-07 | 1 |
 | Edit | Copy path as > Escaped for code |  | IO-04 | 2 |
 | Edit | Permissions... |  | SEC-01 | 1 |
 | Edit | Find... | `Ctrl+F` | 6.3, 6.8 | 1 |
@@ -154,6 +155,7 @@ again and Help > Why was this denied?
 | View | Status bar |  | 6.1, 6.2 | 1 |
 | View | Expert mode |  | 6.1; VIEW-06 | 1 |
 | View | Columns... |  | 6.2; VIEW-01 | 1 |
+| View | Font... |  | 6.9; VIEW-06 | 1 |
 | View | Density > Compact |  | 6.9; VIEW-06 | 1 |
 | View | Density > Comfortable |  | 6.9; VIEW-06 | 1 |
 | View | Theme > System |  | 6.9; UX-01 | 1 |

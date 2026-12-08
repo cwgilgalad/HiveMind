@@ -5,10 +5,11 @@
     forbidden-binary and build-only scans of each publish folder, and CycloneDX SBOMs.
 
 .DESCRIPTION
-    1. check-packages reads the restore closure of the four shipped projects (src\HiveMind.App,
-       HiveMind.Broker, HiveMind.Core and HiveMind.Interop: each obj\project.assets.json), checks
-       every package's licence against eng\licenses\allowed.json and the reviewed overrides in
-       eng\licenses\overrides.json, and writes <OutputDirectory>\THIRD-PARTY-NOTICES.md.
+    1. check-packages reads the restore closure of the five shipped projects (src\HiveMind.App,
+       HiveMind.Broker, HiveMind.Core, HiveMind.Interop and HiveMind.ViewModels: each
+       obj\project.assets.json), checks every package's licence against eng\licenses\allowed.json
+       and the reviewed overrides in eng\licenses\overrides.json, and writes
+       <OutputDirectory>\THIRD-PARTY-NOTICES.md.
        benchmarks\, tests\ and tools\ are dev-only and never ship, so they aren't checked (R66).
     2. check-artifacts scans each publish folder. It fails on a file named in
        eng\licenses\forbidden-binaries.txt, and on a file with the same bytes as any file in a
@@ -66,7 +67,7 @@ $Overrides = Join-Path $Licenses 'overrides.json'
 $Forbidden = Join-Path $Licenses 'forbidden-binaries.txt'
 $Gate = Join-Path $RepoRoot 'tools\HiveMind.LicenseGate\HiveMind.LicenseGate.csproj'
 $GateRun = @('run', '--project', $Gate, '-c', $Configuration, '--no-build', '--')
-$ShippedProjects = @('HiveMind.App', 'HiveMind.Broker', 'HiveMind.Core', 'HiveMind.Interop')
+$ShippedProjects = @('HiveMind.App', 'HiveMind.Broker', 'HiveMind.Core', 'HiveMind.Interop', 'HiveMind.ViewModels')
 $SbomProjects = @('HiveMind.App', 'HiveMind.Broker')
 $BuildOnlyLicense = 'LicenseRef-Microsoft-Windows-SDK'
 $Failures = [System.Collections.Generic.List[string]]::new()

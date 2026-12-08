@@ -1,0 +1,369 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The App's en-US strings. Keys hold no dots: ResourceLoader.GetString reads a dot as an x:Uid
+  property path. Commands use Command_<Id>_Label and Command_<Id>_Tooltip (CommandTable in
+  HiveMind.ViewModels); a label is the Menus table's item text in design/mockups/README.md, with
+  no access-key marker. Tooltips are at most 25 words. The ViewModels' tests read this file
+  (EnUs), so they never compare against an English literal (R122).
+-->
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+
+  <data name="Tooltip_WithGesture" xml:space="preserve">
+    <value>{0} ({1})</value>
+    <comment>A tooltip with its keyboard shortcut. {0} is the tooltip, {1} the shortcut, such as Alt+Left.</comment>
+  </data>
+  <data name="Operation_Completed_Message" xml:space="preserve">
+    <value>Finished.</value>
+    <comment>The toast's text when an operation sent to the background finishes. Its title is the operation's name.</comment>
+  </data>
+
+  <!-- File -->
+  <data name="Command_NewTab_Label" xml:space="preserve">
+    <value>New tab</value>
+  </data>
+  <data name="Command_NewTab_Tooltip" xml:space="preserve">
+    <value>New tab</value>
+  </data>
+  <data name="Command_CloseTab_Label" xml:space="preserve">
+    <value>Close tab</value>
+  </data>
+  <data name="Command_CloseTab_Tooltip" xml:space="preserve">
+    <value>Close tab</value>
+  </data>
+  <data name="Command_Export_Label" xml:space="preserve">
+    <value>Export...</value>
+  </data>
+  <data name="Command_Export_Tooltip" xml:space="preserve">
+    <value>Export the selected key to a file</value>
+  </data>
+  <data name="Command_ExportReg_Label" xml:space="preserve">
+    <value>Registry file (.reg)...</value>
+  </data>
+  <data name="Command_ExportReg_Tooltip" xml:space="preserve">
+    <value>Export to a .reg file, which regedit and reg.exe can import</value>
+  </data>
+  <data name="Command_ExportCsv_Label" xml:space="preserve">
+    <value>CSV...</value>
+  </data>
+  <data name="Command_ExportCsv_Tooltip" xml:space="preserve">
+    <value>Export to a CSV file, one row per value, for a spreadsheet</value>
+  </data>
+  <data name="Command_ExportJson_Label" xml:space="preserve">
+    <value>JSON...</value>
+  </data>
+  <data name="Command_ExportJson_Tooltip" xml:space="preserve">
+    <value>Export to a JSON file, for scripts and tools</value>
+  </data>
+  <data name="Command_Exit_Label" xml:space="preserve">
+    <value>Exit</value>
+  </data>
+  <data name="Command_Exit_Tooltip" xml:space="preserve">
+    <value>Close HiveMind</value>
+  </data>
+
+  <!-- Edit -->
+  <data name="Command_CopyPath_Label" xml:space="preserve">
+    <value>Copy path</value>
+  </data>
+  <data name="Command_CopyPath_Tooltip" xml:space="preserve">
+    <value>Copy the selected key's path</value>
+  </data>
+  <data name="Command_CopyPathShort_Label" xml:space="preserve">
+    <value>Short path (HKLM\...)</value>
+  </data>
+  <data name="Command_CopyPathShort_Tooltip" xml:space="preserve">
+    <value>Copy the path with the short root name, such as HKLM\SOFTWARE</value>
+  </data>
+  <data name="Command_CopyPathFull_Label" xml:space="preserve">
+    <value>Full path (HKEY_LOCAL_MACHINE\...)</value>
+  </data>
+  <data name="Command_CopyPathFull_Tooltip" xml:space="preserve">
+    <value>Copy the path with the full root name, such as HKEY_LOCAL_MACHINE\SOFTWARE</value>
+  </data>
+  <data name="Command_CopyPathPowerShell_Label" xml:space="preserve">
+    <value>PowerShell path (HKLM:\...)</value>
+  </data>
+  <data name="Command_CopyPathPowerShell_Tooltip" xml:space="preserve">
+    <value>Copy the path as PowerShell takes it, such as HKLM:\SOFTWARE</value>
+  </data>
+  <data name="Command_CopyPathRegHeader_Label" xml:space="preserve">
+    <value>.reg file header</value>
+  </data>
+  <data name="Command_CopyPathRegHeader_Tooltip" xml:space="preserve">
+    <value>Copy the path as a .reg file's key line, such as [HKEY_LOCAL_MACHINE\SOFTWARE]</value>
+  </data>
+  <data name="Command_CopyPathNative_Label" xml:space="preserve">
+    <value>Native path (\REGISTRY\...)</value>
+  </data>
+  <data name="Command_CopyPathNative_Tooltip" xml:space="preserve">
+    <value>Copy the path as the Windows kernel names it, such as \REGISTRY\MACHINE\SOFTWARE</value>
+  </data>
+  <data name="Command_CopyPathRegExe_Label" xml:space="preserve">
+    <value>reg.exe path</value>
+  </data>
+  <data name="Command_CopyPathRegExe_Tooltip" xml:space="preserve">
+    <value>Copy the path quoted for a reg.exe command line, such as "HKLM\SOFTWARE"</value>
+  </data>
+
+  <!-- View -->
+  <data name="Command_ToggleInspector_Label" xml:space="preserve">
+    <value>Inspector</value>
+  </data>
+  <data name="Command_ToggleInspector_Tooltip" xml:space="preserve">
+    <value>Show or hide the inspector</value>
+  </data>
+  <data name="Command_ToggleStatusBar_Label" xml:space="preserve">
+    <value>Status bar</value>
+  </data>
+  <data name="Command_ToggleStatusBar_Tooltip" xml:space="preserve">
+    <value>Show or hide the status bar</value>
+  </data>
+  <data name="Command_ToggleExpertMode_Label" xml:space="preserve">
+    <value>Expert mode</value>
+  </data>
+  <data name="Command_ToggleExpertMode_Tooltip" xml:space="preserve">
+    <value>Switch between Simple and Expert mode</value>
+  </data>
+  <data name="Command_Columns_Label" xml:space="preserve">
+    <value>Columns...</value>
+  </data>
+  <data name="Command_Columns_Tooltip" xml:space="preserve">
+    <value>Choose the columns the value list shows</value>
+  </data>
+  <data name="Command_Font_Label" xml:space="preserve">
+    <value>Font...</value>
+  </data>
+  <data name="Command_Font_Tooltip" xml:space="preserve">
+    <value>Choose the font for names and data</value>
+  </data>
+  <data name="Command_DensityCompact_Label" xml:space="preserve">
+    <value>Compact</value>
+  </data>
+  <data name="Command_DensityCompact_Tooltip" xml:space="preserve">
+    <value>Fit more rows on screen</value>
+  </data>
+  <data name="Command_DensityComfortable_Label" xml:space="preserve">
+    <value>Comfortable</value>
+  </data>
+  <data name="Command_DensityComfortable_Tooltip" xml:space="preserve">
+    <value>Give each row more room</value>
+  </data>
+  <data name="Command_ThemeSystem_Label" xml:space="preserve">
+    <value>System</value>
+  </data>
+  <data name="Command_ThemeSystem_Tooltip" xml:space="preserve">
+    <value>Follow the Windows light or dark setting</value>
+  </data>
+  <data name="Command_ThemeLight_Label" xml:space="preserve">
+    <value>Light</value>
+  </data>
+  <data name="Command_ThemeLight_Tooltip" xml:space="preserve">
+    <value>Use the light theme</value>
+  </data>
+  <data name="Command_ThemeDark_Label" xml:space="preserve">
+    <value>Dark</value>
+  </data>
+  <data name="Command_ThemeDark_Tooltip" xml:space="preserve">
+    <value>Use the dark theme</value>
+  </data>
+  <data name="Command_View64_Label" xml:space="preserve">
+    <value>64-bit</value>
+  </data>
+  <data name="Command_View64_Tooltip" xml:space="preserve">
+    <value>Show the registry as 64-bit apps see it</value>
+  </data>
+  <data name="Command_View32_Label" xml:space="preserve">
+    <value>32-bit (WOW6432Node)</value>
+  </data>
+  <data name="Command_View32_Tooltip" xml:space="preserve">
+    <value>Show the registry as 32-bit apps see it, with WOW6432Node in place</value>
+  </data>
+  <data name="Command_ExpandAllBelow_Label" xml:space="preserve">
+    <value>Expand all below</value>
+  </data>
+  <data name="Command_ExpandAllBelow_Tooltip" xml:space="preserve">
+    <value>Expand every key below the selected key</value>
+  </data>
+  <data name="Command_Refresh_Label" xml:space="preserve">
+    <value>Refresh</value>
+  </data>
+  <data name="Command_Refresh_Tooltip" xml:space="preserve">
+    <value>Refresh</value>
+  </data>
+
+  <!-- Go -->
+  <data name="Command_Back_Label" xml:space="preserve">
+    <value>Back</value>
+  </data>
+  <data name="Command_Back_Tooltip" xml:space="preserve">
+    <value>Back</value>
+  </data>
+  <data name="Command_Forward_Label" xml:space="preserve">
+    <value>Forward</value>
+  </data>
+  <data name="Command_Forward_Tooltip" xml:space="preserve">
+    <value>Forward</value>
+  </data>
+  <data name="Command_Parent_Label" xml:space="preserve">
+    <value>Parent key</value>
+  </data>
+  <data name="Command_Parent_Tooltip" xml:space="preserve">
+    <value>Go to the parent key</value>
+  </data>
+  <data name="Command_AddressBar_Label" xml:space="preserve">
+    <value>Address bar</value>
+  </data>
+  <data name="Command_AddressBar_Tooltip" xml:space="preserve">
+    <value>Type or paste a path to go to</value>
+  </data>
+  <data name="Command_CommandPalette_Label" xml:space="preserve">
+    <value>Command palette...</value>
+  </data>
+  <data name="Command_CommandPalette_Tooltip" xml:space="preserve">
+    <value>Find and run any command by name</value>
+  </data>
+  <data name="Command_NextTab_Label" xml:space="preserve">
+    <value>Next tab</value>
+  </data>
+  <data name="Command_NextTab_Tooltip" xml:space="preserve">
+    <value>Next tab</value>
+  </data>
+  <data name="Command_PreviousTab_Label" xml:space="preserve">
+    <value>Previous tab</value>
+  </data>
+  <data name="Command_PreviousTab_Tooltip" xml:space="preserve">
+    <value>Previous tab</value>
+  </data>
+  <data name="Command_SourcesThisPc_Label" xml:space="preserve">
+    <value>This PC</value>
+  </data>
+  <data name="Command_SourcesThisPc_Tooltip" xml:space="preserve">
+    <value>Browse this PC's registry</value>
+  </data>
+
+  <!-- Favorites -->
+  <data name="Command_AddFavorite_Label" xml:space="preserve">
+    <value>Add to favorites...</value>
+  </data>
+  <data name="Command_AddFavorite_Tooltip" xml:space="preserve">
+    <value>Add the selected key to favorites</value>
+  </data>
+  <data name="Command_RemoveFavorite_Label" xml:space="preserve">
+    <value>Remove from favorites</value>
+  </data>
+  <data name="Command_RemoveFavorite_Tooltip" xml:space="preserve">
+    <value>Remove the selected key from favorites</value>
+  </data>
+  <data name="Command_OrganizeFavorites_Label" xml:space="preserve">
+    <value>Organize favorites...</value>
+  </data>
+  <data name="Command_OrganizeFavorites_Tooltip" xml:space="preserve">
+    <value>Rename, reorder and remove favorites</value>
+  </data>
+  <data name="Command_ImportRegeditFavorites_Label" xml:space="preserve">
+    <value>Import regedit favorites...</value>
+  </data>
+  <data name="Command_ImportRegeditFavorites_Tooltip" xml:space="preserve">
+    <value>Copy the favorites you saved in regedit into HiveMind</value>
+  </data>
+  <data name="Command_Favorite1_Label" xml:space="preserve">
+    <value>Go to favorite 1</value>
+  </data>
+  <data name="Command_Favorite1_Tooltip" xml:space="preserve">
+    <value>Go to the favorite with hotkey 1</value>
+  </data>
+  <data name="Command_Favorite2_Label" xml:space="preserve">
+    <value>Go to favorite 2</value>
+  </data>
+  <data name="Command_Favorite2_Tooltip" xml:space="preserve">
+    <value>Go to the favorite with hotkey 2</value>
+  </data>
+  <data name="Command_Favorite3_Label" xml:space="preserve">
+    <value>Go to favorite 3</value>
+  </data>
+  <data name="Command_Favorite3_Tooltip" xml:space="preserve">
+    <value>Go to the favorite with hotkey 3</value>
+  </data>
+  <data name="Command_Favorite4_Label" xml:space="preserve">
+    <value>Go to favorite 4</value>
+  </data>
+  <data name="Command_Favorite4_Tooltip" xml:space="preserve">
+    <value>Go to the favorite with hotkey 4</value>
+  </data>
+  <data name="Command_Favorite5_Label" xml:space="preserve">
+    <value>Go to favorite 5</value>
+  </data>
+  <data name="Command_Favorite5_Tooltip" xml:space="preserve">
+    <value>Go to the favorite with hotkey 5</value>
+  </data>
+  <data name="Command_Favorite6_Label" xml:space="preserve">
+    <value>Go to favorite 6</value>
+  </data>
+  <data name="Command_Favorite6_Tooltip" xml:space="preserve">
+    <value>Go to the favorite with hotkey 6</value>
+  </data>
+  <data name="Command_Favorite7_Label" xml:space="preserve">
+    <value>Go to favorite 7</value>
+  </data>
+  <data name="Command_Favorite7_Tooltip" xml:space="preserve">
+    <value>Go to the favorite with hotkey 7</value>
+  </data>
+  <data name="Command_Favorite8_Label" xml:space="preserve">
+    <value>Go to favorite 8</value>
+  </data>
+  <data name="Command_Favorite8_Tooltip" xml:space="preserve">
+    <value>Go to the favorite with hotkey 8</value>
+  </data>
+  <data name="Command_Favorite9_Label" xml:space="preserve">
+    <value>Go to favorite 9</value>
+  </data>
+  <data name="Command_Favorite9_Tooltip" xml:space="preserve">
+    <value>Go to the favorite with hotkey 9</value>
+  </data>
+
+  <!-- Tools -->
+  <data name="Command_Settings_Label" xml:space="preserve">
+    <value>Settings...</value>
+  </data>
+  <data name="Command_Settings_Tooltip" xml:space="preserve">
+    <value>Change HiveMind's settings</value>
+  </data>
+
+  <!-- Help -->
+  <data name="Command_KeyboardShortcuts_Label" xml:space="preserve">
+    <value>Keyboard shortcuts</value>
+  </data>
+  <data name="Command_KeyboardShortcuts_Tooltip" xml:space="preserve">
+    <value>List every keyboard shortcut</value>
+  </data>
+  <data name="Command_ShowTipsAgain_Label" xml:space="preserve">
+    <value>Show teaching tips again</value>
+  </data>
+  <data name="Command_ShowTipsAgain_Tooltip" xml:space="preserve">
+    <value>Show the teaching tips you dismissed</value>
+  </data>
+  <data name="Command_HelpTopics_Label" xml:space="preserve">
+    <value>Help topics</value>
+  </data>
+  <data name="Command_HelpTopics_Tooltip" xml:space="preserve">
+    <value>Open help</value>
+  </data>
+  <data name="Command_About_Label" xml:space="preserve">
+    <value>About HiveMind</value>
+  </data>
+  <data name="Command_About_Tooltip" xml:space="preserve">
+    <value>Show HiveMind's version and license</value>
+  </data>
+</root>

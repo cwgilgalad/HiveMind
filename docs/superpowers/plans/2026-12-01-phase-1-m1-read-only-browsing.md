@@ -1502,7 +1502,7 @@ git commit -m "feat(core): export keys as .reg (REGEDIT5 and REGEDIT4), CSV and 
     plus `Alt+D` as the address bar's alternate. `Ctrl+F`, `F3`, `Ctrl+K`, `Ctrl+Z`, `Ctrl+Y`, `F2`,
     `Del`, `Ctrl+C`, `Ctrl+V` and `Ctrl+Shift+Enter` stay unbound until their milestone.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```csharp
 [Fact] public void NoTwoCommandsShareAGesture() =>
@@ -1534,12 +1534,12 @@ public void LaterMilestoneGestures_AreUnbound(string key, KeyModifiers m) =>
 In `M1PolicyTests`: `ViewModels_ReferencesNeitherInteropNorWinUI` (reads the csproj and the
 `project.assets.json`: no `HiveMind.Interop`, `Microsoft.WindowsAppSDK*` or `Microsoft.Windows.SDK.NET`).
 
-- [ ] **Step 2: Run the tests to verify they fail**
+- [x] **Step 2: Run the tests to verify they fail**
 
 Run: `dotnet test tests/HiveMind.ViewModels.Tests -c Release`
 Expected: build error, `CommandTable` is not defined.
 
-- [ ] **Step 3: Create the project and implement**
+- [x] **Step 3: Create the project and implement**
 
 `HiveMind.ViewModels.csproj` targets `net10.0`, references `HiveMind.Core` and
 `CommunityToolkit.Mvvm`, and carries the shared analyzers. `EnUs.Get` in the tests reads the
@@ -1547,13 +1547,13 @@ Expected: build error, `CommandTable` is not defined.
 function and compare shown text with `EnUs.Get(key)`, never an English literal (R122). The runner
 shows progress only after 500 ms, so quick operations don't flash.
 
-- [ ] **Step 4: Run the tests to verify they pass**
+- [x] **Step 4: Run the tests to verify they pass**
 
 Run: `dotnet test tests/HiveMind.ViewModels.Tests -c Release` and
 `dotnet test tests/HiveMind.Policy.Tests -c Release`
 Expected: PASS. Then `pwsh -File eng/Invoke-LicenseGate.ps1` passes with the new package.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/HiveMind.ViewModels src/HiveMind.App/Strings tests/HiveMind.ViewModels.Tests tests/HiveMind.Policy.Tests HiveMind.slnx Directory.Packages.props eng/licenses .github/workflows/ci.yml design/mockups/README.md
