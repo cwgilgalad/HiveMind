@@ -874,6 +874,27 @@ rulings record the answers, in the order the questions were asked.
 - **Cost if wrong:** one more constructor parameter, and a test that no longer pins the
   English wording of a row's name.
 
+### R150: What the value list counts, and how its empty states word a count of one (Task 11)
+
+- **Decision:** the value list's rows and counts follow these rules.
+  - The default row is always the first row, whatever the sort column and direction, as regedit
+    shows it. A key with no default value shows the placeholder row (`Values_DefaultName`,
+    `REG_SZ`, `Values_ValueNotSet`). The placeholder is a row, not an entry: `Entries` holds
+    the key's own values only, and every count is a count of `Entries`.
+  - A key with no values keeps the placeholder row and sets `EmptyStateText` from the key's
+    subkey count, which the load reads with `QueryKey` on the thread pool: `Values_NoValues`
+    for two or more, `Values_NoValuesOneSubkey` for one, and `Values_NoValuesOnly` ("This key
+    has no values.") for none or when the count can't be read.
+  - A filter that hides every row of a key with values sets `Values_NoMatches` with the filter
+    text and the count, or `Values_NoMatchesOne` when the key has one value.
+  - Names are shown through `RegistryNames.ForDisplay`, as the tree shows them.
+  - No UI-thread action adds more than 256 rows, so a key with tens of thousands of values
+    fills the list in batches, as the tree does (R72).
+- **Why:** the plan's tests pin the two-or-more wording only. "Its 1 subkeys" and "see all
+  1" read badly in English, and a translator needs a separate string for a count of one in
+  most languages. Counting the placeholder would tell the user a key with no values has one.
+- **Cost if wrong:** three more `.resw` strings, and a sort that never moves the default row.
+
 ## Planning questions
 
 The M1 plan asked the owner five questions: encrypted exports, the portable layout, the menu bar,
@@ -945,3 +966,6 @@ R115). The owner chose how M1 is executed on 2026-12-02 (R116).
   defects. The license gate now checks the ViewModels project's packages as a shipped project's,
   since its notices come from the restore closure, not from files under `eng/licenses`.
 - Before Task 10: R149.
+- Task 10, the registry tree: done, CI green. The run stopped at the usage limit after its
+  commit; the controller rebuilt, ran the tests, inspected the diff and pushed it. No defects.
+- Before Task 11: R150.

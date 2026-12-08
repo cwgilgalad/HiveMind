@@ -1728,6 +1728,8 @@ M3 note). Every shown string comes through `localize`, including the default row
 notes, which are worded from `ValueDecoder`'s `NoteKind`, the `ValueEntry` and the type name; the
 English `DecodedValue.Note` is never shown (R128). Add each new key to the en-US `.resw` with a
 comment.
+R150 settles the rest: the default row stays first under every sort, counts count `Entries`
+only, a count of one has its own empty-state strings, and rows arrive at most 256 at a time.
 
 - [ ] **Step 4: Run the tests to verify they pass**
 
