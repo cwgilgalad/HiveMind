@@ -1002,3 +1002,8 @@ R115). The owner chose how M1 is executed on 2026-12-02 (R116).
   characters, so a large binary value no longer fills a cell and a screen-reader name with
   hex; R150 records the amendment.
 - Before the F-LOOP fix: R151.
+- The F-LOOP fix: done, CI green, inspection clean. Windows won't follow a link inside an app
+  hive by name, so the real-loop test skips and the fake carries the loop proof; Task 21's
+  read-only export benchmark is to cross a real link (`HKCU\Software\Classes`). Parked for the
+  permissions audit: a read whose path crosses a link into SAM or SECURITY still reaches the
+  kernel, which denies it to anyone short of SYSTEM.
