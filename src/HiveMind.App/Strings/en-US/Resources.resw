@@ -366,4 +366,62 @@
   <data name="Command_About_Tooltip" xml:space="preserve">
     <value>Show HiveMind's version and license</value>
   </data>
+
+  <!-- Tree -->
+  <data name="Tree_Row_Join" xml:space="preserve">
+    <value>{0}, {1}</value>
+    <comment>Joins the parts of a tree row's screen-reader name. {0} is the name so far, {1} the next part.</comment>
+  </data>
+  <data name="Tree_Row_Expanded" xml:space="preserve">
+    <value>expanded</value>
+    <comment>Part of a tree row's screen-reader name: the key's subkeys are showing.</comment>
+  </data>
+  <data name="Tree_Row_Collapsed" xml:space="preserve">
+    <value>collapsed</value>
+    <comment>Part of a tree row's screen-reader name: the key has subkeys that are hidden.</comment>
+  </data>
+  <data name="Tree_Row_Level" xml:space="preserve">
+    <value>level {0}</value>
+    <comment>Part of a tree row's screen-reader name. {0} is the row's level, 1 for a root key.</comment>
+  </data>
+  <data name="Tree_Badge_Volatile" xml:space="preserve">
+    <value>volatile</value>
+    <comment>Part of a tree row's screen-reader name: the key lives in memory only and is gone after a restart.</comment>
+  </data>
+  <data name="Tree_Badge_SymbolicLink" xml:space="preserve">
+    <value>symbolic link</value>
+    <comment>Part of a tree row's screen-reader name: the key is a link to another key.</comment>
+  </data>
+  <data name="Tree_Badge_HiveRoot" xml:space="preserve">
+    <value>hive root</value>
+    <comment>Part of a tree row's screen-reader name: the key is the top of a hive file.</comment>
+  </data>
+  <data name="Tree_Badge_Denied" xml:space="preserve">
+    <value>access denied</value>
+    <comment>Part of a tree row's screen-reader name: the user may not read the key.</comment>
+  </data>
+  <data name="Tree_Badge_Locked" xml:space="preserve">
+    <value>locked</value>
+    <comment>Part of a tree row's screen-reader name: HiveMind never reads the key (SAM and SECURITY).</comment>
+  </data>
+  <data name="Tree_Badge_ChangedExternally" xml:space="preserve">
+    <value>changed outside HiveMind</value>
+    <comment>Part of a tree row's screen-reader name: another program changed the key since it was shown.</comment>
+  </data>
+  <data name="Tree_Note_Denied" xml:space="preserve">
+    <value>You don't have permission to read this key.</value>
+    <comment>Why a tree row shows a lock: the user may not read the key.</comment>
+  </data>
+  <data name="Tree_Note_Locked" xml:space="preserve">
+    <value>HiveMind never reads the SAM and SECURITY hives, which hold password hashes and other secrets.</value>
+    <comment>Why a tree row shows a lock on HKLM\SAM or HKLM\SECURITY.</comment>
+  </data>
+  <data name="Tree_ExpandAll_Title" xml:space="preserve">
+    <value>Expanding keys</value>
+    <comment>The name of the expand-all-below operation, as the operations list shows it.</comment>
+  </data>
+  <data name="Tree_ExpandAll_Detail" xml:space="preserve">
+    <value>Keys expanded: {0:N0}. Current key: {1}</value>
+    <comment>Expand-all-below progress. {0} is how many keys are expanded so far, {1} the path of the key being expanded.</comment>
+  </data>
 </root>

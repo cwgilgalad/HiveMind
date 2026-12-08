@@ -1590,7 +1590,7 @@ carried-in R72 (expanding never blocks the UI).
     `KeyAttributes Flags`, `Wow64Status Wow64`, `DateTimeOffset? LastWriteTime`, `bool
     ChangedExternally`, `string AutomationName`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```csharp
 [Fact] public async Task Expand_PostsFirstBatchBeforeEnumerationEnds()
@@ -1623,12 +1623,12 @@ carried-in R72 (expanding never blocks the UI).
 `TestDispatcher` (Task 9) runs posted actions on one dedicated thread and exposes `UiThreadId` and
 `Task DrainAsync()`.
 
-- [ ] **Step 2: Run the tests to verify they fail**
+- [x] **Step 2: Run the tests to verify they fail**
 
 Run: `dotnet test tests/HiveMind.ViewModels.Tests -c Release --filter "FullyQualifiedName~TreeViewModel"`
 Expected: build error, `TreeViewModel` is not defined.
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 Expansion enumerates on the thread pool, sorts each batch into place with
 `StringComparer.OrdinalIgnoreCase`, and posts `BatchSize` rows at a time, so the first rows appear
@@ -1636,12 +1636,12 @@ long before a 10,000-key enumeration ends. `OnRowRealized` queues a background `
 the view actually shows, which fills `HasChildren`, flags and badges; nothing queries rows that
 are never shown. A newer expand or collapse of the same row cancels the older one.
 
-- [ ] **Step 4: Run the tests to verify they pass**
+- [x] **Step 4: Run the tests to verify they pass**
 
 Run: `dotnet test tests/HiveMind.ViewModels.Tests -c Release --filter "FullyQualifiedName~TreeViewModel"`
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/HiveMind.ViewModels/Tree tests/HiveMind.ViewModels.Tests
