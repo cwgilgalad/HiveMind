@@ -26,6 +26,14 @@ public sealed class ValueListViewModel : ObservableObject
     /// <summary>The most rows one UI-thread action adds to <see cref="Rows"/> (R150).</summary>
     public const int BatchSize = 256;
 
+    /// <summary>
+    /// The most characters a Data or Decoded cell shows (R150 as amended). Longer text is cut there
+    /// and worded with <c>Values_Shortened</c>; the filter still matches the whole text. A 64 KiB
+    /// binary preview is about 196,000 characters of hex, far wider than any column, and a row's
+    /// screen-reader name would speak all of it.
+    /// </summary>
+    public const int CellTextLimit = 1_024;
+
     private static readonly ReadOnlyCollection<ValueColumn> _simpleColumns =
         Array.AsReadOnly([ValueColumn.Name, ValueColumn.Type, ValueColumn.Data]);
 
@@ -310,7 +318,17 @@ public sealed class ValueListViewModel : ObservableObject
         if (!hasDefault)
         {
             rows.Add(new ValueRowViewModel(
-                null, wording.DefaultName, RegValueType.Sz.Name, wording.ValueNotSet, null, 0, lastWrite, null, false, wording.RowJoin));
+                null,
+                wording.DefaultName,
+                RegValueType.Sz.Name,
+                wording.ValueNotSet,
+                wording.ValueNotSet,
+                null,
+                0,
+                lastWrite,
+                null,
+                false,
+                wording.RowJoin));
         }
 
         string? noValuesText = null;
@@ -331,8 +349,9 @@ public sealed class ValueListViewModel : ObservableObject
             entry,
             entry.IsDefault ? wording.DefaultName : RegistryNames.ForDisplay(entry.Name),
             typeName,
+            Shorten(decoded.Data, wording),
             decoded.Data,
-            decoded.Items is { } items ? Summary(items, wording) : decoded.Decoded,
+            decoded.Items is { } items ? Shorten(Summary(items, wording), wording) : ShortenOrNull(decoded.Decoded, wording),
             entry.DataLength,
             lastWrite,
             NoteFor(entry, decoded.NoteKind, typeName, wording),
@@ -354,6 +373,21 @@ public sealed class ValueListViewModel : ObservableObject
         ValueNoteKind.MissingFinalEmptyString => wording.MissingFinalEmptyString,
         _ => null,
     };
+
+    // R150 as amended: a cell shows at most CellTextLimit characters of its text, never half of a
+    // surrogate pair, worded as shortened.
+    private static string Shorten(string text, Wording wording)
+    {
+        if (text.Length <= CellTextLimit)
+        {
+            return text;
+        }
+
+        var cut = char.IsHighSurrogate(text[CellTextLimit - 1]) ? CellTextLimit - 1 : CellTextLimit;
+        return Format(wording.Shortened, text[..cut]);
+    }
+
+    private static string? ShortenOrNull(string? text, Wording wording) => text is null ? null : Shorten(text, wording);
 
     // A multi-string's summary, in place of Core's English one (R128).
     private static string Summary(IReadOnlyList<string> items, Wording wording) => items.Count switch
@@ -466,9 +500,10 @@ public sealed class ValueListViewModel : ObservableObject
         }
     }
 
+    // The whole data, not the shortened cell, so text past CellTextLimit still matches.
     private static bool Matches(ValueRowViewModel row, string filter) =>
         row.Name.Contains(filter, StringComparison.OrdinalIgnoreCase)
-        || row.Data.Contains(filter, StringComparison.OrdinalIgnoreCase);
+        || row.FullData.Contains(filter, StringComparison.OrdinalIgnoreCase);
 
     // UI thread. R150: the counts are counts of Entries, and a count of one has its own wording.
     private void UpdateEmptyState()
@@ -638,6 +673,8 @@ public sealed class ValueListViewModel : ObservableObject
         public string MultiStringSummaryNone { get; } = localize("Values_MultiStringSummaryNone");
 
         public string RowJoin { get; } = localize("Values_Row_Join");
+
+        public string Shortened { get; } = localize("Values_Shortened");
 
         public Notice Denied { get; } = new(
             NoticeSeverity.Warning, localize("Values_Denied_Title"), localize("Values_Denied_Message"));

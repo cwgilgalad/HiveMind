@@ -493,6 +493,10 @@
     <value>{0}, {1}</value>
     <comment>Joins the parts of a value row's screen-reader name: name, type, data and any note. {0} is the parts so far, {1} the next part.</comment>
   </data>
+  <data name="Values_Shortened" xml:space="preserve">
+    <value>{0}...</value>
+    <comment>A Data or Decoded cell whose text is longer than 1,024 characters. {0} is the text's first 1,024 characters; the rest is left out of the cell and of the row's screen-reader name.</comment>
+  </data>
   <data name="Values_Column_LastWrite_Tooltip" xml:space="preserve">
     <value>The time the key was last written. Windows keeps no time for each value, so every row shows the key's time.</value>
     <comment>The tooltip of the value list's Last write column header.</comment>

@@ -894,6 +894,12 @@ rulings record the answers, in the order the questions were asked.
   1" read badly in English, and a translator needs a separate string for a count of one in
   most languages. Counting the placeholder would tell the user a key with no values has one.
 - **Cost if wrong:** three more `.resw` strings, and a sort that never moves the default row.
+- **Amended at Task 11's inspection:** a Data or Decoded cell shows at most 1,024 characters
+  of its text (`ValueListViewModel.CellTextLimit`), never cut inside a surrogate pair, worded
+  with `Values_Shortened`. The row's screen-reader name speaks the shortened text, and the
+  filter still matches the whole data. A 64 KiB binary preview is about 196,000 characters of
+  hex: no column is that wide, a screen reader would read all of it, and the view would lay it
+  out again on every scroll. The whole value is in an export (R148) and in M2's value editor.
 
 ## Planning questions
 
@@ -969,3 +975,6 @@ R115). The owner chose how M1 is executed on 2026-12-02 (R116).
 - Task 10, the registry tree: done, CI green. The run stopped at the usage limit after its
   commit; the controller rebuilt, ran the tests, inspected the diff and pushed it. No defects.
 - Before Task 11: R150.
+- Task 11, the value list: done, CI green. The inspection capped a cell's text at 1,024
+  characters, so a large binary value no longer fills a cell and a screen-reader name with
+  hex; R150 records the amendment.

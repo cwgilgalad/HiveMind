@@ -18,6 +18,7 @@ public sealed class ValueRowViewModel
         string name,
         string typeName,
         string data,
+        string fullData,
         string? decoded,
         long size,
         DateTimeOffset? lastWrite,
@@ -29,6 +30,7 @@ public sealed class ValueRowViewModel
         Name = name;
         TypeName = typeName;
         Data = data;
+        FullData = fullData;
         Decoded = decoded;
         Size = size;
         LastWrite = lastWrite;
@@ -46,12 +48,17 @@ public sealed class ValueRowViewModel
     /// <summary>The type's name, such as <c>REG_SZ</c>; a code HiveMind doesn't know is named by its number.</summary>
     public string TypeName { get; }
 
-    /// <summary>The data decoded for display, or <c>Values_ValueNotSet</c> for the placeholder row.</summary>
+    /// <summary>
+    /// The data decoded for display, or <c>Values_ValueNotSet</c> for the placeholder row. Text
+    /// longer than <see cref="ValueListViewModel.CellTextLimit"/> characters is cut there and
+    /// worded with <c>Values_Shortened</c> (R150 as amended).
+    /// </summary>
     public string Data { get; }
 
     /// <summary>
     /// What the data means, when there is more to show: an expansion, a resolved indirect string, a
-    /// link's target or a multi-string summary. <see langword="null"/> otherwise.
+    /// link's target or a multi-string summary, shortened as <see cref="Data"/> is.
+    /// <see langword="null"/> otherwise.
     /// </summary>
     public string? Decoded { get; }
 
@@ -82,6 +89,9 @@ public sealed class ValueRowViewModel
 
     /// <summary>The value as the source listed it, or <see langword="null"/> for the placeholder row.</summary>
     internal ValueEntry? Entry { get; }
+
+    /// <summary>The data decoded for display before it was shortened, which the filter matches.</summary>
+    internal string FullData { get; }
 
     /// <summary>The value's stored name, which the list sorts by: empty for the default value.</summary>
     internal string RawName => Entry?.Name ?? string.Empty;

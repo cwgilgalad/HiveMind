@@ -721,6 +721,66 @@ public sealed class ValueListViewModelTests
         Assert.Equal(0, fake.CallsOnThread(ui.UiThreadId));
     }
 
+    // R150 as amended: a 64 KiB binary is about 196,000 characters of hex, which no cell can show
+    // and no screen reader should speak.
+    [Fact]
+    public async Task Load_LongBinary_CellIsShortened_FilterMatchesPastTheCut()
+    {
+        using var ui = new TestDispatcher();
+        var fake = new FakeRegistrySource();
+        var bytes = new byte[ValueEntry.PreviewLimit];
+        bytes[^2] = 0xCD;
+        bytes[^1] = 0xAB;
+        fake.SetValue(_key, "Blob", RegValueType.Binary, bytes);
+        var list = NewList(fake, ui);
+
+        await LoadAsync(ui, list, _key);
+
+        var hex = string.Join(' ', bytes.Select(b => b.ToString("x2", CultureInfo.InvariantCulture)));
+        var row = list.Rows.Single(r => r.Name == "Blob");
+        var shown = Format(EnUs.Get("Values_Shortened"), hex[..ValueListViewModel.CellTextLimit]);
+        Assert.Equal(shown, row.Data);
+        Assert.Equal(Spoken("Blob", RegValueType.Binary.Name, shown), row.AutomationName);
+
+        // The filter matches the whole data, so bytes past the cut still find the row.
+        await SetAsync(ui, () => list.FilterText = "CD AB");
+        Assert.Same(row, Assert.Single(list.Rows));
+    }
+
+    [Fact]
+    public async Task Load_LongText_IsCutThroughLocalize_NeverInsideASurrogatePair()
+    {
+        using var ui = new TestDispatcher();
+        var fake = new FakeRegistrySource();
+        var exact = new string('e', ValueListViewModel.CellTextLimit);
+        var before = new string('a', ValueListViewModel.CellTextLimit - 1);
+        fake.SetValue(_key, "Exact", RegValueType.Sz, Utf16(exact));
+        fake.SetValue(_key, "Smile", RegValueType.Sz, Utf16(before + "\U0001F600" + "bbb"));
+        var list = NewList(fake, ui, Marked);
+
+        await LoadAsync(ui, list, _key);
+
+        Assert.Equal(exact, list.Rows.Single(r => r.Name == "Exact").Data);
+        Assert.Equal(Format(Marked("Values_Shortened"), before), list.Rows.Single(r => r.Name == "Smile").Data);
+    }
+
+    [Fact]
+    public async Task Load_LongMultiStringSummary_IsShortened()
+    {
+        using var ui = new TestDispatcher();
+        var fake = new FakeRegistrySource();
+        string[] items = [new string('x', 800), new string('y', 800)];
+        fake.SetValue(_key, "Lines", RegValueType.MultiSz, Encoding.Unicode.GetBytes(string.Join('\0', items) + "\0\0"));
+        var list = NewList(fake, ui, Marked);
+
+        await LoadAsync(ui, list, _key);
+
+        var summary = Format(Marked("Values_MultiStringSummary"), 2, string.Join(" | ", items));
+        Assert.Equal(
+            Format(Marked("Values_Shortened"), summary[..ValueListViewModel.CellTextLimit]),
+            list.Rows.Single(r => r.Name == "Lines").Decoded);
+    }
+
     private static ValueListViewModel NewList(
         IRegistrySource source, IUiDispatcher ui, Func<string, string>? localize = null) =>
         new(source, ui, resolver: null, localize ?? EnUs.Get);
