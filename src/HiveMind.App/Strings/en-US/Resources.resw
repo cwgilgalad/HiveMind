@@ -557,4 +557,96 @@
     <value>This PC</value>
     <comment>The title of a tab that shows no key yet, only the registry's root keys.</comment>
   </data>
+  <data name="Details_Flag_Volatile" xml:space="preserve">
+    <value>Volatile: gone at restart</value>
+    <comment>A line in the key details pane for a volatile key, which Windows keeps in memory only and drops when the computer restarts.</comment>
+  </data>
+  <data name="Details_Flag_SymbolicLink" xml:space="preserve">
+    <value>Link to {0}</value>
+    <comment>A line in the key details pane for a symbolic link key. {0} is the native path of the key it links to, such as \REGISTRY\MACHINE\SYSTEM\ControlSet001.</comment>
+  </data>
+  <data name="Details_Flag_SymbolicLinkUnnamed" xml:space="preserve">
+    <value>Symbolic link</value>
+    <comment>A line in the key details pane for a symbolic link key whose target can't be read.</comment>
+  </data>
+  <data name="Details_Flag_HiveRoot" xml:space="preserve">
+    <value>Hive root: the top of a hive file</value>
+    <comment>A line in the key details pane for a key that is the top key of a loaded hive file.</comment>
+  </data>
+  <data name="Details_Flag_VirtualizationOn" xml:space="preserve">
+    <value>Virtualization: on</value>
+    <comment>A line in the key details pane: registry virtualization is turned on for this key, so writes by old programs without rights go to the virtual store.</comment>
+  </data>
+  <data name="Details_Flag_VirtualizationOff" xml:space="preserve">
+    <value>Virtualization: off</value>
+    <comment>A line in the key details pane: the key could be virtualized, but registry virtualization is turned off for it.</comment>
+  </data>
+  <data name="Details_Flag_VirtualTarget" xml:space="preserve">
+    <value>Virtual key: stands in for a virtualized key</value>
+    <comment>A line in the key details pane for a key in the virtual store that stands in for a key a program could not write.</comment>
+  </data>
+  <data name="Details_Flag_VirtualStore" xml:space="preserve">
+    <value>In the virtual store, where virtualized writes land</value>
+    <comment>A line in the key details pane for a key in the virtual store, the place registry virtualization sends writes from old programs.</comment>
+  </data>
+  <data name="Details_Flag_VirtualSource" xml:space="preserve">
+    <value>Virtualized at least once</value>
+    <comment>A line in the key details pane for a key that registry virtualization has redirected at least once.</comment>
+  </data>
+  <data name="Details_Wow64_Redirected64" xml:space="preserve">
+    <value>Redirected: 32-bit programs see a different key here</value>
+    <comment>A line in the key details pane, in a tab showing the 64-bit view, for a key that WOW64 redirects: 32-bit programs see a different key at this path.</comment>
+  </data>
+  <data name="Details_Wow64_Redirected32" xml:space="preserve">
+    <value>Redirected: 64-bit programs see a different key here</value>
+    <comment>A line in the key details pane, in a tab showing the 32-bit view, for a key that WOW64 redirects: 64-bit programs see a different key at this path.</comment>
+  </data>
+  <data name="Details_Wow64_Shared" xml:space="preserve">
+    <value>Shared: 32-bit and 64-bit programs see the same key</value>
+    <comment>A line in the key details pane for a key that WOW64 shares between 32-bit and 64-bit programs.</comment>
+  </data>
+  <data name="Details_Wow64_Node" xml:space="preserve">
+    <value>WOW6432Node: holds the keys 32-bit programs see</value>
+    <comment>A line in the key details pane for a WOW6432Node key or a key below one. Do not translate WOW6432Node: it is a key name.</comment>
+  </data>
+  <data name="Details_Owner" xml:space="preserve">
+    <value>Owner: {0}</value>
+    <comment>The key details pane's owner line. {0} is the owner's account name, such as BUILTIN\Administrators, or its security identifier when the name is unknown.</comment>
+  </data>
+  <data name="Details_Access_ReadWrite" xml:space="preserve">
+    <value>You can read and change this key</value>
+    <comment>The key details pane's access line when the current user can read and write the key.</comment>
+  </data>
+  <data name="Details_Access_ReadOnly" xml:space="preserve">
+    <value>You can read this key but not change it</value>
+    <comment>The key details pane's access line when the current user can read the key but not write it.</comment>
+  </data>
+  <data name="Details_Access_Denied" xml:space="preserve">
+    <value>You can't read this key</value>
+    <comment>The key details pane's access line when the current user has no read access to the key.</comment>
+  </data>
+  <data name="Details_Access_Unknown" xml:space="preserve">
+    <value>HiveMind can't tell what you can do with this key</value>
+    <comment>The key details pane's access line when the key's permissions were read but the current user's access could not be worked out.</comment>
+  </data>
+  <data name="Details_Access_Unreadable" xml:space="preserve">
+    <value>HiveMind can't read this key's permissions</value>
+    <comment>The key details pane's access line when reading the key's security descriptor failed.</comment>
+  </data>
+  <data name="Details_Access_Locked" xml:space="preserve">
+    <value>Locked: SAM and SECURITY hold account secrets, so HiveMind never reads them</value>
+    <comment>The key details pane's access line for a key in HKLM\SAM or HKLM\SECURITY, which HiveMind never reads. Do not translate SAM or SECURITY: they are key names.</comment>
+  </data>
+  <data name="Details_Inheritance_Protected" xml:space="preserve">
+    <value>Permissions: set here only, not inherited from the parent key</value>
+    <comment>The key details pane's permissions line when the key does not inherit permissions from its parent key.</comment>
+  </data>
+  <data name="Details_Inheritance_Mixed" xml:space="preserve">
+    <value>Permissions: inherited from the parent key, plus some set here</value>
+    <comment>The key details pane's permissions line when the key inherits permissions from its parent key and also has some of its own.</comment>
+  </data>
+  <data name="Details_Inheritance_Inherited" xml:space="preserve">
+    <value>Permissions: all inherited from the parent key</value>
+    <comment>The key details pane's permissions line when every permission on the key comes from its parent key.</comment>
+  </data>
 </root>

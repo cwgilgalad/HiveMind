@@ -45,6 +45,7 @@ public sealed class FakeRegistrySource : IRegistrySource
     private readonly SortedDictionary<RegistryPath, FakeKey> _keys = new(PathComparer.Instance);
     private readonly List<Call> _calls = [];
     private readonly List<Subscription> _watches = [];
+    private readonly Dictionary<RegistryPath, KeySecuritySummary> _security = [];
     private TimeSpan _enumerateDelayPerKey;
 
     // Set by the first AddLink, so a source without links never resolves a path.
@@ -204,6 +205,31 @@ public sealed class FakeRegistrySource : IRegistrySource
     }
 
     /// <summary>
+    /// Makes <see cref="GetSecuritySummary"/> return this summary for exactly this path. Other keys
+    /// keep the fixed summary: owned by <c>BUILTIN\Administrators</c>, read and write access, every
+    /// entry inherited.
+    /// </summary>
+    public void SetSecurity(RegistryPath path, KeySecuritySummary summary)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        ArgumentNullException.ThrowIfNull(summary);
+        lock (_gate)
+        {
+            _security[path] = summary;
+        }
+    }
+
+    /// <summary>How many <see cref="Watch"/> subscriptions for exactly this path are not yet disposed.</summary>
+    public int WatchesOn(RegistryPath path)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        lock (_gate)
+        {
+            return _watches.Count(w => w.Path == path);
+        }
+    }
+
+    /// <summary>
     /// Calls, on this thread, every callback that a live <see cref="Watch"/> registered for exactly
     /// this path.
     /// </summary>
@@ -322,7 +348,7 @@ public sealed class FakeRegistrySource : IRegistrySource
         lock (_gate)
         {
             Open(path);
-            return _securitySummary;
+            return _security.TryGetValue(path, out var summary) ? summary : _securitySummary;
         }
     }
 
