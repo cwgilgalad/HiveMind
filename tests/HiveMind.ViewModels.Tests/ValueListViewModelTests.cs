@@ -781,6 +781,59 @@ public sealed class ValueListViewModelTests
             list.Rows.Single(r => r.Name == "Lines").Decoded);
     }
 
+    [Fact]
+    public async Task Reload_KeepsTheOldRows_UntilTheNewOnesArrive()
+    {
+        using var ui = new TestDispatcher();
+        var fake = new FakeRegistrySource();
+        fake.SetValue(_key, "Start", RegValueType.DWord, [2, 0, 0, 0]);
+        fake.SetValue(_key, "Version", RegValueType.Sz, Utf16("1.0"));
+        var source = new ScriptedValuesSource(fake);
+        var list = NewList(source, ui);
+        await LoadAsync(ui, list, _key);
+        await SetAsync(ui, () => list.Selected = list.Rows.Single(r => r.Name == "Version"));
+        var rows = list.Rows.ToList();
+        var entries = list.Entries;
+        var selected = list.Selected;
+
+        var gate = source.Hold(_key);
+        var reload = await RunOnUiAsync(ui, () => list.ReloadAsync(_key, RegistryBitness.Bits64, _keyTime, Token));
+        await gate.Entered.WaitAsync(_timeout, Token);
+        await ui.DrainAsync();
+
+        // While the values are read again, the list still shows the old ones.
+        Assert.Equal<object>(rows, list.Rows, ReferenceEqualityComparer.Instance);
+        Assert.Same(entries, list.Entries);
+        Assert.Same(selected, list.Selected);
+
+        fake.SetValue(_key, "Version", RegValueType.Sz, Utf16("2.0.0"));
+        gate.Open();
+        await reload.WaitAsync(_timeout, Token);
+        await ui.DrainAsync();
+
+        Assert.Equal(Utf16("2.0.0"), list.Entries.Single(e => e.Name == "Version").Preview.ToArray());
+        Assert.NotNull(list.Selected);
+        Assert.NotSame(selected, list.Selected);
+        Assert.Equal("Version", list.Selected.Name);
+    }
+
+    [Fact]
+    public async Task Reload_AfterAProblem_ShowsTheRowsWithoutTheProblem()
+    {
+        using var ui = new TestDispatcher();
+        var fake = new FakeRegistrySource();
+        var list = NewList(fake, ui);
+        await LoadAsync(ui, list, _key);
+        Assert.NotNull(list.LoadProblem);
+
+        fake.SetValue(_key, "Only", RegValueType.Sz, Utf16("1"));
+        await AwaitOnUiAsync(ui, () => list.ReloadAsync(_key, RegistryBitness.Bits64, _keyTime, Token));
+        await ui.DrainAsync();
+
+        Assert.Null(list.LoadProblem);
+        Assert.Equal("Only", Assert.Single(list.Entries).Name);
+    }
+
     private static ValueListViewModel NewList(
         IRegistrySource source, IUiDispatcher ui, Func<string, string>? localize = null) =>
         new(source, ui, resolver: null, localize ?? EnUs.Get);

@@ -1,3 +1,4 @@
+using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Globalization;
 using System.Text;
@@ -7,6 +8,7 @@ using HiveMind.Core.Registry;
 using HiveMind.Testing.Registry;
 using HiveMind.ViewModels.Services;
 using HiveMind.ViewModels.Shell;
+using HiveMind.ViewModels.Tree;
 
 namespace HiveMind.ViewModels.Tests;
 
@@ -14,6 +16,9 @@ namespace HiveMind.ViewModels.Tests;
 // Shown text is built from the en-US .resw, never from an English literal (R122).
 public sealed class KeyTabViewModelTests
 {
+    // Bounds every wait, so a broken tab fails the test instead of hanging it.
+    private static readonly TimeSpan _timeout = TimeSpan.FromSeconds(30);
+
     private static readonly RegistryPath _hklm = RegistryPath.ForRoot(RootKey.LocalMachine);
     private static readonly RegistryPath _software = _hklm.Child("SOFTWARE");
     private static readonly RegistryPath _contoso = _software.Child("Contoso");
@@ -28,7 +33,7 @@ public sealed class KeyTabViewModelTests
     {
         using var t = new TestServices();
         AddContoso(t.Fake);
-        var tab = t.NewTab();
+        using var tab = t.NewTab();
         Assert.Null(tab.CurrentKey);
         Assert.Equal(EnUs.Get("Tab_ThisPC"), tab.Title);
 
@@ -56,7 +61,7 @@ public sealed class KeyTabViewModelTests
     {
         using var t = new TestServices();
         AddContoso(t.Fake);
-        var tab = t.NewTab();
+        using var tab = t.NewTab();
 
         // The value's name matches ignoring case.
         await t.AwaitOnUiAsync(() => tab.NavigateToTextAsync(@"reg query ""HKLM\SOFTWARE\Contoso"" /v START"));
@@ -75,7 +80,7 @@ public sealed class KeyTabViewModelTests
         const string Typed = @"HKLM\SOFTWARE\Missing\Deeper";
         using var t = new TestServices();
         AddContoso(t.Fake);
-        var tab = t.NewTab();
+        using var tab = t.NewTab();
 
         var reached = await t.AwaitOnUiAsync(() => tab.NavigateToTextAsync(Typed));
 
@@ -98,7 +103,7 @@ public sealed class KeyTabViewModelTests
     public async Task NavigateToText_NotAPath_ReturnsFalse_ShowsFormatHint()
     {
         using var t = new TestServices();
-        var tab = t.NewTab();
+        using var tab = t.NewTab();
 
         var reached = await t.AwaitOnUiAsync(() => tab.NavigateToTextAsync("just some words"));
 
@@ -120,7 +125,7 @@ public sealed class KeyTabViewModelTests
         var b = _contoso.Child("B");
         t.Fake.AddKey(a);
         t.Fake.AddKey(b);
-        var tab = t.NewTab();
+        using var tab = t.NewTab();
         var changed = await WatchAsync(t, tab);
         Assert.False(tab.CanGoBack);
         Assert.False(tab.CanGoForward);
@@ -167,7 +172,7 @@ public sealed class KeyTabViewModelTests
     public async Task GoBack_AtThePc_DoesNothing()
     {
         using var t = new TestServices();
-        var tab = t.NewTab();
+        using var tab = t.NewTab();
 
         await t.AwaitOnUiAsync(tab.GoBackAsync);
         await t.AwaitOnUiAsync(tab.GoForwardAsync);
@@ -183,7 +188,7 @@ public sealed class KeyTabViewModelTests
     {
         using var t = new TestServices();
         AddContoso(t.Fake);
-        var tab = t.NewTab();
+        using var tab = t.NewTab();
         var segment = t.Journal.CurrentSegmentPath;
 
         await t.AwaitOnUiAsync(() => tab.NavigateAsync(_contoso));
@@ -206,7 +211,7 @@ public sealed class KeyTabViewModelTests
         AddContoso(fake);
         var recorder = new BitnessRecordingSource(fake);
         using var t = new TestServices(fake, recorder);
-        var tab = t.NewTab();
+        using var tab = t.NewTab();
         Assert.Equal(RegistryBitness.Bits64, tab.Bitness);
         await t.AwaitOnUiAsync(() => tab.NavigateToTextAsync(@"reg query ""HKLM\SOFTWARE\Contoso"" /v Start"));
         var tree64 = tab.Tree;
@@ -243,7 +248,7 @@ public sealed class KeyTabViewModelTests
         using var t = new TestServices();
         AddContoso(t.Fake);
         t.Fake.AddKey(_contoso.Child("Deep").Child("Deeper"));
-        var tab = t.NewTab();
+        using var tab = t.NewTab();
 
         await t.AwaitOnUiAsync(() => tab.NavigateToTextAsync(@"HKLM\SOFTWARE\Contoso\Deep\Deeper"));
         await t.AwaitOnUiAsync(() => tab.NavigateToTextAsync(@"HKLM\SOFTWARE\Missing\Key"));
@@ -265,7 +270,7 @@ public sealed class KeyTabViewModelTests
     {
         using var t = new TestServices();
         AddContoso(t.Fake);
-        var tab = t.NewTab();
+        using var tab = t.NewTab();
         await t.AwaitOnUiAsync(() => tab.NavigateToTextAsync(@"reg query ""HKLM\SOFTWARE\Contoso"" /v Start"));
 
         t.Fake.SetValue(_contoso, "Added", RegValueType.Sz, Utf16("new"));
@@ -283,7 +288,7 @@ public sealed class KeyTabViewModelTests
         using var t = new TestServices();
         AddContoso(t.Fake);
         t.Settings.Save(t.Settings.Load() with { UseAbbreviations = false });
-        var tab = t.NewTab();
+        using var tab = t.NewTab();
         Assert.Equal(PathFormat.Full, tab.Address.DisplayFormat);
 
         await t.AwaitOnUiAsync(() => tab.NavigateToTextAsync(@"HKLM\SOFTWARE\Missing"));
@@ -300,7 +305,7 @@ public sealed class KeyTabViewModelTests
         using var t = new TestServices();
         var sam = _hklm.Child("SAM");
         t.Fake.AddKey(sam.Child("SAM").Child("Domains"));
-        var tab = t.NewTab();
+        using var tab = t.NewTab();
 
         await t.AwaitOnUiAsync(() => tab.NavigateToTextAsync(@"HKLM\SAM\SAM\Domains"));
 
@@ -309,6 +314,240 @@ public sealed class KeyTabViewModelTests
         Assert.Empty(t.Notices.Shown);
         Assert.NotNull(await t.RunOnUiAsync(() => tab.Values.LoadProblem));
         Assert.Equal(0, t.Fake.CallsFor(sam));
+    }
+
+    [Fact]
+    public async Task Navigate_LoadsTheDetails()
+    {
+        using var t = new TestServices();
+        AddContoso(t.Fake);
+        using var tab = t.NewTab();
+
+        await t.AwaitOnUiAsync(() => tab.NavigateAsync(_contoso));
+
+        Assert.Equal(_contoso, await t.RunOnUiAsync(() => tab.Details.Details?.Path));
+        Assert.Equal(12, await t.RunOnUiAsync(() => tab.Details.TotalDataSize));
+    }
+
+    [Fact]
+    public async Task Watch_CurrentKeyAndExpandedRows_AreWatched()
+    {
+        using var t = new TestServices();
+        AddContoso(t.Fake);
+        using var tab = t.NewTab();
+
+        await t.AwaitOnUiAsync(() => tab.NavigateAsync(_contoso));
+        await t.Fake.WhenWatchedAsync(_contoso).WaitAsync(_timeout, Token);
+        await t.Fake.WhenWatchedAsync(_software).WaitAsync(_timeout, Token);
+        await t.Fake.WhenWatchedAsync(_hklm).WaitAsync(_timeout, Token);
+        await t.Ui.DrainAsync();
+
+        Assert.Equal(1, t.Fake.WatchesOn(_contoso));
+        Assert.Equal(1, t.Fake.WatchesOn(_software));
+        Assert.Equal(1, t.Fake.WatchesOn(_hklm));
+        Assert.Equal(0, t.Fake.WatchesOn(RegistryPath.ForRoot(RootKey.CurrentUser)));
+    }
+
+    [Fact]
+    public async Task KeyChanged_ReloadsInPlace_KeepsTheSelection_AndSetsTheBadge()
+    {
+        using var t = new TestServices();
+        AddContoso(t.Fake);
+        using var tab = t.NewTab();
+        await t.AwaitOnUiAsync(() => tab.NavigateAsync(_contoso, "Version"));
+        await t.Fake.WhenWatchedAsync(_contoso).WaitAsync(_timeout, Token);
+        await t.Ui.DrainAsync();
+        var row = await t.RunOnUiAsync(() => tab.Tree.Selected);
+        var changed = await WatchAsync(t, tab);
+
+        t.Fake.SetValue(_contoso, "Version", RegValueType.Sz, Utf16("1.0.1"));
+        t.Fake.RaiseChanged(_contoso);
+        await WhenAsync(t, () => tab.Details.TotalDataSize == 16, tab.Details);
+
+        // The row's entry is internal to the ViewModels, so the test matches the selected row's
+        // name to the entry of that name.
+        Assert.Equal("Version", await t.RunOnUiAsync(() => tab.Values.Selected?.Name));
+        var version = await t.RunOnUiAsync(() => tab.Values.Entries.Single(e => e.Name == "Version"));
+        Assert.Equal(Utf16("1.0.1"), version.Preview.ToArray());
+        Assert.Same(row, await t.RunOnUiAsync(() => tab.Tree.Selected));
+        Assert.True(await t.RunOnUiAsync(() => row!.ChangedExternally));
+        Assert.Equal(_contoso, await t.RunOnUiAsync(() => tab.CurrentKey));
+        string[] untouched =
+        [
+            nameof(KeyTabViewModel.CurrentKey),
+            nameof(KeyTabViewModel.Title),
+            nameof(KeyTabViewModel.Tree),
+            nameof(KeyTabViewModel.CanGoBack),
+            nameof(KeyTabViewModel.CanGoForward),
+        ];
+        Assert.DoesNotContain(changed, name => untouched.Contains(name));
+        Assert.Empty(t.Notices.Shown);
+    }
+
+    [Fact]
+    public async Task Refresh_ClearsTheBadge()
+    {
+        using var t = new TestServices();
+        AddContoso(t.Fake);
+        using var tab = t.NewTab();
+        await t.AwaitOnUiAsync(() => tab.NavigateAsync(_contoso));
+        await BadgeContosoAsync(t, tab);
+        var row = await t.RunOnUiAsync(() => RowOf(tab, _contoso));
+        Assert.True(await t.RunOnUiAsync(() => row.ChangedExternally));
+
+        await t.AwaitOnUiAsync(() => tab.RefreshAsync());
+
+        Assert.False(await t.RunOnUiAsync(() => row.ChangedExternally));
+    }
+
+    [Fact]
+    public async Task Reselect_ClearsTheBadge()
+    {
+        using var t = new TestServices();
+        AddContoso(t.Fake);
+        using var tab = t.NewTab();
+        await t.AwaitOnUiAsync(() => tab.NavigateAsync(_contoso));
+        await BadgeContosoAsync(t, tab);
+
+        await t.AwaitOnUiAsync(() => tab.NavigateAsync(_software));
+        Assert.True(await t.RunOnUiAsync(() => RowOf(tab, _contoso).ChangedExternally));
+
+        await t.AwaitOnUiAsync(() => tab.NavigateAsync(_contoso));
+        Assert.False(await t.RunOnUiAsync(() => RowOf(tab, _contoso).ChangedExternally));
+    }
+
+    [Fact]
+    public async Task KeyChanged_OnAnotherExpandedKey_RefreshesItsRow_AndBadgesIt()
+    {
+        using var t = new TestServices();
+        AddContoso(t.Fake);
+        using var tab = t.NewTab();
+        await t.AwaitOnUiAsync(() => tab.NavigateAsync(_contoso));
+        await t.Fake.WhenWatchedAsync(_software).WaitAsync(_timeout, Token);
+        await t.Ui.DrainAsync();
+        var selected = await t.RunOnUiAsync(() => tab.Values.Selected);
+        var fabrikam = _software.Child("Fabrikam");
+
+        t.Fake.AddKey(fabrikam);
+        t.Fake.RaiseChanged(_software);
+        await WhenAsync(t, () => tab.Tree.Rows.Any(row => row.Path == fabrikam), tab.Tree.Rows);
+
+        Assert.True(await t.RunOnUiAsync(() => RowOf(tab, _software).ChangedExternally));
+        Assert.False(await t.RunOnUiAsync(() => RowOf(tab, _contoso).ChangedExternally));
+        Assert.Equal(_contoso, await t.RunOnUiAsync(() => tab.CurrentKey));
+        Assert.Same(selected, await t.RunOnUiAsync(() => tab.Values.Selected));
+    }
+
+    [Fact]
+    public async Task KeyChanged_DuringAReload_ReloadsOnceMoreAfterIt()
+    {
+        var fake = new FakeRegistrySource();
+        AddContoso(fake);
+        var source = new ScriptedValuesSource(fake);
+        using var t = new TestServices(fake, source);
+        using var tab = t.NewTab();
+        await t.AwaitOnUiAsync(() => tab.NavigateAsync(_contoso));
+        await t.Fake.WhenWatchedAsync(_contoso).WaitAsync(_timeout, Token);
+        await t.Ui.DrainAsync();
+
+        // The first change starts a reload, held while it reads the values.
+        var first = source.Hold(_contoso);
+        t.Fake.RaiseChanged(_contoso);
+        await first.Entered.WaitAsync(_timeout, Token);
+
+        // Two more arrive meanwhile: the tab wants one more reload after this one.
+        t.Fake.RaiseChanged(_contoso);
+        t.Fake.RaiseChanged(_contoso);
+        await t.Ui.DrainAsync();
+
+        var second = source.Hold(_contoso);
+        first.Open();
+        await second.Entered.WaitAsync(_timeout, Token);
+
+        t.Fake.SetValue(_contoso, "Version", RegValueType.Sz, Utf16("2.0.0"));
+        second.Open();
+        await WhenAsync(t, () => tab.Details.TotalDataSize == 16, tab.Details);
+
+        Assert.Equal(3, source.Reads(_contoso));
+        var version = await t.RunOnUiAsync(() => tab.Values.Entries.Single(e => e.Name == "Version"));
+        Assert.Equal(Utf16("2.0.0"), version.Preview.ToArray());
+    }
+
+    [Fact]
+    public async Task Dispose_StopsWatching_AndALateChangeDoesNothing()
+    {
+        var fake = new FakeRegistrySource();
+        AddContoso(fake);
+        var source = new ScriptedValuesSource(fake);
+        using var t = new TestServices(fake, source);
+        using var tab = t.NewTab();
+        await t.AwaitOnUiAsync(() => tab.NavigateAsync(_contoso));
+        await t.Fake.WhenWatchedAsync(_contoso).WaitAsync(_timeout, Token);
+        await t.Fake.WhenWatchedAsync(_software).WaitAsync(_timeout, Token);
+        await t.Fake.WhenWatchedAsync(_hklm).WaitAsync(_timeout, Token);
+        await t.Ui.DrainAsync();
+        var reads = source.Reads(_contoso);
+
+        await t.RunOnUiAsync(() =>
+        {
+            t.Fake.RaiseChanged(_contoso);
+            tab.Dispose();
+            tab.Dispose();
+            return true;
+        });
+        await t.Ui.DrainAsync();
+
+        Assert.False(await t.RunOnUiAsync(() => RowOf(tab, _contoso).ChangedExternally));
+        Assert.Equal(reads, source.Reads(_contoso));
+        Assert.Equal(0, t.Fake.WatchesOn(_contoso));
+        Assert.Equal(0, t.Fake.WatchesOn(_software));
+        Assert.Equal(0, t.Fake.WatchesOn(_hklm));
+    }
+
+    // Sets the badge on _contoso's row: a change made outside HiveMind, and the reload it starts.
+    private static async Task BadgeContosoAsync(TestServices t, KeyTabViewModel tab)
+    {
+        await t.Fake.WhenWatchedAsync(_contoso).WaitAsync(_timeout, Token);
+        await t.Ui.DrainAsync();
+        t.Fake.SetValue(_contoso, "Version", RegValueType.Sz, Utf16("1.0.1"));
+        t.Fake.RaiseChanged(_contoso);
+        await WhenAsync(t, () => tab.Details.TotalDataSize == 16, tab.Details);
+    }
+
+    private static TreeRowViewModel RowOf(KeyTabViewModel tab, RegistryPath path) => tab.Tree.Rows.Single(row => row.Path == path);
+
+    // Completes once the condition holds on the UI thread. It is checked there now and after every
+    // change the sources raise, so the wait follows the tab's own posts; then the queue drains.
+    private static async Task WhenAsync(TestServices t, Func<bool> condition, params object[] sources)
+    {
+        var reached = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        void Check()
+        {
+            if (condition())
+            {
+                reached.TrySetResult();
+            }
+        }
+
+        t.Ui.Post(() =>
+        {
+            foreach (var source in sources)
+            {
+                if (source is INotifyPropertyChanged properties)
+                {
+                    properties.PropertyChanged += (_, _) => Check();
+                }
+
+                if (source is INotifyCollectionChanged collection)
+                {
+                    collection.CollectionChanged += (_, _) => Check();
+                }
+            }
+
+            Check();
+        });
+        await reached.Task.WaitAsync(_timeout, Token);
+        await t.Ui.DrainAsync();
     }
 
     private static void AddContoso(FakeRegistrySource fake)

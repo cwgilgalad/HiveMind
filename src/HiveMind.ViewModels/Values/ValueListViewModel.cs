@@ -230,6 +230,30 @@ public sealed class ValueListViewModel : ObservableObject
         RegistryPath key, RegistryBitness bitness, DateTimeOffset? keyLastWrite, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(key);
+        await LoadCoreAsync(key, bitness, keyLastWrite, quiet: false, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Reads the key's values again in place, after a change made outside HiveMind (NAV-09). The old
+    /// rows stay until the new ones arrive; then the value that was selected is selected again by
+    /// name. Otherwise as <see cref="LoadAsync"/>. Call it on the UI thread.
+    /// </summary>
+    /// <param name="key">The key whose values to read again.</param>
+    /// <param name="bitness">Which registry view to read.</param>
+    /// <param name="keyLastWrite">The key's last write time, which every row shows as its own.</param>
+    /// <param name="cancellationToken">Stops the reload; the old rows stay.</param>
+    /// <returns>A task that completes once every row is shown and the selection is back, or the reload ended.</returns>
+    public async Task ReloadAsync(
+        RegistryPath key, RegistryBitness bitness, DateTimeOffset? keyLastWrite, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(key);
+        await LoadCoreAsync(key, bitness, keyLastWrite, quiet: true, cancellationToken).ConfigureAwait(false);
+    }
+
+    // UI thread. A load, or with quiet a reload that keeps the old rows and the selection's name.
+    private async Task LoadCoreAsync(
+        RegistryPath key, RegistryBitness bitness, DateTimeOffset? keyLastWrite, bool quiet, CancellationToken cancellationToken)
+    {
         cancellationToken.ThrowIfCancellationRequested();
 
         // Every word the load needs is looked up here, on the UI thread, before the thread pool runs.
@@ -258,12 +282,37 @@ public sealed class ValueListViewModel : ObservableObject
                 return;
             }
 
-            PostIfCurrent(generation, Clear);
+            if (!quiet)
+            {
+                PostIfCurrent(generation, Clear);
+            }
+
             var column = _sortColumn;
             var descending = _sortDescending;
             var loaded = await Task.Run(
                 () => Read(key, bitness, keyLastWrite, wording, column, descending, token), token).ConfigureAwait(false);
-            await ShowAsync(generation, () => Show(loaded)).ConfigureAwait(false);
+            if (!quiet)
+            {
+                await ShowAsync(generation, () => Show(loaded)).ConfigureAwait(false);
+                return;
+            }
+
+            // The placeholder default row has no entry and stands for the default value, named "".
+            string? selectedName = null;
+            await ShowAsync(generation, () =>
+            {
+                selectedName = _selected is null ? null : _selected.Entry?.Name ?? string.Empty;
+                LoadProblem = null;
+                Show(loaded);
+            }).ConfigureAwait(false);
+            if (selectedName is not null)
+            {
+                await ShowAsync(generation, () =>
+                {
+                    Selected ??= Rows.FirstOrDefault(
+                        row => string.Equals(row.Entry?.Name ?? string.Empty, selectedName, StringComparison.OrdinalIgnoreCase));
+                }).ConfigureAwait(false);
+            }
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
         {

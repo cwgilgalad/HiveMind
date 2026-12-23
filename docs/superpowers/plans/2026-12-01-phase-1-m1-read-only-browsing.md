@@ -1873,7 +1873,7 @@ git commit -m "feat(viewmodels): add the address bar, navigation history and key
     `const int MaxWatchedKeys = 64`, `void SetVisible(IReadOnlyList<RegistryPath> keys,
     RegistryBitness bitness)`, `event Action<RegistryPath>? KeyChanged`, `int WatchedCount`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```csharp
 [Fact] public async Task Load_ShowsCountsClassLastWriteAndTotalSize()
@@ -1900,23 +1900,23 @@ public async Task Load_AccessText(KeyAccess access, string resourceKey)
 [Fact] public void SetVisible_DisposesWatchesNoLongerVisible()
 ```
 
-- [ ] **Step 2: Run the tests to verify they fail**
+- [x] **Step 2: Run the tests to verify they fail**
 
 Run: `dotnet test tests/HiveMind.ViewModels.Tests -c Release --filter "FullyQualifiedName~KeyDetails|FullyQualifiedName~WatchCoordinator"`
 Expected: build error, `KeyDetailsViewModel` is not defined.
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 The tab tells the coordinator which keys are visible (the current key and the expanded rows on
 screen); the coordinator keeps the 64 most recent and disposes the rest. A change refreshes values
 in place, keeps the selection by name, never moves focus, and sets `ChangedExternally` until F5 or
 until the user selects the key again.
 
-- [ ] **Step 4: Run the tests to verify they pass**
+- [x] **Step 4: Run the tests to verify they pass**
 
 Run: the Step 2 command. Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/HiveMind.ViewModels tests/HiveMind.ViewModels.Tests

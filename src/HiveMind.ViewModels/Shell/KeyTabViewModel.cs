@@ -1,9 +1,12 @@
+using System.Collections.Specialized;
 using System.Globalization;
+using System.Runtime.ExceptionServices;
 using CommunityToolkit.Mvvm.ComponentModel;
 using HiveMind.Core.Audit;
 using HiveMind.Core.Journal;
 using HiveMind.Core.Registry;
 using HiveMind.ViewModels.Address;
+using HiveMind.ViewModels.Details;
 using HiveMind.ViewModels.Services;
 using HiveMind.ViewModels.Tree;
 using HiveMind.ViewModels.Values;
@@ -17,9 +20,10 @@ namespace HiveMind.ViewModels.Shell;
 /// <remarks>
 /// Call every member on the UI thread. The tree and value list read the registry on the thread pool
 /// (R72); the tab changes what the view binds only on the UI thread, through the dispatcher. A newer
-/// navigation ends an older one quietly.
+/// navigation ends an older one quietly. The tab watches the keys it shows and reads a key again
+/// in place when something outside HiveMind changes it (NAV-09).
 /// </remarks>
-public sealed class KeyTabViewModel : ObservableObject
+public sealed class KeyTabViewModel : ObservableObject, IDisposable
 {
     private readonly ShellServices _services;
     private readonly int _expandAllLimit;
@@ -38,6 +42,18 @@ public sealed class KeyTabViewModel : ObservableObject
 
     // Where the navigation in progress is going, so a change of view can go there too. UI thread only.
     private Target? _pending;
+
+    // Watches the keys the tab shows, for changes made outside HiveMind (NAV-09).
+    private readonly WatchCoordinator _watches;
+
+    // Whether Dispose ran. UI thread only.
+    private bool _disposed;
+
+    // Whether an UpdateVisible is posted already, so a burst of row changes costs one. UI thread only.
+    private bool _visiblePending;
+
+    // The keys whose reload after a change is running; true when one more is wanted. UI thread only.
+    private readonly Dictionary<RegistryPath, bool> _changes = [];
 
     /// <summary>Creates a tab that shows This PC: the root keys, and no key yet.</summary>
     /// <param name="services">What the tab reads the registry, settings and journal through.</param>
@@ -60,7 +76,11 @@ public sealed class KeyTabViewModel : ObservableObject
         {
             DisplayFormat = settings.UseAbbreviations ? PathFormat.Abbreviated : PathFormat.Full,
         };
+        Details = new KeyDetailsViewModel(services.Source, services.Dispatcher, services.Localize);
+        _watches = new WatchCoordinator(services.Source, services.Dispatcher);
         _title = services.Localize("Tab_ThisPC");
+        _watches.KeyChanged += OnKeyChanged;
+        _tree.Rows.CollectionChanged += OnRowsChanged;
     }
 
     /// <summary>The key tree, in <see cref="Bitness"/>'s view. A change of view replaces it.</summary>
@@ -75,6 +95,9 @@ public sealed class KeyTabViewModel : ObservableObject
 
     /// <summary>The address bar.</summary>
     public AddressBarViewModel Address { get; }
+
+    /// <summary>The details of <see cref="CurrentKey"/> (VIEW-04), loaded with each key.</summary>
+    public KeyDetailsViewModel Details { get; }
 
     /// <summary>The keys this tab went to, for Back and Forward.</summary>
     public NavigationHistory History { get; } = new();
@@ -167,6 +190,14 @@ public sealed class KeyTabViewModel : ObservableObject
             {
                 await OnUiAsync(() => navigation == _navigation && SelectValue(valueName)).ConfigureAwait(false);
             }
+
+            var details = await OnUiAsync(
+                () => navigation == _navigation ? Details.LoadAsync(_currentKey!, Bitness, Values.Entries, token) : null)
+                .ConfigureAwait(false);
+            if (details is not null)
+            {
+                await details.ConfigureAwait(false);
+            }
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
@@ -250,8 +281,12 @@ public sealed class KeyTabViewModel : ObservableObject
         _navigationCancellation = null;
         _pending = null;
 
+        // A new tree has no badges, and the old view's watches go at once.
+        _tree.Rows.CollectionChanged -= OnRowsChanged;
         Tree = NewTree(bitness);
+        _tree.Rows.CollectionChanged += OnRowsChanged;
         Bitness = bitness;
+        UpdateVisible();
         return again is null ? Task.CompletedTask : NavigateAsync(again.Path, again.ValueName, addToHistory: false);
     }
 
@@ -276,6 +311,7 @@ public sealed class KeyTabViewModel : ObservableObject
 
         if (row is not null)
         {
+            row.ChangedExternally = false;
             await tree.RefreshAsync(row).ConfigureAwait(false);
         }
 
@@ -292,6 +328,42 @@ public sealed class KeyTabViewModel : ObservableObject
         {
             await OnUiAsync(() => navigation == _navigation && SelectValue(valueName)).ConfigureAwait(false);
         }
+
+        var details = await OnUiAsync(() => navigation == _navigation ? Details.LoadAsync(key, bitness, Values.Entries) : null)
+            .ConfigureAwait(false);
+        if (details is not null)
+        {
+            await details.ConfigureAwait(false);
+        }
+
+        await OnUiAsync(() =>
+        {
+            if (navigation == _navigation)
+            {
+                UpdateVisible();
+            }
+
+            return true;
+        }).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Stops watching the keys the tab shows and ends the navigation in progress; a change that
+    /// arrives later does nothing. Task 16 calls it when a tab closes. Call it on the UI thread; a
+    /// second call does nothing.
+    /// </summary>
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        _watches.KeyChanged -= OnKeyChanged;
+        _tree.Rows.CollectionChanged -= OnRowsChanged;
+        _watches.Dispose();
+        CancelQuietly(_navigationCancellation);
     }
 
     /// <summary>
@@ -365,8 +437,158 @@ public sealed class KeyTabViewModel : ObservableObject
             ShowMissing(requested, reached);
         }
 
+        // Selecting a key again means its change has been seen.
+        row.ChangedExternally = false;
+        UpdateVisible();
         return Values.LoadAsync(reached, Bitness, row.LastWriteTime);
     }
+
+    // UI thread. Watches the current key and the expanded rows, nearest the selected row first.
+    private void UpdateVisible()
+    {
+        _visiblePending = false;
+        if (_disposed)
+        {
+            return;
+        }
+
+        var keys = new List<RegistryPath>();
+        if (_currentKey is { } current)
+        {
+            keys.Add(current);
+        }
+
+        var rows = Tree.Rows;
+        var origin = Tree.Selected is { } selected ? rows.IndexOf(selected) : 0;
+        keys.AddRange(rows
+            .Select((row, index) => (row, index))
+            .Where(item => item.row.IsExpanded && item.row.Path != _currentKey)
+            .OrderBy(item => Math.Abs(item.index - origin))
+            .ThenBy(item => item.index)
+            .Select(item => item.row.Path));
+        _watches.SetVisible(keys, _bitness);
+    }
+
+    // UI thread. Recomputes the watched keys once for a burst of row changes.
+    private void OnRowsChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        if (!_visiblePending && !_disposed)
+        {
+            _visiblePending = true;
+            _services.Dispatcher.Post(UpdateVisible);
+        }
+    }
+
+    // UI thread: the coordinator raises KeyChanged there.
+    private void OnKeyChanged(RegistryPath key)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        if (Tree.Rows.FirstOrDefault(row => row.Path == key) is { } shown)
+        {
+            shown.ChangedExternally = true;
+        }
+
+        if (_changes.ContainsKey(key))
+        {
+            _changes[key] = true;
+            return;
+        }
+
+        _changes[key] = false;
+        Observe(RefreshChangedAsync(key));
+    }
+
+    private async Task RefreshChangedAsync(RegistryPath key)
+    {
+        do
+        {
+            await RefreshOnceAsync(key).ConfigureAwait(false);
+        }
+        while (await OnUiAsync(() => TakeAgain(key)).ConfigureAwait(false));
+    }
+
+    // UI thread. Whether a change arrived while the key reloaded; forgets the key when none did.
+    private bool TakeAgain(RegistryPath key)
+    {
+        if (!_disposed && _changes.TryGetValue(key, out var again) && again)
+        {
+            _changes[key] = false;
+            return true;
+        }
+
+        _changes.Remove(key);
+        return false;
+    }
+
+    // Any thread. Reads a changed key again in place: its tree row and, for the current key, its
+    // values and details. No audit record, notice, history, address or focus change (NAV-09).
+    private async Task RefreshOnceAsync(RegistryPath key)
+    {
+        var start = await OnUiAsync(() =>
+        {
+            if (_disposed)
+            {
+                return null;
+            }
+
+            var tree = _tree;
+            var row = tree.Rows.FirstOrDefault(r => r.Path == key);
+            return new Reload(_navigation, _bitness, key == _currentKey, row, row is null ? Task.CompletedTask : tree.RefreshAsync(row));
+        }).ConfigureAwait(false);
+        if (start is null)
+        {
+            return;
+        }
+
+        await start.TreeRefresh.ConfigureAwait(false);
+        if (start.IsCurrent)
+        {
+            // The row's last write time is read here, after the tree refresh.
+            var values = await OnUiAsync(
+                () => !_disposed && start.Navigation == _navigation
+                    ? Values.ReloadAsync(key, start.Bitness, start.Row?.LastWriteTime)
+                    : null).ConfigureAwait(false);
+            if (values is not null)
+            {
+                await values.ConfigureAwait(false);
+            }
+
+            var details = await OnUiAsync(
+                () => !_disposed && start.Navigation == _navigation
+                    ? Details.LoadAsync(key, start.Bitness, Values.Entries)
+                    : null).ConfigureAwait(false);
+            if (details is not null)
+            {
+                await details.ConfigureAwait(false);
+            }
+        }
+
+        // It also adds back a key the coordinator dropped after a failed reopen (R153).
+        await OnUiAsync(() =>
+        {
+            UpdateVisible();
+            return true;
+        }).ConfigureAwait(false);
+    }
+
+    // Starts work the tab doesn't await and hands any fault to the UI thread, where a test's
+    // DrainAsync rethrows it and the app's unhandled-exception handler sees it (Task 17). Not async
+    // void: its throw after a test's dispatcher is disposed would end the test host.
+    private void Observe(Task task) =>
+        _ = task.ContinueWith(
+            static (faulted, state) =>
+            {
+                var failure = ExceptionDispatchInfo.Capture(faulted.Exception!.InnerExceptions[0]);
+                ((IUiDispatcher)state!).Post(failure.Throw);
+            },
+            _services.Dispatcher,
+            CancellationToken.None,
+            TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
+            TaskScheduler.Default);
 
     // UI thread. The Warning notice for a key that is missing or can't be opened, offering the
     // nearest one that can.
@@ -437,4 +659,8 @@ public sealed class KeyTabViewModel : ObservableObject
 
     // A key to show, and the value to select there.
     private sealed record Target(RegistryPath Path, string? ValueName);
+
+    // What a reload after a change captured on the UI thread: the newest navigation then, the view,
+    // whether the key was the current one, its row, and the row's refresh, started.
+    private sealed record Reload(int Navigation, RegistryBitness Bitness, bool IsCurrent, TreeRowViewModel? Row, Task TreeRefresh);
 }

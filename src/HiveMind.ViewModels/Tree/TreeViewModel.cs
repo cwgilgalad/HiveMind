@@ -12,7 +12,8 @@ namespace HiveMind.ViewModels.Tree;
 /// blocks the UI thread (R72). Only rows the view shows are queried for flags and badges.
 /// </summary>
 /// <remarks>
-/// Call every member on the UI thread. The source is only ever called on the thread pool, and every
+/// Call every member on the UI thread, except <see cref="RevealAsync"/>, which any thread may call.
+/// The source is only ever called on the thread pool, and every
 /// change to <see cref="Rows"/> and to a row is posted to the UI thread through
 /// <see cref="IUiDispatcher"/> (R72). SAM and SECURITY are never listed or queried (SEC-06).
 /// </remarks>
@@ -106,7 +107,8 @@ public sealed class TreeViewModel : ObservableObject
 
     /// <summary>
     /// Expands the path's ancestors and selects its row. If part of the path is missing or can't be
-    /// read, the nearest row that exists is selected instead.
+    /// read, the nearest row that exists is selected instead. Any thread may call it: the tab calls
+    /// it after the audit record, off the UI thread.
     /// </summary>
     /// <param name="path">The key to show.</param>
     /// <param name="cancellationToken">Stops the search.</param>

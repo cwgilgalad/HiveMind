@@ -13,6 +13,7 @@ internal sealed class ScriptedValuesSource(IRegistrySource inner) : IRegistrySou
 {
     private readonly ConcurrentDictionary<RegistryPath, IReadOnlyList<ValueEntry>> _values = new();
     private readonly ConcurrentDictionary<RegistryPath, Gate> _gates = new();
+    private readonly ConcurrentDictionary<RegistryPath, int> _reads = new();
 
     public string DisplayName => inner.DisplayName;
 
@@ -34,6 +35,12 @@ internal sealed class ScriptedValuesSource(IRegistrySource inner) : IRegistrySou
         return gate;
     }
 
+    /// <summary>
+    /// How many <see cref="ReadValues"/> calls asked for exactly this key, counted as each call
+    /// starts, before any gate.
+    /// </summary>
+    public int Reads(RegistryPath path) => _reads.TryGetValue(path, out var reads) ? reads : 0;
+
     public KeyDetails QueryKey(RegistryPath path, RegistryBitness bitness) => inner.QueryKey(path, bitness);
 
     public IEnumerable<KeyEntry> EnumerateSubKeys(
@@ -43,6 +50,7 @@ internal sealed class ScriptedValuesSource(IRegistrySource inner) : IRegistrySou
     public IReadOnlyList<ValueEntry> ReadValues(
         RegistryPath path, RegistryBitness bitness, CancellationToken cancellationToken = default)
     {
+        _reads.AddOrUpdate(path, 1, static (_, reads) => reads + 1);
         if (_gates.TryRemove(path, out var gate))
         {
             gate.Pass();

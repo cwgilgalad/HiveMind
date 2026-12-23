@@ -45,6 +45,7 @@ public sealed class FakeRegistrySource : IRegistrySource
     private readonly SortedDictionary<RegistryPath, FakeKey> _keys = new(PathComparer.Instance);
     private readonly List<Call> _calls = [];
     private readonly List<Subscription> _watches = [];
+    private readonly List<(RegistryPath Path, TaskCompletionSource Opened)> _watchWaiters = [];
     private readonly Dictionary<RegistryPath, KeySecuritySummary> _security = [];
     private TimeSpan _enumerateDelayPerKey;
 
@@ -230,6 +231,26 @@ public sealed class FakeRegistrySource : IRegistrySource
     }
 
     /// <summary>
+    /// Completes at once when a live <see cref="Watch"/> is on exactly this path, otherwise when one
+    /// opens there.
+    /// </summary>
+    public Task WhenWatchedAsync(RegistryPath path)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        lock (_gate)
+        {
+            if (_watches.Any(w => w.Path == path))
+            {
+                return Task.CompletedTask;
+            }
+
+            var opened = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            _watchWaiters.Add((path, opened));
+            return opened.Task;
+        }
+    }
+
+    /// <summary>
     /// Calls, on this thread, every callback that a live <see cref="Watch"/> registered for exactly
     /// this path.
     /// </summary>
@@ -357,13 +378,23 @@ public sealed class FakeRegistrySource : IRegistrySource
     {
         ArgumentNullException.ThrowIfNull(path);
         ArgumentNullException.ThrowIfNull(changed);
+        Subscription subscription;
+        TaskCompletionSource[] waiters;
         lock (_gate)
         {
             Open(path);
-            var subscription = new Subscription(this, path, changed);
+            subscription = new Subscription(this, path, changed);
             _watches.Add(subscription);
-            return subscription;
+            waiters = [.. _watchWaiters.Where(w => w.Path == path).Select(w => w.Opened)];
+            _watchWaiters.RemoveAll(w => w.Path == path);
         }
+
+        foreach (var waiter in waiters)
+        {
+            waiter.TrySetResult();
+        }
+
+        return subscription;
     }
 
     // The open happens at the first MoveNext: that is where the call is recorded and the key list is
