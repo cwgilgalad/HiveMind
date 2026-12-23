@@ -159,7 +159,25 @@ public static class PathParser
             return ParseRooted(text[RegeditPrefix.Length..], PathSyntax.RegeditAddress);
         }
 
-        return ParseRooted(text, prefixSyntax: null);
+        return ParseRooted(text, prefixSyntax: null) ?? ParseTranslatedRegeditAddress(text);
+    }
+
+    // Regedit's address bar calls its root "Computer" only in English: other languages put their own
+    // word there ("Ordinateur"), as older Windows did ("My Computer"), and regedit's favorites keep
+    // that text. So one leading name, never a drive such as C:, before a full root name is read as
+    // regedit's root.
+    private static PathParseResult? ParseTranslatedRegeditAddress(string text)
+    {
+        var separator = text.IndexOf('\\', StringComparison.Ordinal);
+        if (separator <= 0 || text.AsSpan(0, separator).Contains(':'))
+        {
+            return null;
+        }
+
+        var rest = text[(separator + 1)..].TrimStart('\\');
+        return rest.StartsWith("HKEY_", StringComparison.OrdinalIgnoreCase)
+            ? ParseRooted(rest, PathSyntax.RegeditAddress)
+            : null;
     }
 
     // A root name and the key names below it. A drive (HKLM:) stands only on its own, never after a

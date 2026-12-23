@@ -127,6 +127,23 @@ public sealed class FavoritesViewModelTests
     }
 
     [Fact]
+    public async Task RegeditImport_RootNamedInAnotherLanguage_IsRead()
+    {
+        // Regedit keeps its address bar's text, and the root's name is translated: French Windows
+        // writes "Ordinateur\...", and older Windows wrote "My Computer\...".
+        using var t = new TestServices();
+        t.Fake.SetValue(_regeditKey, "Services", RegValueType.Sz, Utf16(@"Ordinateur\HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services"));
+        t.Fake.SetValue(_regeditKey, "Run", RegValueType.Sz, Utf16(@"My Computer\HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run"));
+        var favorites = await NewAsync(t);
+
+        await t.AwaitOnUiAsync(() => favorites.ImportRegeditAsync(t.Fake));
+
+        Assert.Equal(
+            [@"HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services", @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run"],
+            (await ItemsAsync(t, favorites)).Select(f => f.Path));
+    }
+
+    [Fact]
     public async Task RegeditImport_NoFavoritesKey_SaysNoneFound()
     {
         using var t = new TestServices();

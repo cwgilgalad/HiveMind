@@ -9,7 +9,10 @@ public enum PathSyntax
     /// <summary>A full root name, such as <c>HKEY_LOCAL_MACHINE\SOFTWARE</c>.</summary>
     Full,
 
-    /// <summary>regedit's address bar, such as <c>Computer\HKEY_LOCAL_MACHINE\SOFTWARE</c>.</summary>
+    /// <summary>
+    /// regedit's address bar, such as <c>Computer\HKEY_LOCAL_MACHINE\SOFTWARE</c>, with the root's name
+    /// in any language (<c>Ordinateur\HKEY_LOCAL_MACHINE\SOFTWARE</c>).
+    /// </summary>
     RegeditAddress,
 
     /// <summary>A PowerShell drive, such as <c>HKLM:\SOFTWARE</c>.</summary>
