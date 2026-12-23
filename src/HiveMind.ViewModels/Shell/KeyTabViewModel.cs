@@ -315,8 +315,9 @@ public sealed class KeyTabViewModel : ObservableObject, IDisposable
             await tree.RefreshAsync(row).ConfigureAwait(false);
         }
 
-        // A navigation that started meanwhile owns the value list now.
-        var load = await OnUiAsync(() => navigation == _navigation ? Values.LoadAsync(key, bitness, row?.LastWriteTime) : null)
+        // A navigation that started meanwhile, or one already under way that has shown another key,
+        // owns the value list now.
+        var load = await OnUiAsync(() => StillShows(navigation, key) ? Values.LoadAsync(key, bitness, row?.LastWriteTime) : null)
             .ConfigureAwait(false);
         if (load is null)
         {
@@ -326,10 +327,10 @@ public sealed class KeyTabViewModel : ObservableObject, IDisposable
         await load.ConfigureAwait(false);
         if (valueName is not null)
         {
-            await OnUiAsync(() => navigation == _navigation && SelectValue(valueName)).ConfigureAwait(false);
+            await OnUiAsync(() => StillShows(navigation, key) && SelectValue(valueName)).ConfigureAwait(false);
         }
 
-        var details = await OnUiAsync(() => navigation == _navigation ? Details.LoadAsync(key, bitness, Values.Entries) : null)
+        var details = await OnUiAsync(() => StillShows(navigation, key) ? Details.LoadAsync(key, bitness, Values.Entries) : null)
             .ConfigureAwait(false);
         if (details is not null)
         {
@@ -549,7 +550,7 @@ public sealed class KeyTabViewModel : ObservableObject, IDisposable
         {
             // The row's last write time is read here, after the tree refresh.
             var values = await OnUiAsync(
-                () => !_disposed && start.Navigation == _navigation
+                () => StillShows(start.Navigation, key)
                     ? Values.ReloadAsync(key, start.Bitness, start.Row?.LastWriteTime)
                     : null).ConfigureAwait(false);
             if (values is not null)
@@ -558,7 +559,7 @@ public sealed class KeyTabViewModel : ObservableObject, IDisposable
             }
 
             var details = await OnUiAsync(
-                () => !_disposed && start.Navigation == _navigation
+                () => StillShows(start.Navigation, key)
                     ? Details.LoadAsync(key, start.Bitness, Values.Entries)
                     : null).ConfigureAwait(false);
             if (details is not null)
@@ -574,6 +575,12 @@ public sealed class KeyTabViewModel : ObservableObject, IDisposable
             return true;
         }).ConfigureAwait(false);
     }
+
+    // UI thread. Whether work begun for a key may still show it: the tab isn't disposed, no
+    // navigation began since, and the key is still the current one. A navigation already under way
+    // when the work began has the same number until it shows its key, so the key is compared too.
+    private bool StillShows(int navigation, RegistryPath key) =>
+        !_disposed && navigation == _navigation && key == _currentKey;
 
     // Starts work the tab doesn't await and hands any fault to the UI thread, where a test's
     // DrainAsync rethrows it and the app's unhandled-exception handler sees it (Task 17). Not async

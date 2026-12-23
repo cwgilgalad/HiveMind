@@ -474,6 +474,85 @@ public sealed class KeyTabViewModelTests
     }
 
     [Fact]
+    public async Task Refresh_WhileANavigationRuns_LeavesTheNewKeysValuesAndDetails()
+    {
+        var fake = new FakeRegistrySource();
+        AddContoso(fake);
+        var fabrikam = _software.Child("Fabrikam");
+        var sub = fabrikam.Child("Sub");
+        fake.SetValue(sub, "Only", RegValueType.DWord, [1, 0, 0, 0]);
+        var source = new ScriptedValuesSource(fake);
+        using var t = new TestServices(fake, source);
+        using var tab = t.NewTab();
+        await t.AwaitOnUiAsync(() => tab.NavigateAsync(_contoso));
+        await t.Ui.DrainAsync();
+
+        // A navigation to Sub is held while the tree lists Fabrikam, before it shows Sub.
+        var reveal = source.HoldSubKeys(fabrikam);
+        var navigation = t.AwaitOnUiAsync(() => tab.NavigateAsync(sub));
+        await reveal.Entered.WaitAsync(_timeout, Token);
+
+        // F5 meanwhile still finds Contoso current; its tree refresh is held.
+        var query = source.HoldQuery(_contoso);
+        var refresh = t.AwaitOnUiAsync(() => tab.RefreshAsync());
+        await query.Entered.WaitAsync(_timeout, Token);
+
+        // The navigation ends first. The refresh then resumes, and leaves Sub's values and details.
+        reveal.Open();
+        await navigation;
+        query.Open();
+        await refresh;
+        await t.Ui.DrainAsync();
+
+        Assert.Equal(sub, await t.RunOnUiAsync(() => tab.CurrentKey));
+        Assert.Equal("Only", Assert.Single(await t.RunOnUiAsync(() => tab.Values.Entries)).Name);
+        Assert.Equal(sub, await t.RunOnUiAsync(() => tab.Details.Details?.Path));
+    }
+
+    [Fact]
+    public async Task KeyChanged_WhileANavigationRuns_LeavesTheNewKeysValuesAndDetails()
+    {
+        var fake = new FakeRegistrySource();
+        AddContoso(fake);
+        var fabrikam = _software.Child("Fabrikam");
+        var sub = fabrikam.Child("Sub");
+        fake.SetValue(sub, "Only", RegValueType.DWord, [1, 0, 0, 0]);
+        var source = new ScriptedValuesSource(fake);
+        using var t = new TestServices(fake, source);
+        using var tab = t.NewTab();
+        await t.AwaitOnUiAsync(() => tab.NavigateAsync(_contoso));
+        await t.Fake.WhenWatchedAsync(_contoso).WaitAsync(_timeout, Token);
+        await t.Ui.DrainAsync();
+
+        // A navigation to Sub is held while the tree lists Fabrikam, before it shows Sub.
+        var reveal = source.HoldSubKeys(fabrikam);
+        var navigation = t.AwaitOnUiAsync(() => tab.NavigateAsync(sub));
+        await reveal.Entered.WaitAsync(_timeout, Token);
+
+        // Contoso changes meanwhile, while it is still current; the reload's tree refresh is held.
+        // A second change asks for one more reload after this one.
+        var query = source.HoldQuery(_contoso);
+        t.Fake.RaiseChanged(_contoso);
+        await query.Entered.WaitAsync(_timeout, Token);
+        t.Fake.RaiseChanged(_contoso);
+        await t.Ui.DrainAsync();
+
+        // The navigation ends first. The reload then resumes. Contoso's next query comes after the
+        // reload's own steps: from the second reload's tree refresh, or from a details load.
+        var next = source.HoldQuery(_contoso);
+        reveal.Open();
+        await navigation;
+        query.Open();
+        await next.Entered.WaitAsync(_timeout, Token);
+
+        Assert.Equal(sub, await t.RunOnUiAsync(() => tab.CurrentKey));
+        Assert.Equal("Only", Assert.Single(await t.RunOnUiAsync(() => tab.Values.Entries)).Name);
+        Assert.Equal(sub, await t.RunOnUiAsync(() => tab.Details.Details?.Path));
+        next.Open();
+        await t.Ui.DrainAsync();
+    }
+
+    [Fact]
     public async Task Dispose_StopsWatching_AndALateChangeDoesNothing()
     {
         var fake = new FakeRegistrySource();

@@ -5,14 +5,17 @@ namespace HiveMind.ViewModels.Tests;
 
 /// <summary>
 /// Passes every call to another source, with two things a test can set up: a fixed list of values
-/// that <see cref="ReadValues"/> returns for a key, and a gate that holds a key's next
-/// <see cref="ReadValues"/> until the test opens it. The gate ignores cancellation, so a load the
-/// list has given up on still gets its values, late.
+/// that <see cref="ReadValues"/> returns for a key, and gates that hold a key's next
+/// <see cref="ReadValues"/>, <see cref="QueryKey"/> or <see cref="EnumerateSubKeys"/> until the
+/// test opens them. A gate ignores cancellation, so a load that has been given up on still gets
+/// its answer, late.
 /// </summary>
 internal sealed class ScriptedValuesSource(IRegistrySource inner) : IRegistrySource
 {
     private readonly ConcurrentDictionary<RegistryPath, IReadOnlyList<ValueEntry>> _values = new();
     private readonly ConcurrentDictionary<RegistryPath, Gate> _gates = new();
+    private readonly ConcurrentDictionary<RegistryPath, Gate> _queryGates = new();
+    private readonly ConcurrentDictionary<RegistryPath, Gate> _subKeyGates = new();
     private readonly ConcurrentDictionary<RegistryPath, int> _reads = new();
 
     public string DisplayName => inner.DisplayName;
@@ -35,17 +38,48 @@ internal sealed class ScriptedValuesSource(IRegistrySource inner) : IRegistrySou
         return gate;
     }
 
+    /// <summary>Holds the key's next <see cref="QueryKey"/> until the gate opens.</summary>
+    public Gate HoldQuery(RegistryPath path)
+    {
+        var gate = new Gate();
+        _queryGates[path] = gate;
+        return gate;
+    }
+
+    /// <summary>Holds the key's next <see cref="EnumerateSubKeys"/> until the gate opens.</summary>
+    public Gate HoldSubKeys(RegistryPath path)
+    {
+        var gate = new Gate();
+        _subKeyGates[path] = gate;
+        return gate;
+    }
+
     /// <summary>
     /// How many <see cref="ReadValues"/> calls asked for exactly this key, counted as each call
     /// starts, before any gate.
     /// </summary>
     public int Reads(RegistryPath path) => _reads.TryGetValue(path, out var reads) ? reads : 0;
 
-    public KeyDetails QueryKey(RegistryPath path, RegistryBitness bitness) => inner.QueryKey(path, bitness);
+    public KeyDetails QueryKey(RegistryPath path, RegistryBitness bitness)
+    {
+        if (_queryGates.TryRemove(path, out var gate))
+        {
+            gate.Pass();
+        }
+
+        return inner.QueryKey(path, bitness);
+    }
 
     public IEnumerable<KeyEntry> EnumerateSubKeys(
-        RegistryPath path, RegistryBitness bitness, CancellationToken cancellationToken = default) =>
-        inner.EnumerateSubKeys(path, bitness, cancellationToken);
+        RegistryPath path, RegistryBitness bitness, CancellationToken cancellationToken = default)
+    {
+        if (_subKeyGates.TryRemove(path, out var gate))
+        {
+            gate.Pass();
+        }
+
+        return inner.EnumerateSubKeys(path, bitness, cancellationToken);
+    }
 
     public IReadOnlyList<ValueEntry> ReadValues(
         RegistryPath path, RegistryBitness bitness, CancellationToken cancellationToken = default)
