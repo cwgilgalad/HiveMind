@@ -1956,7 +1956,7 @@ path as), NAV-11 (command palette).
     canExecute, FavoritesViewModel favorites, Func<string, string> localize)` with `string Query`,
     `IReadOnlyList<PaletteItem> Results`, `PaletteItem? Selected`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```csharp
 [Fact] public void CopyPath_Default_UsesTheAbbreviationSetting()
@@ -1983,22 +1983,22 @@ path as), NAV-11 (command palette).
 The NUL-name test, `CopyPath_NulName_EveryFormatDisabled_WithReason`, is Task 16's: that task owns
 `CanExecute` and `DisabledReason` (R127).
 
-- [ ] **Step 2: Run the tests to verify they fail**
+- [x] **Step 2: Run the tests to verify they fail**
 
 Run: `dotnet test tests/HiveMind.ViewModels.Tests -c Release --filter "FullyQualifiedName~CopyPath|FullyQualifiedName~Favorites|FullyQualifiedName~CommandPalette"`
 Expected: build error, `FavoritesViewModel` is not defined.
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 The regedit import only reads, through `IRegistrySource`, and never writes regedit's key. The
 palette shows every `InPalette` command and every favorite, ranked by `FuzzyMatcher`, ties broken
 by label.
 
-- [ ] **Step 4: Run the tests to verify they pass**
+- [x] **Step 4: Run the tests to verify they pass**
 
 Run: the Step 2 command. Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/HiveMind.ViewModels tests/HiveMind.ViewModels.Tests
