@@ -368,14 +368,20 @@ public sealed class KeyTabViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>
-    /// Copies <see cref="CurrentKey"/>'s path in a format, by default the address bar's. Its body
-    /// arrives in Task 14 (CopyPathTests); until then it does nothing.
+    /// Copies <see cref="CurrentKey"/>'s path to the clipboard in a format, by default the address
+    /// bar's (NAV-07). It copies nothing at This PC, or when a name in the path holds a NUL: nothing
+    /// with a NUL goes to the clipboard (R133). A key's path is not value data, so the copy is not
+    /// journaled.
     /// </summary>
     /// <param name="format">The format, or <see langword="null"/> for the address bar's.</param>
     public void CopyPath(PathFormat? format = null)
     {
-        _ = format;
-        _ = _services;
+        if (_currentKey is not { } key || key.Segments.Any(segment => segment.Contains('\0', StringComparison.Ordinal)))
+        {
+            return;
+        }
+
+        _services.Clipboard.SetText(PathFormatter.Format(key, format ?? Address.DisplayFormat, _services.Host.UserSid));
     }
 
     private static void ThrowIfNotAView(RegistryBitness bitness)

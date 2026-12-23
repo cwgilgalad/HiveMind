@@ -649,4 +649,92 @@
     <value>Permissions: all inherited from the parent key</value>
     <comment>The key details pane's permissions line when every permission on the key comes from its parent key.</comment>
   </data>
+  <data name="Favorites_NoticeTitle" xml:space="preserve">
+    <value>Favorites</value>
+    <comment>The title of every notice about favorites: adding, saving, importing and exporting them.</comment>
+  </data>
+  <data name="Favorites_FileType" xml:space="preserve">
+    <value>Favorites file</value>
+    <comment>The file type label in the save and open dialogs when exporting or importing favorites as a .json file.</comment>
+  </data>
+  <data name="Favorites_SaveFailed" xml:space="preserve">
+    <value>Your favorites couldn't be saved.</value>
+    <comment>Error notice when HiveMind could not write its favorites file; the change was not made. The notice's details hold the system's reason.</comment>
+  </data>
+  <data name="Favorites_RegeditReadFailed" xml:space="preserve">
+    <value>Regedit's favorites couldn't be read.</value>
+    <comment>Error notice when importing favorites from regedit (the Windows Registry Editor) failed because its favorites key could not be read. Do not translate regedit.</comment>
+  </data>
+  <data name="Favorites_RegeditNone" xml:space="preserve">
+    <value>Regedit has no favorites to import.</value>
+    <comment>Notice after importing favorites from regedit when regedit has none. Do not translate regedit.</comment>
+  </data>
+  <data name="Favorites_RegeditAlreadyHere" xml:space="preserve">
+    <value>Every favorite in regedit is already in your favorites.</value>
+    <comment>Notice after importing favorites from regedit when every one of them was already a HiveMind favorite. Do not translate regedit.</comment>
+  </data>
+  <data name="Favorites_RegeditNothingImported" xml:space="preserve">
+    <value>No favorites were imported: regedit's entries are already here or aren't registry paths.</value>
+    <comment>Notice after importing favorites from regedit when none was added: each was already a HiveMind favorite or did not hold a registry path. Do not translate regedit.</comment>
+  </data>
+  <data name="Favorites_RegeditImportedOne" xml:space="preserve">
+    <value>Imported 1 favorite from regedit.</value>
+    <comment>Notice after importing exactly one favorite from regedit, with none skipped. Do not translate regedit.</comment>
+  </data>
+  <data name="Favorites_RegeditImported" xml:space="preserve">
+    <value>Imported {0} favorites from regedit.</value>
+    <comment>Notice after importing favorites from regedit, with none skipped. {0} is the number imported, 2 or more. Do not translate regedit.</comment>
+  </data>
+  <data name="Favorites_RegeditImportedOneSkippedOne" xml:space="preserve">
+    <value>Imported 1 favorite from regedit. 1 entry wasn't a registry path.</value>
+    <comment>Notice after importing one favorite from regedit when one other entry was skipped because it did not hold a registry path. Do not translate regedit.</comment>
+  </data>
+  <data name="Favorites_RegeditImportedOneSkipped" xml:space="preserve">
+    <value>Imported 1 favorite from regedit. {0} entries weren't registry paths.</value>
+    <comment>Notice after importing one favorite from regedit when other entries were skipped because they did not hold registry paths. {0} is the number skipped, 2 or more. Do not translate regedit.</comment>
+  </data>
+  <data name="Favorites_RegeditImportedSkippedOne" xml:space="preserve">
+    <value>Imported {0} favorites from regedit. 1 entry wasn't a registry path.</value>
+    <comment>Notice after importing favorites from regedit when one entry was skipped because it did not hold a registry path. {0} is the number imported, 2 or more. Do not translate regedit.</comment>
+  </data>
+  <data name="Favorites_RegeditImportedSkipped" xml:space="preserve">
+    <value>Imported {0} favorites from regedit. {1} entries weren't registry paths.</value>
+    <comment>Notice after importing favorites from regedit when some entries were skipped because they did not hold registry paths. {0} is the number imported and {1} the number skipped, each 2 or more. Do not translate regedit.</comment>
+  </data>
+  <data name="Favorites_ExportFailed" xml:space="preserve">
+    <value>Your favorites couldn't be exported.</value>
+    <comment>Error notice when the favorites file chosen in the save dialog could not be written. The notice's details hold the system's reason.</comment>
+  </data>
+  <data name="Favorites_ExportedOne" xml:space="preserve">
+    <value>Exported 1 favorite.</value>
+    <comment>Notice after exporting exactly one favorite to a file.</comment>
+  </data>
+  <data name="Favorites_Exported" xml:space="preserve">
+    <value>Exported {0} favorites.</value>
+    <comment>Notice after exporting favorites to a file. {0} is the number exported, 0 or 2 or more.</comment>
+  </data>
+  <data name="Favorites_ImportTooBig" xml:space="preserve">
+    <value>That file is too big to be a favorites file.</value>
+    <comment>Warning notice when the file chosen for a favorites import is larger than any favorites file could be, so HiveMind did not read it.</comment>
+  </data>
+  <data name="Favorites_ImportReadFailed" xml:space="preserve">
+    <value>That file couldn't be read.</value>
+    <comment>Error notice when the file chosen for a favorites import could not be opened or read. The notice's details hold the system's reason.</comment>
+  </data>
+  <data name="Favorites_ImportNotFavorites" xml:space="preserve">
+    <value>That file isn't a favorites file HiveMind can read.</value>
+    <comment>Warning notice when the file chosen for a favorites import is not a HiveMind favorites file, or holds something HiveMind does not accept.</comment>
+  </data>
+  <data name="Favorites_ImportedOne" xml:space="preserve">
+    <value>Imported 1 favorite.</value>
+    <comment>Notice after importing exactly one new favorite from a favorites file.</comment>
+  </data>
+  <data name="Favorites_Imported" xml:space="preserve">
+    <value>Imported {0} favorites.</value>
+    <comment>Notice after importing new favorites from a favorites file. {0} is the number imported, 2 or more.</comment>
+  </data>
+  <data name="Favorites_ImportedNone" xml:space="preserve">
+    <value>Every favorite in that file is already in your favorites.</value>
+    <comment>Notice after importing a favorites file when every favorite in it was already a HiveMind favorite.</comment>
+  </data>
 </root>
