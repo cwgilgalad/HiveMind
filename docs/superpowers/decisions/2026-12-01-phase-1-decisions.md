@@ -1082,6 +1082,47 @@ rulings record the answers, in the order the questions were asked.
 - **Cost if wrong:** the dependency changes sit in M1's diff, and Dependabot proposes the group
   again until the part-2 pull request merges.
 
+### R160: Task 14 runs in two parts (after Task 13b)
+
+- **Decision:** Task 14 runs as two tasks, each one agent run with its own brief and commit.
+  - 14a gives `KeyTabViewModel.CopyPath` its body and adds `FavoritesViewModel`, with the
+    regedit import (`RegeditFavoritesImporter`) and the JSON export and import. The view model
+    takes a dispatcher and `localize` besides the plan's four services (R72, R122). `Add`
+    returns null when the save fails, and `Items` changes only after a save succeeds.
+  - An import merges by full path, drops a hotkey another favorite already has and gives a
+    taken id a new one. `ImportJsonAsync` refuses a file over 4 MiB before reading it (R142).
+    The export is journaled as data movement with its scope, count, format and destination; an
+    import that adds a favorite is journaled as configuration.
+  - `CopyPath` copies nothing at This PC or when a name in the path holds a NUL (R133; Task 16
+    disables the command and gives the reason). It writes no journal record: a key's path is
+    not value data.
+  - 14b adds `FuzzyMatcher` and the palette. The matcher ranks in three tiers: prefix, word
+    start, then letters in order. The palette lists every palette command and every favorite,
+    by score, then label, then commands before favorites. A disabled command stays in the list,
+    shown disabled, and the selection skips it. The palette gains `Refresh()`: the shell keeps
+    one palette for the window and calls it each time the palette opens.
+- **Why:** seven of the first thirteen tasks had a run stop at the usage limit (Tasks 2, 5, 7,
+  9, 10, 12 and 13), and splitting Task 13 kept each half inside one run (R152). The palette
+  lists 14a's favorites, so 14a goes first. Setting `Query` to the value it already holds
+  raises nothing, so without `Refresh` the palette would keep stale command states and
+  favorites between openings.
+- **Cost if wrong:** one extra run and commit. Within the letters-in-order tier, the palette
+  orders matches by label only, until a later milestone wants a finer score.
+
+### R161: A refresh shows its key only while the key is still current (Task 13b)
+
+- **Decision:** F5 and the reload after an outside change check, before each later step, that
+  the tab isn't disposed, that no navigation started since they began, and that their key is
+  still the current one. Before, they checked only the navigation number.
+- **Why:** a navigation takes its number when it starts, but it changes the current key only
+  when the tree reaches the key. A refresh that began while a navigation to another key was
+  under way still passed the number check after that navigation showed its key. F5 could then
+  fill the value list with the old key's values under the new key, and either refresh could
+  load the old key's details over the new key's. The controller's inspection of Task 13b found
+  it. Two tests hold a navigation while the tree lists the new key's parent, and reproduce it.
+- **Cost if wrong:** none known. A step the check stops was for a key the tab no longer shows,
+  and the navigation that moved on reads its own key fresh.
+
 ## Planning questions
 
 The M1 plan asked the owner five questions: encrypted exports, the portable layout, the menu bar,
@@ -1178,3 +1219,6 @@ R115). The owner chose how M1 is executed on 2026-12-02 (R116).
 - 2026-12-23: four of December's NuGet patch updates (R159); the WinUI update waits for the
   owner.
 - Before Task 13b: R158.
+- Task 13b, the tab's key details and change watching: done, CI green. The controller's
+  inspection found a refresh that could show a key the tab had left, and fixed it (R161).
+- Before Task 14: R160.
