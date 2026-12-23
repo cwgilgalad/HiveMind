@@ -924,6 +924,164 @@ rulings record the answers, in the order the questions were asked.
 - **Cost if wrong:** one more `QueryKey` per key in a `.reg` export, and one more kernel call
   in each `QueryKey`.
 
+### R152: Task 13 runs in two parts (Task 13)
+
+- **Decision:** Task 13 runs as two tasks, each with its own commit.
+  - 13a adds `KeyDetailsViewModel` and `WatchCoordinator` and their tests, in new files only.
+  - 13b wires both into the tab: the details load, change watching, the `ChangedExternally`
+    badge, `KeyTabViewModel : IDisposable`, the `RevealAsync` doc fix and the tab's tests.
+  - The task runner gains a context discipline. After a reset, the implementer reads its state
+    file first; it reads code a member at a time, never a whole source file; it has failing
+    tests within 15 tool calls; and it writes its report as it goes.
+  - Implementers run at high effort from 13a on, not at the session's maximum. The brief
+    carries the design, and the controller inspects every task.
+- **Why:** the first run of Task 13 stopped at the usage limit having written nothing. Most of
+  its reads were whole files, read again and again, and one task's context could not hold the
+  tab, the tree, the value list and two new classes at once.
+- **Cost if wrong:** one extra dispatch and one extra commit, and some depth on a hard bug.
+
+### R153: What Task 13a settled beyond the plan (Task 13a)
+
+- **Decision:**
+  - After each change it handles, `WatchCoordinator` replaces the key's watch: it opens a new
+    watch, then disposes the old one, so the key is never unwatched in between. A key that
+    can't be opened again leaves the watched set, and the tab adds it back the next time it
+    sets the visible keys.
+  - `WatchCoordinator.WhenOpenedAsync` joins the plan's interface. The opens run on the thread
+    pool (R72), and tests need to wait for them; the app never awaits it.
+  - The details pane takes 23 `Details_*` strings where the plan named six, among them a
+    `Wow64Text` for each view, the order of the key's flags and the security texts.
+  - The coordinator's change callback catches every exception, with a comment saying why.
+    `LiveWatch` calls it on a pool thread with nothing around it (R134), so it is the only
+    guard on that path, and it is the one swallowing catch-all the controller's inspection
+    checklist allows.
+  - Accepted: a cancelled load that is also the newest leaves the pane as it was. A source that
+    breaks its own contract can leave a stale slot in the watched set until the next
+    `SetVisible`.
+- **Why:** a Group Policy refresh deletes and re-creates keys, which leaves a watch silent on a
+  dead handle; a watch opened after each change follows the live key. Wording an implementer
+  invents costs a review round, so the controller fixed every string in the task's brief.
+- **Cost if wrong:** one key open per coalesced change, one public member, and wording the owner
+  may prefer otherwise.
+
+### R154: Navigation and search audits are best-effort (Task 17)
+
+- **Decision:** the audit record of a navigation or a search never holds it up or fails it.
+  - The tab doesn't await `Audit.Record` before it reveals the key. The record is written off
+    the UI thread, and a failure is caught and shown in one notice per session.
+  - `UserJournal.Record` checks whether it was disposed after its Verbose check, not before.
+  - A registry write still needs its journal record (spec: "100% of writes are staged,
+    journaled and revertible"); this ruling covers reads only.
+  - Task 17 owns all of it, the tab's part included, since Task 17 opens the journal.
+- **Why:** the critical review the owner asked for after Task 12 found that `NavigateAsync`
+  awaits `Audit.Record` before `RevealAsync` and catches only cancellation. With Verbose on,
+  every click waits for a flush to disk, and an `IOException` cancels the navigation. A closed
+  journal throws before the Verbose check, so it would fail every navigation, Verbose or not.
+- **Cost if wrong:** a Verbose record of a navigation can be lost on a disk fault.
+
+### R155: The portable data folder is locked down (F-PORTACL, after Task 15)
+
+- **Decision:** in portable mode, HiveMind secures the per-user data folder beside the app
+  before it trusts it.
+  - It sets a protected DACL on the folder: the user, SYSTEM and Administrators, nothing
+    inherited.
+  - It refuses a folder that is a reparse point, that another account owns, or that anyone but
+    those three can write to, and falls back to the user's LocalAppData with the existing
+    fallback notice.
+  - On a volume that keeps no permissions (FAT or exFAT, as on many USB sticks), the data stays
+    beside the app, since that is the point of a portable copy, and a one-time notice says the
+    drive can't protect HiveMind's files. Reparse points are refused on every volume.
+  - The threat model gains a row for it. A fix task right after Task 15 does the work, since
+    Task 15 brings the file-system checks it reuses.
+- **Why:** the critical review after Task 12 found that portable mode, the ZIP's default,
+  creates `HiveMind-data\<SID>` beside the app with inherited permissions and only checks that
+  it can write there. Unzipped under a folder at a drive's root, such as `C:\Tools`, the folder
+  inherits Authenticated Users: Modify, so another local account could replace the settings or
+  the favorites, or plant a junction.
+- **Cost if wrong:** one small fix task.
+
+### R156: Smaller rulings from the critical review after Task 12 (Tasks 17 and 21)
+
+- **Decision:**
+  - `KeySecurityReader.AccountName` gets a per-session cache from SID to name, with failures
+    cached too (Task 21). Translating a domain SID can take seconds when the network is slow,
+    and the details pane asks on every load; it already runs off the UI thread (R72).
+  - Export progress reaches the UI through `OperationRunner`'s coalescing `DispatcherProgress`,
+    never a plain `Progress<T>`, which would post to the dispatcher once per key (Task 17).
+  - `ExpandAllLimit` is clamped at 100,000, and `TreeViewModel`'s `Rows.IndexOf` scans give way
+    to an index before any limit above the 10,000 default is offered (Task 21). The scans run
+    once per batch, so their cost grows with the square of the row count.
+  - The whole-branch review at M1's end diffs from where M1 was cut, not from `main`, which
+    already holds Tasks 1 to 6 (R144).
+  - The controller inspects each task against a written checklist. The analyzers don't enforce
+    CA1031 at this project's analysis level, so catch-all handlers are checked by eye.
+- **Why:** the review found each of these; each is small, and each has a task that already
+  owns its code.
+- **Cost if wrong:** a slow details pane for domain-joined users until Task 21.
+
+### R157: A symbolic link's target is capped and shown safely (F-LINKCAP, Task 21)
+
+- **Decision:** `LiveSource.ReadLinkTarget` reads at most 65,534 bytes of a link's
+  `SymbolicLinkValue`, the most a `UNICODE_STRING` can hold, and returns null past that, so the
+  details pane shows only "Symbolic link" (`Details_Flag_SymbolicLinkUnnamed`). The pane shows
+  the target through `RegistryNames.ForDisplay`. An Interop test on a link fixture and a
+  view-model test prove both. Task 17 trims each line of the pane to its width, with the full
+  text in the tooltip.
+- **Why:** found at Task 13a's inspection. The read has no cap and the pane shows the target
+  raw, so a link with a huge target, or one full of control characters, would reach the pane
+  as it is.
+- **Cost if wrong:** a link with a giant target shows only "Symbolic link".
+
+### R158: How the tab wires details and change watching (Task 13b)
+
+- **Decision:**
+  - The details pane loads after the values: on a navigation, on F5 and after a change.
+  - The tab watches its current key first, then the expanded rows nearest the selection, up to
+    the coordinator's 64. It sets the visible keys again after a navigation or F5, once for each
+    burst of changes to the tree's rows, after each change it handles, and when the view
+    switches between 64-bit and 32-bit.
+  - A change to the current key refreshes its tree row, its values and its details in place.
+    The value list keeps its rows until the new ones arrive (`ValueListViewModel.ReloadAsync`),
+    then selects the same value by name. The reload moves no focus, writes no audit record,
+    shows no notice and leaves the history and the address as they were.
+  - A change to another watched key refreshes that key's row in the tree.
+  - Either change sets the row's `ChangedExternally` badge. F5 clears the current key's badge,
+    selecting a key again clears its badge, and a new tree for the other view starts with none.
+  - A key reloads one change at a time: a change that arrives during a reload queues one more
+    reload, and any further changes fold into it.
+  - The tab starts these reloads without awaiting them, and never through `async void`. A
+    reload that faults posts its exception to the dispatcher, where a test sees it when it
+    drains the dispatcher and the app's unhandled-exception handler sees it (Task 17).
+  - When the current key is deleted, its row leaves the tree and the value list shows the
+    problem; the tab stays on the key rather than navigating away.
+  - `KeyTabViewModel` is `IDisposable`: it unhooks its events, disposes the coordinator and
+    cancels a navigation in flight. Task 16 calls it when a tab closes.
+  - `TreeViewModel.RevealAsync` may be called from any thread, and the class's remarks say so.
+- **Why:** spec 7.3 asks that visible keys "refresh in place without stealing focus, and get a
+  "changed externally" badge". Clearing the list first, as a navigation does, would drop the
+  selected row, and the keyboard focus with it, on every change. An `async void` method that
+  throws after a test's dispatcher is disposed falls back to the thread pool and ends the test
+  host.
+- **Cost if wrong:** a reload that faults leaves its key marked as reloading, so the tab won't
+  reload that key again until it closes; only a bug can fault a reload. A deleted current key
+  keeps the tab on a key that isn't there until the user moves on.
+
+### R159: Four of December's NuGet patch updates ride on the M1 branch (after Task 13a)
+
+- **Decision:** the M1 branch takes four updates from Dependabot's December group (#11), all
+  MIT: CsWin32 0.3.374 (build time only), ProtectedData 11.0.1 (ships), and
+  TimeProvider.Testing 11.1.0 and Microsoft.NET.Test.Sdk 18.13.0 (tests only). They reach
+  `main` with the M1 part-2 pull request.
+  - The group's fifth update, `Microsoft.WindowsAppSDK.WinUI` 2.7.2, waits for the owner. Four
+    of the license overrides the owner approved (R70) pin its runtime packages at 2.7.0, and the
+    license gate matches an override on its exact version, so taking it means re-pinning them.
+- **Why:** #11 failed on both Windows jobs and was closed without a merge on 2026-12-22.
+  Dependabot moved the central versions but left stale lock files in the projects that get
+  ProtectedData through Interop (NU1004), as on #5 (R91); a restore on Windows regenerated
+  them. None of the four moves a package an override pins, and the build and every test pass.
+- **Cost if wrong:** the dependency changes sit in M1's diff, and Dependabot proposes the group
+  again until the part-2 pull request merges.
+
 ## Planning questions
 
 The M1 plan asked the owner five questions: encrypted exports, the portable layout, the menu bar,
@@ -1007,3 +1165,16 @@ R115). The owner chose how M1 is executed on 2026-12-02 (R116).
   read-only export benchmark is to cross a real link (`HKCU\Software\Classes`). Parked for the
   permissions audit: a read whose path crosses a link into SAM or SECURITY still reaches the
   kernel, which denies it to anyone short of SYSTEM.
+- Task 12, the address bar, navigation history and key tabs: done, CI green, after a first run
+  stopped at the usage limit before it committed and a second run adopted its work. The
+  inspection found no defects. The tab calls the tree's `RevealAsync` off the UI thread, which
+  is safe; Task 13b says so in its doc.
+- Before Task 13a: R152. The first run of Task 13 stopped at the usage limit having written
+  nothing.
+- 2026-12-09: the critical review the owner asked for after Task 12. R154 to R156 settle what
+  it found, among them the F-PORTACL fix task after Task 15 (R155).
+- Task 13a, key details and the watch coordinator: done, CI green, inspection clean. R153
+  records what it settled beyond the plan, and R157 caps a symbolic link's target (F-LINKCAP).
+- 2026-12-23: four of December's NuGet patch updates (R159); the WinUI update waits for the
+  owner.
+- Before Task 13b: R158.
