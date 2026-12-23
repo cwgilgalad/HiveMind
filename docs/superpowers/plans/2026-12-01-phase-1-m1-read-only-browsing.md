@@ -15,7 +15,7 @@ screen's logic and is tested on Linux and Windows against a fake source; `HiveMi
 views to it and supplies platform services.
 
 **Tech Stack:** C# / .NET 10; WinUI 3 (Windows App SDK WinUI 2.7.0, unpackaged, self-contained,
-ReadyToRun); CsWin32 0.3.371; CommunityToolkit.Mvvm; System.Text.Json source generation; xUnit v3;
+ReadyToRun); CsWin32 0.3.374; CommunityToolkit.Mvvm; System.Text.Json source generation; xUnit v3;
 FlaUI.UIA3 5.0.0; Axe.Windows; BenchmarkDotNet 0.15.8.
 
 **Spec:** `docs/superpowers/specs/2026-11-24-hivemind-design.md` (sections 6.1 to 6.11, 7.2, 7.3,
