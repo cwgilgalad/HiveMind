@@ -40,6 +40,12 @@ public sealed class AddressBarViewModelTests
         var fabrikam = await bar.GetSuggestionsAsync(@"HKLM\SOFTWARE\f", RegistryBitness.Bits64, Token);
         Assert.Equal([@"HKLM\SOFTWARE\Fabrikam"], fabrikam);
 
+        // A name that ends in a space is another key than its twin without one.
+        fake.AddKey(_software.Child("Fabrikam ").Child("Spaced"));
+        Assert.Equal(
+            [@"HKLM\SOFTWARE\Fabrikam \Spaced"],
+            await bar.GetSuggestionsAsync(@"HKLM\SOFTWARE\Fabrikam \", RegistryBitness.Bits64, Token));
+
         // With no backslash, the roots: matched by full or short name, offered by full name.
         var byFullName = await bar.GetSuggestionsAsync("hkey_l", RegistryBitness.Bits64, Token);
         Assert.Equal(["HKEY_LOCAL_MACHINE"], byFullName);
@@ -192,6 +198,19 @@ public sealed class AddressBarViewModelTests
         bar.DisplayFormat = PathFormat.Full;
         bar.Remember(_contoso);
         Assert.Equal(@"HKEY_LOCAL_MACHINE\SOFTWARE\Contoso", bar.PathHistory[0]);
+    }
+
+    [Fact]
+    public void PathHistory_KeysThatDifferByASpaceAtTheEnd_AreBothKept()
+    {
+        var bar = new AddressBarViewModel(new FakeRegistrySource(), Sid);
+        bar.Remember(_software.Child("Contoso "));
+        bar.Remember(_software.Child("Contoso"));
+        Assert.Equal(2, bar.PathHistory.Count);
+
+        var restored = new AddressBarViewModel(new FakeRegistrySource(), Sid);
+        restored.RestorePathHistory(bar.PathHistory);
+        Assert.Equal(bar.PathHistory, restored.PathHistory);
     }
 
     [Fact]

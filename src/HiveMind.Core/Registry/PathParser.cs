@@ -57,6 +57,23 @@ public static class PathParser
         return ParsePath(StripQuotes(trimmed), currentUserSid);
     }
 
+    /// <summary>
+    /// Finds the registry key in a path that was saved or listed, not typed: like <see cref="Parse"/>,
+    /// but white space at the end belongs to the last key's name. The registry allows such a name,
+    /// beside one without the white space.
+    /// </summary>
+    /// <param name="text">The saved path.</param>
+    /// <param name="currentUserSid">The current user's SID, as for <see cref="Parse"/>.</param>
+    /// <returns>What was found, or <see langword="null"/> when the text is not a registry path.</returns>
+    public static PathParseResult? ParseSaved(string text, string? currentUserSid = null)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+
+        // The separator keeps the white space from being trimmed. Text it spoils, such as a quoted
+        // path in a file edited by hand, is read as typed.
+        return Parse(text + '\\', currentUserSid) ?? Parse(text, currentUserSid);
+    }
+
     // reg <operation> <key> [/v <name> | /ve] ...
     private static PathParseResult? ParseRegExeLine(string line, string? currentUserSid)
     {

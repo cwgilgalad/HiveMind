@@ -70,6 +70,6 @@ public static class RegeditFavoritesImporter
         var bytes = value.Preview.Span;
         var text = Encoding.Unicode.GetString(bytes[..(bytes.Length & ~1)]);
         var end = text.IndexOf('\0', StringComparison.Ordinal);
-        return PathParser.Parse(end < 0 ? text : text[..end])?.Key;
+        return PathParser.ParseSaved(end < 0 ? text : text[..end])?.Key;
     }
 }

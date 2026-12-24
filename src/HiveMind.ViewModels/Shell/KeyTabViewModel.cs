@@ -184,9 +184,7 @@ public sealed class KeyTabViewModel : ObservableObject, IDisposable
             return true;
         }
 
-        // The separator at the end keeps white space that ends the last key name, which the parser
-        // would trim as it does for pasted text.
-        if (PathParser.Parse(state.Path + '\\', _services.Host.UserSid) is not { } parsed)
+        if (PathParser.ParseSaved(state.Path, _services.Host.UserSid) is not { } parsed)
         {
             _saved = null;
             return false;
@@ -239,10 +237,22 @@ public sealed class KeyTabViewModel : ObservableObject, IDisposable
     /// <see langword="true"/> when the text was a path, even when the key was missing (the notice
     /// says so); <see langword="false"/> when it was not, and the tab is unchanged.
     /// </returns>
-    public async Task<bool> NavigateToTextAsync(string text)
+    public Task<bool> NavigateToTextAsync(string text) =>
+        NavigateToParsedAsync(PathParser.Parse(text, _services.Host.UserSid));
+
+    /// <summary>
+    /// Goes to the key a path names that HiveMind saved or listed: a favorite, a path in the address
+    /// bar's history, or one of its suggestions. As <see cref="NavigateToTextAsync"/>, but white space
+    /// at the end belongs to the key's name.
+    /// </summary>
+    /// <param name="path">The saved path.</param>
+    /// <returns>As <see cref="NavigateToTextAsync"/>.</returns>
+    public Task<bool> NavigateToSavedPathAsync(string path) =>
+        NavigateToParsedAsync(PathParser.ParseSaved(path, _services.Host.UserSid));
+
+    private async Task<bool> NavigateToParsedAsync(PathParseResult? target)
     {
-        ArgumentNullException.ThrowIfNull(text);
-        if (PathParser.Parse(text, _services.Host.UserSid) is not { } parsed)
+        if (target is not { } parsed)
         {
             _services.Notices.Show(new Notice(
                 NoticeSeverity.Warning,

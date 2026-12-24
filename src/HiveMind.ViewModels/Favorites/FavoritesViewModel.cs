@@ -349,7 +349,7 @@ public sealed class FavoritesViewModel : ObservableObject
 
     // A path in its full form, for comparing favorites; text that isn't a path stays as it is.
     private static string FullForm(string path) =>
-        PathParser.Parse(path) is { } parsed ? PathFormatter.Format(parsed.Key, PathFormat.Full) : path;
+        PathParser.ParseSaved(path) is { } parsed ? PathFormatter.Format(parsed.Key, PathFormat.Full) : path;
 
     private static string NewId() => Guid.NewGuid().ToString("N");
 

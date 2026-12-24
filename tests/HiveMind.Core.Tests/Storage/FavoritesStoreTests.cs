@@ -100,6 +100,15 @@ public sealed class FavoritesStoreTests
     }
 
     [Fact]
+    public void Favorites_ExportThenImport_KeepsWhiteSpaceAtTheEndOfAPath()
+    {
+        using var dir = new TempDirectory();
+        var favorites = new FavoritesStore(dir.Path);
+        var saved = F("a", path: Contoso + ' ');
+        Assert.Equal(saved, Assert.Single(favorites.ImportJson(favorites.ExportJson([saved]))));
+    }
+
+    [Fact]
     public void Favorites_ImportJson_RepairsWhatSaveWouldReject()
     {
         // The input is untrusted; the result is a list Save accepts (R142).

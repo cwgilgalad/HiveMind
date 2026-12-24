@@ -144,6 +144,23 @@ public sealed class FavoritesViewModelTests
     }
 
     [Fact]
+    public async Task KeysThatDifferByASpaceAtTheEnd_AreTwoFavorites()
+    {
+        using var t = new TestServices();
+        t.Fake.SetValue(_regeditKey, "Spaced", RegValueType.Sz, Utf16(@"Computer\HKEY_LOCAL_MACHINE\SOFTWARE\Contoso "));
+        var favorites = await NewAsync(t);
+        var plain = PathParser.Parse(@"HKLM\SOFTWARE\Contoso")!.Key;
+        var spaced = PathParser.Parse(@"HKLM\SOFTWARE")!.Key.Child("Contoso ");
+
+        await t.RunOnUiAsync(() => favorites.Add(plain));
+        Assert.Null(await t.RunOnUiAsync(() => favorites.ForKey(spaced)));
+        await t.AwaitOnUiAsync(() => favorites.ImportRegeditAsync(t.Fake));
+
+        Assert.Equal([plain.ToString(), spaced.ToString()], (await ItemsAsync(t, favorites)).Select(f => f.Path));
+        Assert.Equal("Spaced", (await t.RunOnUiAsync(() => favorites.ForKey(spaced)))?.Name);
+    }
+
+    [Fact]
     public async Task RegeditImport_NoFavoritesKey_SaysNoneFound()
     {
         using var t = new TestServices();

@@ -172,7 +172,7 @@ public sealed class AddressBarViewModel : ObservableObject
 
         var typed = text[..(slash + 1)];
         var prefix = text[(slash + 1)..];
-        if (PathParser.Parse(text[..slash], _currentUserSid) is not { ValueName: null } parent
+        if (PathParser.ParseSaved(text[..slash], _currentUserSid) is not { ValueName: null } parent
             || ProtectedHives.IsProtected(parent.Key))
         {
             return [];
@@ -232,7 +232,7 @@ public sealed class AddressBarViewModel : ObservableObject
             entry,
             .. _pathHistory
                 .Where(old => !string.Equals(old, entry, StringComparison.OrdinalIgnoreCase)
-                    && PathParser.Parse(old, _currentUserSid)?.Key != path)
+                    && PathParser.ParseSaved(old, _currentUserSid)?.Key != path)
                 .Take(MaxPathHistory - 1),
         ];
     }
@@ -255,7 +255,7 @@ public sealed class AddressBarViewModel : ObservableObject
                 break;
             }
 
-            if (path is not null && PathParser.Parse(path, _currentUserSid) is { } parsed && seen.Add(parsed.Key))
+            if (path is not null && PathParser.ParseSaved(path, _currentUserSid) is { } parsed && seen.Add(parsed.Key))
             {
                 kept.Add(path);
             }

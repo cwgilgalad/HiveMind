@@ -423,6 +423,21 @@ public sealed class ShellCommandTests
     }
 
     [Fact]
+    public async Task Execute_FavoriteHotkey_NameEndsInASpace_OpensThatKey_NotItsTwin()
+    {
+        using var t = NewServices();
+        var spaced = _software.Child("Contoso ");
+        t.Fake.AddKey(spaced);
+        SaveFavorite(t, spaced, hotkey: 2);
+        using var shell = await NewShellAsync(t);
+
+        await t.AwaitOnUiAsync(() => shell.ExecuteAsync(CommandId.Favorite2));
+        Assert.Equal(spaced, await t.RunOnUiAsync(() => shell.ActiveTab.CurrentKey));
+        await t.AwaitOnUiAsync(() => shell.ExecuteAsync(CommandId.RemoveFavorite));
+        Assert.Empty(new FavoritesStore(DataRoot(t)).Load());
+    }
+
+    [Fact]
     public async Task Execute_RemoveFavorite_OnlyForAFavorite()
     {
         using var t = NewServices();

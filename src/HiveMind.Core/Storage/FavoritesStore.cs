@@ -111,7 +111,7 @@ public sealed class FavoritesStore
         var imported = new List<Favorite>();
         foreach (var entry in file.Favorites)
         {
-            if (entry?.Path is null || PathParser.Parse(entry.Path) is not { } parsed)
+            if (entry?.Path is null || PathParser.ParseSaved(entry.Path) is not { } parsed)
             {
                 continue;
             }

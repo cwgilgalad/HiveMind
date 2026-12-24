@@ -170,7 +170,7 @@ public sealed partial class ShellViewModel
 
             default:
                 return HotkeyOf(id) is { } hotkey
-                    ? ActiveTab.NavigateToTextAsync(Favorites.ForHotkey(hotkey)!.Path)
+                    ? ActiveTab.NavigateToSavedPathAsync(Favorites.ForHotkey(hotkey)!.Path)
                     : throw new ArgumentOutOfRangeException(nameof(id), id, "The shell doesn't map this command.");
         }
 
