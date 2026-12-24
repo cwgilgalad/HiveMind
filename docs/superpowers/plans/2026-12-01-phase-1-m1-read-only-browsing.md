@@ -2045,7 +2045,7 @@ git commit -m "feat(viewmodels): add copy path, favorites and the command palett
     `Notice? FolderWarning`, `Notice? PortableWarning`, plus the current path, value count and
     selection text the shell feeds it.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```csharp
 [Fact] public void Check_DriversEtc_IsAdminOnly()
@@ -2083,7 +2083,7 @@ public void Describe_FatFamily_HasNoPermissions(string fs)
 [Fact] public void Portable_FellBack_SaysWhereDataWent()
 ```
 
-- [ ] **Step 2: Run the tests to verify they fail**
+- [x] **Step 2: Run the tests to verify they fail**
 
 Run:
 `dotnet test tests/HiveMind.Interop.Tests -c Release --filter "FullyQualifiedName~InstallFolder"`,
@@ -2092,7 +2092,7 @@ Run:
 Expected: build errors, `InstallFolderAudit`, `FileSystemProblems` and `StatusBarViewModel` are
 not defined.
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 `Check` opens the folder with `FILE_FLAG_BACKUP_SEMANTICS`, takes its final path, refuses UNC and
 device paths, and walks from the final path up to the volume root (R118, clarifying R84):
@@ -2115,11 +2115,11 @@ the banner suggests running normally (spec 6.6) and never offers elevation (R89)
 `StatusBarViewModel` takes every string through `localize` and reads `DataVolumeFileSystem` only
 through `FileSystemProblems.Describe`.
 
-- [ ] **Step 4: Run the tests to verify they pass**
+- [x] **Step 4: Run the tests to verify they pass**
 
 Run: the Step 2 commands. Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/HiveMind.Interop src/HiveMind.Core/Platform src/HiveMind.ViewModels/Shell

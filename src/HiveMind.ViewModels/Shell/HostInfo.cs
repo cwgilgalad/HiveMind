@@ -1,3 +1,4 @@
+using HiveMind.Core.Platform;
 using HiveMind.Core.Storage;
 
 namespace HiveMind.ViewModels.Shell;
@@ -8,7 +9,7 @@ namespace HiveMind.ViewModels.Shell;
 /// </summary>
 /// <param name="IsElevated">Whether HiveMind runs elevated.</param>
 /// <param name="InstallFolderAdminOnly">Whether only administrators can change the install folder (Task 15's audit).</param>
-/// <param name="InstallFolderProblem">What is wrong with the install folder, or <see langword="null"/>.</param>
+/// <param name="InstallFolderProblem">What the audit found wrong with the install folder, or <see langword="null"/> when it named nothing.</param>
 /// <param name="DataRoot">Where HiveMind keeps its data, and why there.</param>
 /// <param name="DataVolumeFileSystem">
 /// The file system of the data root's volume, such as <c>NTFS</c>, or <see langword="null"/> when it
@@ -19,7 +20,7 @@ namespace HiveMind.ViewModels.Shell;
 public sealed record HostInfo(
     bool IsElevated,
     bool InstallFolderAdminOnly,
-    string? InstallFolderProblem,
+    FolderProblem? InstallFolderProblem,
     DataRootInfo DataRoot,
     string? DataVolumeFileSystem,
     string UserSid);

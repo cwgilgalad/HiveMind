@@ -737,4 +737,76 @@
     <value>Every favorite in that file is already in your favorites.</value>
     <comment>Notice after importing a favorites file when every favorite in it was already a HiveMind favorite.</comment>
   </data>
+  <data name="Status_StandardUser" xml:space="preserve">
+    <value>Standard user</value>
+    <comment>Status bar text when HiveMind runs without admin rights.</comment>
+  </data>
+  <data name="Status_StandardUser_Tooltip" xml:space="preserve">
+    <value>HiveMind runs without admin rights.</value>
+    <comment>Tooltip of the status bar text 'Standard user'.</comment>
+  </data>
+  <data name="Status_Elevated" xml:space="preserve">
+    <value>Elevated session</value>
+    <comment>Status bar text when HiveMind runs as administrator.</comment>
+  </data>
+  <data name="Status_Elevated_Tooltip" xml:space="preserve">
+    <value>HiveMind runs as administrator. Everything it does is still journaled.</value>
+    <comment>Tooltip of the status bar text 'Elevated session'. Journaled means recorded in HiveMind's own journal.</comment>
+  </data>
+  <data name="Banner_Elevated_Title" xml:space="preserve">
+    <value>Running as administrator</value>
+    <comment>Title of the warning banner shown when HiveMind was started as administrator.</comment>
+  </data>
+  <data name="Banner_Elevated_Message" xml:space="preserve">
+    <value>Everything still works and is still journaled. For everyday browsing, start HiveMind normally.</value>
+    <comment>Text of the banner 'Running as administrator'. Normally means without admin rights.</comment>
+  </data>
+  <data name="Banner_Folder_Title" xml:space="preserve">
+    <value>HiveMind's folder isn't protected</value>
+    <comment>Title of the warning banner shown when HiveMind runs as administrator from a folder that people who aren't administrators can change, or that it couldn't check.</comment>
+  </data>
+  <data name="Banner_Folder_Message" xml:space="preserve">
+    <value>{0} Run HiveMind as administrator only from a folder that only administrators can change, such as Program Files.</value>
+    <comment>Text of the banner 'HiveMind's folder isn't protected'. {0} is one or more full sentences that say what is wrong: one of the InstallFolder_ strings, already filled in.</comment>
+  </data>
+  <data name="InstallFolder_OthersCanChange" xml:space="preserve">
+    <value>Users who aren't administrators can change {0}: {1} can write to it.</value>
+    <comment>What is wrong with HiveMind's program folder. {0} is the path of a folder or file; {1} is an account name such as BUILTIN\Users.</comment>
+  </data>
+  <data name="InstallFolder_ReparsePoint" xml:space="preserve">
+    <value>{0} is a reparse point, such as a junction or a symbolic link, so it could lead somewhere else.</value>
+    <comment>What is wrong with HiveMind's program folder. {0} is the path of the link.</comment>
+  </data>
+  <data name="InstallFolder_NotLocal" xml:space="preserve">
+    <value>{0} is on a network share or a device path, which HiveMind can't check.</value>
+    <comment>What is wrong with HiveMind's program folder. {0} is a folder path.</comment>
+  </data>
+  <data name="InstallFolder_Owner" xml:space="preserve">
+    <value>{0} is owned by {1}, which isn't an administrator.</value>
+    <comment>What is wrong with HiveMind's program folder. {0} is the path of a folder or file; {1} is the account name of its owner.</comment>
+  </data>
+  <data name="InstallFolder_CantCheck" xml:space="preserve">
+    <value>HiveMind couldn't check {0}: {1}</value>
+    <comment>What is wrong with HiveMind's program folder. {0} is the path being checked; {1} is the error message from Windows, a sentence in the language of Windows.</comment>
+  </data>
+  <data name="InstallFolder_Unknown" xml:space="preserve">
+    <value>HiveMind couldn't confirm that only administrators can change its folder.</value>
+    <comment>What is wrong with HiveMind's program folder when the check gave no reason.</comment>
+  </data>
+  <data name="FileSystem_NoPermissions" xml:space="preserve">
+    <value>This drive uses FAT or exFAT, which can't limit who reads or changes the files on it.</value>
+    <comment>What is wrong with a drive that holds HiveMind's program folder or its files. FAT and exFAT are names of file systems and stay as they are.</comment>
+  </data>
+  <data name="Banner_PortableUnprotected_Title" xml:space="preserve">
+    <value>Your HiveMind files aren't protected</value>
+    <comment>Title of the warning banner shown when portable HiveMind keeps its files on a FAT or exFAT drive. The text below it is FileSystem_NoPermissions.</comment>
+  </data>
+  <data name="Banner_PortableFallback_Title" xml:space="preserve">
+    <value>HiveMind keeps its files in your profile</value>
+    <comment>Title of the information banner shown when portable HiveMind can't write next to its program. The profile is the user's Windows profile folder.</comment>
+  </data>
+  <data name="Banner_PortableFallback_Message" xml:space="preserve">
+    <value>HiveMind can't write to the folder next to its program, so it keeps your settings and journal in {0}.</value>
+    <comment>Text of the banner 'HiveMind keeps its files in your profile'. {0} is a folder path.</comment>
+  </data>
 </root>
