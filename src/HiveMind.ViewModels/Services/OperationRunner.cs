@@ -6,7 +6,8 @@ namespace HiveMind.ViewModels.Services;
 /// <summary>
 /// Runs long operations off the UI thread (UX-06). An operation shows in <see cref="Running"/> only
 /// once it has run for 500 ms, so a quick one doesn't flash. One the user sends to the background
-/// ends with a success toast. Failures go back to the caller, which shows the error with its details.
+/// ends with a success toast, unless the caller shows its own result. Failures go back to the
+/// caller, which shows the error with its details.
 /// </summary>
 public sealed class OperationRunner : IOperationRunner
 {
@@ -44,7 +45,7 @@ public sealed class OperationRunner : IOperationRunner
     public IReadOnlyList<RunningOperation> Running { get; }
 
     /// <inheritdoc/>
-    public async Task<T> RunAsync<T>(string title, Func<IProgress<OperationProgress>, CancellationToken, T> work)
+    public async Task<T> RunAsync<T>(string title, Func<IProgress<OperationProgress>, CancellationToken, T> work, bool toastWhenDone = true)
     {
         ArgumentNullException.ThrowIfNull(title);
         ArgumentNullException.ThrowIfNull(work);
@@ -63,8 +64,8 @@ public sealed class OperationRunner : IOperationRunner
         }
         finally
         {
-            var outcome = succeeded;
-            _dispatcher.Post(() => Finish(operation, outcome));
+            var toast = succeeded && toastWhenDone;
+            _dispatcher.Post(() => Finish(operation, toast));
         }
     }
 
@@ -79,7 +80,7 @@ public sealed class OperationRunner : IOperationRunner
         }
     }
 
-    private void Finish(RunningOperation operation, bool succeeded)
+    private void Finish(RunningOperation operation, bool toastIfBackground)
     {
         operation.IsFinished = true;
         if (operation.IsShown)
@@ -87,7 +88,7 @@ public sealed class OperationRunner : IOperationRunner
             _running.Remove(operation);
         }
 
-        if (succeeded && operation.IsBackground)
+        if (toastIfBackground && operation.IsBackground)
         {
             _notices.Toast(new Notice(NoticeSeverity.Success, operation.Title, _localize("Operation_Completed_Message")));
         }

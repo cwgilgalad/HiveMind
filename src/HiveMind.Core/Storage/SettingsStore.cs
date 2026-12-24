@@ -59,6 +59,13 @@ public sealed class SettingsStore
     /// </summary>
     public string? LastLoadProblem => _file.LastLoadProblem;
 
+    /// <summary>
+    /// The settings as the last <see cref="Load"/> or <see cref="Save"/> left them. The first use
+    /// loads the file when neither ran; later ones don't read it again, so a file that can't be read
+    /// for a moment never turns the settings in use into the defaults.
+    /// </summary>
+    public HiveMindSettings Current => _baseline ?? Load();
+
     /// <summary>The names of the settings <see cref="Save"/> journals when they change.</summary>
     internal static IEnumerable<string> JournaledSettingNames => _journaled.Select(j => j.Name);
 
@@ -87,7 +94,7 @@ public sealed class SettingsStore
     public void Save(HiveMindSettings settings)
     {
         ArgumentNullException.ThrowIfNull(settings);
-        var before = _baseline ?? Load();
+        var before = Current;
         _file.Save(settings);
         _baseline = settings;
 

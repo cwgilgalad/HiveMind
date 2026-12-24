@@ -86,6 +86,29 @@ public sealed class OperationRunnerTests
         Assert.Empty(runner.Running);
     }
 
+    // A caller that shows its own result, such as an export, would otherwise toast twice.
+    [Fact]
+    public async Task RunAsync_ToastWhenDoneFalse_BackgroundOperationFinishes_ToastsNothing()
+    {
+        using var ui = new TestDispatcher();
+        using var gate = new ManualResetEventSlim();
+        var time = new FakeTimeProvider();
+        var notices = new RecordingNotices();
+        var runner = new OperationRunner(ui, notices, time, EnUs.Get);
+        var task = runner.RunAsync(Title, (_, token) => gate.Wait(_workTimeout, token), toastWhenDone: false);
+
+        time.Advance(_showAfter);
+        await ui.DrainAsync();
+        Assert.Single(runner.Running).SendToBackground();
+        gate.Set();
+
+        Assert.True(await task.WaitAsync(_workTimeout, Token));
+        await ui.DrainAsync();
+        Assert.Empty(runner.Running);
+        Assert.Empty(notices.Toasts);
+        Assert.Empty(notices.Shown);
+    }
+
     // The runner shows nothing for the first 500 ms, so a quick operation doesn't flash.
     [Fact]
     public async Task RunAsync_ShowsTheOperationOnlyAfter500Ms()

@@ -813,4 +813,80 @@
     <value>Other accounts on this PC could change HiveMind's folder next to its program, so HiveMind keeps your settings and journal in {0}.</value>
     <comment>Text of the banner 'HiveMind keeps its files in your profile', when the folder next to the program can't be protected. {0} is a folder path.</comment>
   </data>
+  <data name="Export_FileType_RegFile5" xml:space="preserve">
+    <value>Registry file (REGEDIT5)</value>
+    <comment>A file type in the save dialog of an export. REGEDIT5 is the name of the current .reg format and stays as it is.</comment>
+  </data>
+  <data name="Export_FileType_RegFile4" xml:space="preserve">
+    <value>Registry file (REGEDIT4)</value>
+    <comment>A file type in the save dialog of an export. REGEDIT4 is the name of the older .reg format and stays as it is.</comment>
+  </data>
+  <data name="Export_FileType_Csv" xml:space="preserve">
+    <value>CSV file</value>
+    <comment>A file type in the save dialog of an export. CSV is the name of a file format and stays as it is.</comment>
+  </data>
+  <data name="Export_FileType_Json" xml:space="preserve">
+    <value>JSON file</value>
+    <comment>A file type in the save dialog of an export. JSON is the name of a file format and stays as it is.</comment>
+  </data>
+  <data name="Export_Running_Title" xml:space="preserve">
+    <value>Exporting {0}</value>
+    <comment>Title of an export while it runs. {0} is the full path of the registry key being exported.</comment>
+  </data>
+  <data name="Export_Progress_Detail" xml:space="preserve">
+    <value>Keys read: {0:N0}. Now at {1}</value>
+    <comment>Shown below the title while an export runs. {0:N0} is how many keys were read so far, with digit grouping; {1} is the full path of the key being read.</comment>
+  </data>
+  <data name="Export_Done_Title" xml:space="preserve">
+    <value>Export finished</value>
+    <comment>Title of the message shown when an export has finished, also when some keys or values were left out.</comment>
+  </data>
+  <data name="Export_Done_Message" xml:space="preserve">
+    <value>Keys: {0:N0}. Values: {1:N0}. Saved to {2}</value>
+    <comment>Text of the message 'Export finished' when nothing was left out. {0:N0} and {1:N0} are how many keys and values were written, with digit grouping; {2} is the path of the saved file.</comment>
+  </data>
+  <data name="Export_DoneSkipped_Message" xml:space="preserve">
+    <value>Keys: {0:N0}. Values: {1:N0}. Left out: {2:N0}. Saved to {3}</value>
+    <comment>Text of the message 'Export finished' when something was left out. {0:N0} and {1:N0} are how many keys and values were written, and {2:N0} how many keys and values were left out, with digit grouping; {3} is the path of the saved file.</comment>
+  </data>
+  <data name="Export_ShowSkipped_Label" xml:space="preserve">
+    <value>Show what was left out</value>
+    <comment>Button on the message 'Export finished' that shows the list of keys and values left out of the export.</comment>
+  </data>
+  <data name="Export_Skipped_Title" xml:space="preserve">
+    <value>Left out of the export</value>
+    <comment>Title of the message that lists the keys and values left out of an export.</comment>
+  </data>
+  <data name="Export_Skipped_Message" xml:space="preserve">
+    <value>Left out of the export of {0}: {1:N0}. Copy details lists each one with the reason.</value>
+    <comment>Text of the message 'Left out of the export'. {0} is the full path of the exported key; {1:N0} is how many keys and values were left out, with digit grouping. 'Copy details' is the button on the message that copies the list.</comment>
+  </data>
+  <data name="Export_SkippedKey_Line" xml:space="preserve">
+    <value>{0}: {1}</value>
+    <comment>One line of the list of what an export left out, for a key. {0} is the key's full path; {1} is the reason, a sentence in English.</comment>
+  </data>
+  <data name="Export_SkippedValue_Line" xml:space="preserve">
+    <value>{0}, value {1}: {2}</value>
+    <comment>One line of the list of what an export left out, for a value. {0} is the full path of the value's key; {1} is the value's name; {2} is the reason, a sentence in English.</comment>
+  </data>
+  <data name="Export_SkippedMore_Line" xml:space="preserve">
+    <value>Not listed here: {0:N0}</value>
+    <comment>Last line of the list of what an export left out, when the list is too long to show whole. {0:N0} is how many more keys and values were left out, with digit grouping.</comment>
+  </data>
+  <data name="Export_Failed_Title" xml:space="preserve">
+    <value>Export failed</value>
+    <comment>Title of the error shown when an export couldn't be finished.</comment>
+  </data>
+  <data name="Export_Failed_Message" xml:space="preserve">
+    <value>HiveMind couldn't export {0}.</value>
+    <comment>Text of the error 'Export failed'. {0} is the full path of the registry key.</comment>
+  </data>
+  <data name="Settings_SaveFailed_Title" xml:space="preserve">
+    <value>Settings not saved</value>
+    <comment>Title of the error shown when a changed setting couldn't be saved.</comment>
+  </data>
+  <data name="Settings_SaveFailed_Message" xml:space="preserve">
+    <value>HiveMind couldn't save this change to your settings, or couldn't record it in its journal.</value>
+    <comment>Text of the error 'Settings not saved'. The journal is HiveMind's own record of what it did.</comment>
+  </data>
 </root>

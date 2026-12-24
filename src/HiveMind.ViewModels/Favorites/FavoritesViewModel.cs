@@ -164,11 +164,11 @@ public sealed class FavoritesViewModel : ObservableObject
         }
         catch (RegistrySourceException ex)
         {
-            await OnUiAsync(() => ShowError("Favorites_RegeditReadFailed", ex)).ConfigureAwait(false);
+            await _dispatcher.RunAsync(() => ShowError("Favorites_RegeditReadFailed", ex)).ConfigureAwait(false);
             return;
         }
 
-        var added = await OnUiAsync(() => Merge(imported)).ConfigureAwait(false);
+        var added = await _dispatcher.RunAsync(() => Merge(imported)).ConfigureAwait(false);
         if (added is not { } count)
         {
             return;
@@ -187,7 +187,7 @@ public sealed class FavoritesViewModel : ObservableObject
                 new JournalBody(AuditKinds.FavoritesImported, Target: RegeditFavoritesImporter.FavoritesKey, Details: details))).ConfigureAwait(false);
         }
 
-        await OnUiAsync(() => ShowRegeditOutcome(imported.Count, count, skipped)).ConfigureAwait(false);
+        await _dispatcher.RunAsync(() => ShowRegeditOutcome(imported.Count, count, skipped)).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -202,19 +202,19 @@ public sealed class FavoritesViewModel : ObservableObject
             return;
         }
 
-        var favorites = await OnUiAsync(() => Items.ToList()).ConfigureAwait(false);
+        var favorites = await _dispatcher.RunAsync(() => Items.ToList()).ConfigureAwait(false);
         try
         {
             await Task.Run(() => File.WriteAllText(path, _store.ExportJson(favorites), _utf8)).ConfigureAwait(false);
         }
         catch (IOException ex)
         {
-            await OnUiAsync(() => ShowError("Favorites_ExportFailed", ex)).ConfigureAwait(false);
+            await _dispatcher.RunAsync(() => ShowError("Favorites_ExportFailed", ex)).ConfigureAwait(false);
             return;
         }
         catch (UnauthorizedAccessException ex)
         {
-            await OnUiAsync(() => ShowError("Favorites_ExportFailed", ex)).ConfigureAwait(false);
+            await _dispatcher.RunAsync(() => ShowError("Favorites_ExportFailed", ex)).ConfigureAwait(false);
             return;
         }
 
@@ -226,7 +226,7 @@ public sealed class FavoritesViewModel : ObservableObject
             ["destination"] = path,
         };
         await Task.Run(() => _audit.Record(JournalAction.DataMovement, new JournalBody(AuditKinds.ExportFavorites, Details: details))).ConfigureAwait(false);
-        await OnUiAsync(() => ShowCount(NoticeSeverity.Success, favorites.Count, "Favorites_ExportedOne", "Favorites_Exported")).ConfigureAwait(false);
+        await _dispatcher.RunAsync(() => ShowCount(NoticeSeverity.Success, favorites.Count, "Favorites_ExportedOne", "Favorites_Exported")).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -250,18 +250,18 @@ public sealed class FavoritesViewModel : ObservableObject
         }
         catch (IOException ex)
         {
-            await OnUiAsync(() => ShowError("Favorites_ImportReadFailed", ex)).ConfigureAwait(false);
+            await _dispatcher.RunAsync(() => ShowError("Favorites_ImportReadFailed", ex)).ConfigureAwait(false);
             return;
         }
         catch (UnauthorizedAccessException ex)
         {
-            await OnUiAsync(() => ShowError("Favorites_ImportReadFailed", ex)).ConfigureAwait(false);
+            await _dispatcher.RunAsync(() => ShowError("Favorites_ImportReadFailed", ex)).ConfigureAwait(false);
             return;
         }
 
         if (text is null)
         {
-            await OnUiAsync(() => Show(NoticeSeverity.Warning, _localize("Favorites_ImportTooBig"))).ConfigureAwait(false);
+            await _dispatcher.RunAsync(() => Show(NoticeSeverity.Warning, _localize("Favorites_ImportTooBig"))).ConfigureAwait(false);
             return;
         }
 
@@ -272,11 +272,11 @@ public sealed class FavoritesViewModel : ObservableObject
         }
         catch (FormatException)
         {
-            await OnUiAsync(() => Show(NoticeSeverity.Warning, _localize("Favorites_ImportNotFavorites"))).ConfigureAwait(false);
+            await _dispatcher.RunAsync(() => Show(NoticeSeverity.Warning, _localize("Favorites_ImportNotFavorites"))).ConfigureAwait(false);
             return;
         }
 
-        var added = await OnUiAsync(() => Merge(imported)).ConfigureAwait(false);
+        var added = await _dispatcher.RunAsync(() => Merge(imported)).ConfigureAwait(false);
         if (added is not { } count)
         {
             return;
@@ -294,7 +294,7 @@ public sealed class FavoritesViewModel : ObservableObject
                 new JournalBody(AuditKinds.FavoritesImported, Target: path, Details: details))).ConfigureAwait(false);
         }
 
-        await OnUiAsync(() =>
+        await _dispatcher.RunAsync(() =>
         {
             if (count == 0)
             {
@@ -448,25 +448,4 @@ public sealed class FavoritesViewModel : ObservableObject
         _notices.Show(new Notice(NoticeSeverity.Error, _localize("Favorites_NoticeTitle"), _localize(messageKey), ex.Message));
 
     private FileType JsonFileType() => new(_localize("Favorites_FileType"), JsonExtension);
-
-    // Runs an action on the UI thread: at once when this is the UI thread, else through the
-    // dispatcher. What it throws ends the returned task.
-    private Task OnUiAsync(Action action) => RunOnUi(new Task(action));
-
-    private Task<T> OnUiAsync<T>(Func<T> call) => RunOnUi(new Task<T>(call));
-
-    private TTask RunOnUi<TTask>(TTask work)
-        where TTask : Task
-    {
-        if (_dispatcher.HasThreadAccess)
-        {
-            work.RunSynchronously(TaskScheduler.Default);
-        }
-        else
-        {
-            _dispatcher.Post(() => work.RunSynchronously(TaskScheduler.Default));
-        }
-
-        return work;
-    }
 }

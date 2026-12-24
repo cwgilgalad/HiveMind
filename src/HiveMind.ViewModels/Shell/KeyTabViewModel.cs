@@ -68,7 +68,7 @@ public sealed class KeyTabViewModel : ObservableObject, IDisposable
         _bitness = bitness;
 
         // The tab reads the settings once: the shell makes new tabs when they change (Task 16).
-        var settings = services.Settings.Load();
+        var settings = services.Settings.Current;
         _expandAllLimit = settings.ExpandAllLimit;
         _tree = NewTree(bitness);
         Values = new ValueListViewModel(services.Source, services.Dispatcher, services.Resolver, services.Localize);
@@ -179,7 +179,7 @@ public sealed class KeyTabViewModel : ObservableObject, IDisposable
                 CancellationToken.None).ConfigureAwait(false);
 
             var row = await tree.RevealAsync(path, token).ConfigureAwait(false);
-            var load = await OnUiAsync(() => navigation == _navigation ? Show(path, row, addToHistory) : null).ConfigureAwait(false);
+            var load = await _services.Dispatcher.RunAsync(() => navigation == _navigation ? Show(path, row, addToHistory) : null).ConfigureAwait(false);
             if (load is null)
             {
                 return;
@@ -188,10 +188,10 @@ public sealed class KeyTabViewModel : ObservableObject, IDisposable
             await load.ConfigureAwait(false);
             if (valueName is not null)
             {
-                await OnUiAsync(() => navigation == _navigation && SelectValue(valueName)).ConfigureAwait(false);
+                await _services.Dispatcher.RunAsync(() => navigation == _navigation && SelectValue(valueName)).ConfigureAwait(false);
             }
 
-            var details = await OnUiAsync(
+            var details = await _services.Dispatcher.RunAsync(
                 () => navigation == _navigation ? Details.LoadAsync(_currentKey!, Bitness, Values.Entries, token) : null)
                 .ConfigureAwait(false);
             if (details is not null)
@@ -205,7 +205,7 @@ public sealed class KeyTabViewModel : ObservableObject, IDisposable
         }
         finally
         {
-            await OnUiAsync(() =>
+            await _services.Dispatcher.RunAsync(() =>
             {
                 if (ReferenceEquals(_navigationCancellation, cancellation))
                 {
@@ -317,7 +317,7 @@ public sealed class KeyTabViewModel : ObservableObject, IDisposable
 
         // A navigation that started meanwhile, or one already under way that has shown another key,
         // owns the value list now.
-        var load = await OnUiAsync(() => StillShows(navigation, key) ? Values.LoadAsync(key, bitness, row?.LastWriteTime) : null)
+        var load = await _services.Dispatcher.RunAsync(() => StillShows(navigation, key) ? Values.LoadAsync(key, bitness, row?.LastWriteTime) : null)
             .ConfigureAwait(false);
         if (load is null)
         {
@@ -327,17 +327,17 @@ public sealed class KeyTabViewModel : ObservableObject, IDisposable
         await load.ConfigureAwait(false);
         if (valueName is not null)
         {
-            await OnUiAsync(() => StillShows(navigation, key) && SelectValue(valueName)).ConfigureAwait(false);
+            await _services.Dispatcher.RunAsync(() => StillShows(navigation, key) && SelectValue(valueName)).ConfigureAwait(false);
         }
 
-        var details = await OnUiAsync(() => StillShows(navigation, key) ? Details.LoadAsync(key, bitness, Values.Entries) : null)
+        var details = await _services.Dispatcher.RunAsync(() => StillShows(navigation, key) ? Details.LoadAsync(key, bitness, Values.Entries) : null)
             .ConfigureAwait(false);
         if (details is not null)
         {
             await details.ConfigureAwait(false);
         }
 
-        await OnUiAsync(() =>
+        await _services.Dispatcher.RunAsync(() =>
         {
             if (navigation == _navigation)
             {
@@ -515,7 +515,7 @@ public sealed class KeyTabViewModel : ObservableObject, IDisposable
         {
             await RefreshOnceAsync(key).ConfigureAwait(false);
         }
-        while (await OnUiAsync(() => TakeAgain(key)).ConfigureAwait(false));
+        while (await _services.Dispatcher.RunAsync(() => TakeAgain(key)).ConfigureAwait(false));
     }
 
     // UI thread. Whether a change arrived while the key reloaded; forgets the key when none did.
@@ -535,7 +535,7 @@ public sealed class KeyTabViewModel : ObservableObject, IDisposable
     // values and details. No audit record, notice, history, address or focus change (NAV-09).
     private async Task RefreshOnceAsync(RegistryPath key)
     {
-        var start = await OnUiAsync(() =>
+        var start = await _services.Dispatcher.RunAsync(() =>
         {
             if (_disposed)
             {
@@ -555,7 +555,7 @@ public sealed class KeyTabViewModel : ObservableObject, IDisposable
         if (start.IsCurrent)
         {
             // The row's last write time is read here, after the tree refresh.
-            var values = await OnUiAsync(
+            var values = await _services.Dispatcher.RunAsync(
                 () => StillShows(start.Navigation, key)
                     ? Values.ReloadAsync(key, start.Bitness, start.Row?.LastWriteTime)
                     : null).ConfigureAwait(false);
@@ -564,7 +564,7 @@ public sealed class KeyTabViewModel : ObservableObject, IDisposable
                 await values.ConfigureAwait(false);
             }
 
-            var details = await OnUiAsync(
+            var details = await _services.Dispatcher.RunAsync(
                 () => StillShows(start.Navigation, key)
                     ? Details.LoadAsync(key, start.Bitness, Values.Entries)
                     : null).ConfigureAwait(false);
@@ -575,7 +575,7 @@ public sealed class KeyTabViewModel : ObservableObject, IDisposable
         }
 
         // It also adds back a key the coordinator dropped after a failed reopen (R153).
-        await OnUiAsync(() =>
+        await _services.Dispatcher.RunAsync(() =>
         {
             UpdateVisible();
             return true;
@@ -639,36 +639,6 @@ public sealed class KeyTabViewModel : ObservableObject, IDisposable
 
     private string Format(string key, string argument) =>
         string.Format(CultureInfo.CurrentCulture, _services.Localize(key), argument);
-
-    // Runs a read or change on the UI thread: at once when called there, else posted.
-    private Task<T> OnUiAsync<T>(Func<T> action)
-    {
-        if (_services.Dispatcher.HasThreadAccess)
-        {
-            try
-            {
-                return Task.FromResult(action());
-            }
-            catch (Exception ex)
-            {
-                return Task.FromException<T>(ex);
-            }
-        }
-
-        var result = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
-        _services.Dispatcher.Post(() =>
-        {
-            try
-            {
-                result.SetResult(action());
-            }
-            catch (Exception ex)
-            {
-                result.SetException(ex);
-            }
-        });
-        return result.Task;
-    }
 
     // A key to show, and the value to select there.
     private sealed record Target(RegistryPath Path, string? ValueName);

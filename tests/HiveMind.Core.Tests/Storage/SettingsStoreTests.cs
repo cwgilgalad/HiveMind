@@ -141,6 +141,23 @@ public sealed class SettingsStoreTests
     }
 
     [Fact]
+    public void Current_LoadsOnce_ThenFollowsSave()
+    {
+        using var dir = new TempDirectory();
+        new SettingsStore(dir.Path, new RecordingAuditSink()).Save(HiveMindSettings.Default with { Density = Density.Comfortable });
+        var store = new SettingsStore(dir.Path, new RecordingAuditSink());
+
+        var first = store.Current;
+        Assert.Equal(Density.Comfortable, first.Density);
+        File.Delete(SettingsFile(dir));
+        Assert.Same(first, store.Current);
+
+        store.Save(store.Current with { ShowInspector = false });
+        Assert.False(store.Current.ShowInspector);
+        Assert.Equal(Density.Comfortable, store.Current.Density);
+    }
+
+    [Fact]
     public void JournaledSettings_AreEverySettingButTipsAndColumnWidths()
     {
         // A setting added later is journaled too, or this test names it.
