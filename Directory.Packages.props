@@ -38,7 +38,7 @@
     and Search components the shell doesn't use.
   -->
   <ItemGroup Label="UI">
-    <PackageVersion Include="Microsoft.WindowsAppSDK.WinUI" Version="2.7.0" />
+    <PackageVersion Include="Microsoft.WindowsAppSDK.WinUI" Version="2.7.2" />
   </ItemGroup>
 
   <!-- MVVM base types for the ViewModels project (MIT). -->

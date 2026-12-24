@@ -25,7 +25,7 @@ a read-only pre-release after M1 (R145).
 - **Test seams:** registry roots are injectable (spec 12.2). Writing tests use the Phase 0
   throwaway app hives (`TempHive`), never the live registry.
 
-**Tech Stack:** C# / .NET 10; WinUI 3 (Windows App SDK WinUI 2.7.0, unpackaged, self-contained,
+**Tech Stack:** C# / .NET 10; WinUI 3 (Windows App SDK WinUI 2.7.2, unpackaged, self-contained,
 ReadyToRun); CsWin32; CommunityToolkit.Mvvm; xUnit v3; FlaUI.UIA3; Axe.Windows; BenchmarkDotNet;
 System.Text.Json source generation; GitHub Actions on windows-latest, windows-11-arm and
 ubuntu-latest.

@@ -1288,6 +1288,16 @@ rulings record the answers, in the order the questions were asked.
   no tooltip on a disabled menu item, and the arrow keys skip it.
 - **Cost if wrong:** one small menu item class to replace with the standard one.
 
+### R173: Windows App SDK WinUI 2.7.2, with its four license exceptions renewed
+
+- **Decision:** the app moves from `Microsoft.WindowsAppSDK.WinUI` 2.7.0 to 2.7.2. The R70
+  exceptions for that package and for the `Base`, `Foundation` and `InteractiveExperiences`
+  packages it brings now name 2.7.2. The other six exceptions stay as they were.
+- **Why:** it was the last of the five updates in R159, and it waited because the license gate
+  matches exact versions. The license text of all four packages is the same, byte for byte, in
+  both versions. The owner approved the renewal on 2026-12-24.
+- **Cost if wrong:** one version and four exceptions to set back.
+
 ## Planning questions
 
 The M1 plan asked the owner five questions: encrypted exports, the portable layout, the menu bar,

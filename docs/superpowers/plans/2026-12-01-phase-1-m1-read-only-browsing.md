@@ -14,7 +14,7 @@ the install-folder audit and elevation status. A new `HiveMind.ViewModels` proje
 screen's logic and is tested on Linux and Windows against a fake source; `HiveMind.App` only binds
 views to it and supplies platform services.
 
-**Tech Stack:** C# / .NET 10; WinUI 3 (Windows App SDK WinUI 2.7.0, unpackaged, self-contained,
+**Tech Stack:** C# / .NET 10; WinUI 3 (Windows App SDK WinUI 2.7.2, unpackaged, self-contained,
 ReadyToRun); CsWin32 0.3.374; CommunityToolkit.Mvvm; System.Text.Json source generation; xUnit v3;
 FlaUI.UIA3 5.0.0; Axe.Windows; BenchmarkDotNet 0.15.8.
 
