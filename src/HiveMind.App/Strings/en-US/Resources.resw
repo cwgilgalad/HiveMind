@@ -889,4 +889,40 @@
     <value>HiveMind couldn't save this change to your settings, or couldn't record it in its journal.</value>
     <comment>Text of the error 'Settings not saved'. The journal is HiveMind's own record of what it did.</comment>
   </data>
+  <data name="Onboarding_Backup_Title" xml:space="preserve">
+    <value>Recovery key backup</value>
+    <comment>Title of every message about the recovery key backup, where the user saves the key to HiveMind's own data in a file protected by a passphrase.</comment>
+  </data>
+  <data name="Onboarding_Backup_FileName" xml:space="preserve">
+    <value>HiveMind recovery key</value>
+    <comment>File name the save dialog suggests for the recovery key backup, without its extension. Use only characters Windows allows in file names.</comment>
+  </data>
+  <data name="Onboarding_Backup_FileType" xml:space="preserve">
+    <value>HiveMind recovery key</value>
+    <comment>File type shown in the save dialog for the recovery key backup (.hmkey).</comment>
+  </data>
+  <data name="Onboarding_Backup_TooShort" xml:space="preserve">
+    <value>Use a passphrase of at least {0} characters. Several unrelated words work well.</value>
+    <comment>Shown when the passphrase for the recovery key backup is empty or too short. {0} is the smallest number of characters.</comment>
+  </data>
+  <data name="Onboarding_Backup_Mismatch" xml:space="preserve">
+    <value>The two passphrases are different. Type them again.</value>
+    <comment>Shown when the passphrase for the recovery key backup and its confirmation are not the same.</comment>
+  </data>
+  <data name="Onboarding_Backup_Failed" xml:space="preserve">
+    <value>HiveMind couldn't write the backup.</value>
+    <comment>Error shown when the recovery key backup couldn't be saved to the file the user picked.</comment>
+  </data>
+  <data name="Onboarding_Backup_Done" xml:space="preserve">
+    <value>Saved to {0}. Keep the file and the passphrase apart. HiveMind can't recover a forgotten passphrase.</value>
+    <comment>Shown when the recovery key backup was saved. {0} is the path of the file.</comment>
+  </data>
+  <data name="Tip_Inspector_Title" xml:space="preserve">
+    <value>The Inspector</value>
+    <comment>Title of the teaching tip that points at the button showing or hiding the Inspector, the pane with the selected key's details.</comment>
+  </data>
+  <data name="Tip_Inspector_Body" xml:space="preserve">
+    <value>Shows the selected key's details: when it last changed, its owner, its permissions and more. Press Ctrl+I to show or hide it.</value>
+    <comment>Text of the teaching tip 'The Inspector'. A key is a registry key. Ctrl+I is a keyboard shortcut; keep it as it is.</comment>
+  </data>
 </root>
