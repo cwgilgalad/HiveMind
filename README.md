@@ -3,6 +3,8 @@
 **A modern, safety-first Registry editor for Windows.**
 Instant search, keys that explain themselves, and changes you can preview, audit and undo.
 
+Published by Varangian Forge.
+
 > **Status: Phase 0 (foundations) is done, and Phase 1 (v0.1, "Find & Understand") is under way.**
 > The code so far is groundwork: the crypto and journal core, peer verification, the CI and
 > license gates, and an empty app shell. There's nothing to use yet. The first release, a read-only

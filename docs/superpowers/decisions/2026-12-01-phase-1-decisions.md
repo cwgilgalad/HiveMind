@@ -1236,6 +1236,33 @@ rulings record the answers, in the order the questions were asked.
 - **Cost if wrong:** two extra dispatches. A visible window that isn't active can show old
   settings. A tab torn off into its own window loses its Back and Forward history.
 
+### R168: Task 17 runs as three tasks, with one audit wrapper and async file dialogs
+
+- **Decision:**
+  - 17a adds the queue that journals reads (R154) and the system file dialogs, with no XAML. 17b
+    adds the app services, startup, the window frame, tabs, menus, status bar, notices and
+    navigation pane. 17c adds the tree, value list, address bar and inspector, their automation
+    peers, and the UI tests, one of which exports a key through the real save dialog.
+  - The best-effort audit of reads is one wrapper around the journal, made once per process, so
+    no caller can forget it.
+  - The file dialogs are async and each runs on its own STA thread.
+- **Why:** the plan's Task 17 is the biggest one left, and too big for one usage window. A dialog
+  on the UI thread would run a message loop inside whatever called it, so the app could re-enter
+  its own code while the dialog is open.
+- **Cost if wrong:** two extra dispatches. The system dialog loads the machine's shell extensions
+  into HiveMind's process, as it does for every app that uses it.
+
+### R169: The publisher is Varangian Forge
+
+- **Decision:** the company name in every file's properties, `BuildInfo.Publisher`, the README,
+  the signing policy and the About page (Task 18) name Varangian Forge. The copyright line stays
+  with the HiveMind contributors.
+- **Why:** the owner asked for it. The copyright belongs to everyone who contributes under the
+  DCO, so one publisher can't claim it.
+- **Cost if wrong:** one line in the build file, one constant and two paragraphs to change.
+  Windows prompts show the signer, not this name: an unknown publisher on the unsigned first
+  release, and SignPath Foundation after that. The name is plain text and proves nothing.
+
 ## Planning questions
 
 The M1 plan asked the owner five questions: encrypted exports, the portable layout, the menu bar,
@@ -1348,3 +1375,5 @@ R115). The owner chose how M1 is executed on 2026-12-02 (R116).
 - F-PORTACL, the portable data folder's lock: done, CI green. The implementer found that a
   permission set on a file itself survives the lock, and made it a refusal (R166). The threat
   went into E6's tampering row, since the policy test allows one row for each STRIDE letter.
+- Task 16a, the export flow and the settings page: done, CI green, inspection clean.
+- Before Task 16b: R168 and R169. The publisher's name went in as its own commit.
