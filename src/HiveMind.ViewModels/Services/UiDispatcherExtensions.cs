@@ -1,3 +1,5 @@
+using System.Runtime.ExceptionServices;
+
 namespace HiveMind.ViewModels.Services;
 
 /// <summary>Runs work on the UI thread from any thread, for the ViewModels.</summary>
@@ -48,4 +50,23 @@ internal static class UiDispatcherExtensions
         });
         return result.Task;
     }
+
+    /// <summary>
+    /// Watches work that nothing awaits and hands any fault to the UI thread, where a test's
+    /// <c>DrainAsync</c> rethrows it and the app's unhandled-exception handler sees it (Task 17). Not
+    /// async void: its throw after a test's dispatcher is disposed would end the test host.
+    /// </summary>
+    /// <param name="dispatcher">The UI thread.</param>
+    /// <param name="task">The work.</param>
+    public static void Observe(this IUiDispatcher dispatcher, Task task) =>
+        _ = task.ContinueWith(
+            static (faulted, state) =>
+            {
+                var failure = ExceptionDispatchInfo.Capture(faulted.Exception!.InnerExceptions[0]);
+                ((IUiDispatcher)state!).Post(failure.Throw);
+            },
+            dispatcher,
+            CancellationToken.None,
+            TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
+            TaskScheduler.Default);
 }

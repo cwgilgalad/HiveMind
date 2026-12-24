@@ -181,4 +181,37 @@ public sealed class FavoritesStoreTests
         Assert.Single(Directory.GetFiles(dir.Path, "favorites.json.corrupt-*"));
         Assert.NotNull(favorites.LastLoadProblem);
     }
+
+    [Fact]
+    public void Current_FollowsLoadAndSave()
+    {
+        using var dir = new TempDirectory();
+        new FavoritesStore(dir.Path).Save([F("a")]);
+        var store = new FavoritesStore(dir.Path);
+
+        // Neither ran yet, so it loads; after that the file isn't read again until Load.
+        Assert.Equal([F("a")], store.Current);
+        new FavoritesStore(dir.Path).Save([F("b")]);
+        Assert.Equal([F("a")], store.Current);
+        store.Load();
+        Assert.Equal([F("b")], store.Current);
+
+        store.Save([F("b"), F("c")]);
+        Assert.Equal([F("b"), F("c")], store.Current);
+
+        // A refused save changes nothing.
+        Assert.Throws<ArgumentException>(() => store.Save([F("d"), F("d")]));
+        Assert.Equal([F("b"), F("c")], store.Current);
+    }
+
+    [Fact]
+    public void Current_IsACopyOfWhatWasSaved()
+    {
+        using var dir = new TempDirectory();
+        var store = new FavoritesStore(dir.Path);
+        List<Favorite> list = [F("a")];
+        store.Save(list);
+        list.Add(F("b"));
+        Assert.Equal([F("a")], store.Current);
+    }
 }

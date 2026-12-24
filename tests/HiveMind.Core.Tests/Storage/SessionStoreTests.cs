@@ -158,4 +158,21 @@ public sealed class SessionStoreTests
               "PathHistory": [] }
             """;
     }
+
+    [Fact]
+    public void Load_ThisPcTab_IsKept()
+    {
+        // A tab at This PC has no key, so its path is empty; the active tab still points at it.
+        using var dir = new TempDirectory();
+        var store = new SessionStore(dir.Path);
+        var thisPc = new TabState(string.Empty, RegistryBitness.Bits32, null);
+        var contoso = new TabState(@"HKEY_LOCAL_MACHINE\SOFTWARE\Contoso", RegistryBitness.Bits64, null);
+        store.Save(new SessionState(1, [new TabState("not a path", RegistryBitness.Bits64, null), contoso, thisPc], 2, _layout, []));
+
+        var loaded = store.Load();
+
+        Assert.NotNull(loaded);
+        Assert.Equal([contoso, thisPc], loaded.Tabs);
+        Assert.Equal(1, loaded.ActiveTab);
+    }
 }

@@ -1,3 +1,4 @@
+using HiveMind.Core.Journal;
 using HiveMind.Core.Platform;
 using HiveMind.Core.Storage;
 
@@ -23,4 +24,11 @@ public sealed record HostInfo(
     FolderProblem? InstallFolderProblem,
     DataRootInfo DataRoot,
     string? DataVolumeFileSystem,
-    string UserSid);
+    string UserSid)
+{
+    /// <summary>
+    /// What was wrong with the journal when it had to be set aside at startup, or
+    /// <see langword="null"/> when it opened as it was.
+    /// </summary>
+    public JournalProblem? JournalRecoveredFrom { get; init; }
+}

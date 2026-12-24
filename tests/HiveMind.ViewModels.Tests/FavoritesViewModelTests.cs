@@ -348,6 +348,26 @@ public sealed class FavoritesViewModelTests
         }
     }
 
+    [Fact]
+    public async Task Reload_ShowsWhatAnotherWindowSaved_InOrder()
+    {
+        using var t = new TestServices();
+        var one = await NewAsync(t);
+        var two = await NewAsync(t);
+        await t.RunOnUiAsync(() => one.Add(_contoso));
+        await t.RunOnUiAsync(() => one.Add(_contoso.Child("Settings")));
+        Assert.Empty(await ItemsAsync(t, two));
+
+        await t.RunOnUiAsync(() =>
+        {
+            two.Reload();
+            return true;
+        });
+
+        Assert.Equal(await ItemsAsync(t, one), await ItemsAsync(t, two));
+        Assert.Equal(2, (await ItemsAsync(t, two)).Count);
+    }
+
     private static Task<FavoritesViewModel> NewAsync(TestServices t)
     {
         var s = t.Services;

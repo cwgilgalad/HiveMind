@@ -34,6 +34,7 @@ public sealed class TreeViewModel : ObservableObject
     private readonly Lock _gate = new();
     private TreeRowViewModel? _selected;
     private bool _showTimestamps;
+    private int _expandAllLimit;
 
     /// <summary>Creates the tree, with one collapsed row for each of the source's roots.</summary>
     /// <param name="source">Where the keys come from.</param>
@@ -55,7 +56,7 @@ public sealed class TreeViewModel : ObservableObject
         _dispatcher = dispatcher;
         _bitness = bitness;
         _localize = localize;
-        ExpandAllLimit = expandAllLimit < 1 ? DefaultExpandAllLimit : expandAllLimit;
+        ExpandAllLimit = expandAllLimit;
 
         // Roots is the source's fixed list of root keys: reading it does not touch the registry.
         Rows = new ObservableCollection<TreeRowViewModel>(
@@ -65,8 +66,15 @@ public sealed class TreeViewModel : ObservableObject
     /// <summary>The visible rows, in order: each expanded key is followed by its subkeys' rows.</summary>
     public ObservableCollection<TreeRowViewModel> Rows { get; }
 
-    /// <summary>The most keys <see cref="ExpandAllBelowAsync"/> lists.</summary>
-    public int ExpandAllLimit { get; }
+    /// <summary>
+    /// The most keys <see cref="ExpandAllBelowAsync"/> lists; setting it below 1 means
+    /// <see cref="DefaultExpandAllLimit"/> (R147). A walk under way keeps the limit it started with.
+    /// </summary>
+    public int ExpandAllLimit
+    {
+        get => _expandAllLimit;
+        set => _expandAllLimit = value < 1 ? DefaultExpandAllLimit : value;
+    }
 
     /// <summary>The selected row, or <see langword="null"/> when none is.</summary>
     public TreeRowViewModel? Selected
@@ -169,10 +177,11 @@ public sealed class TreeViewModel : ObservableObject
         ArgumentNullException.ThrowIfNull(row);
         var title = _localize("Tree_ExpandAll_Title");
         var detail = _localize("Tree_ExpandAll_Detail");
+        var limit = ExpandAllLimit;
         var expanded = 0;
         var pending = new Stack<TreeRowViewModel>();
         pending.Push(row);
-        while (pending.Count > 0 && expanded < ExpandAllLimit)
+        while (pending.Count > 0 && expanded < limit)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var next = pending.Pop();

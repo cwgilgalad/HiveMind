@@ -5,6 +5,7 @@ using System.Text;
 using HiveMind.Core.Audit;
 using HiveMind.Core.Journal;
 using HiveMind.Core.Registry;
+using HiveMind.Core.Storage;
 using HiveMind.Testing.Registry;
 using HiveMind.ViewModels.Services;
 using HiveMind.ViewModels.Shell;
@@ -627,6 +628,111 @@ public sealed class KeyTabViewModelTests
         });
         await reached.Task.WaitAsync(_timeout, Token);
         await t.Ui.DrainAsync();
+    }
+
+    [Theory]
+    [InlineData("Ends in a space ")]
+    [InlineData("\"quoted\"")]
+    [InlineData("a\0b")]
+    [InlineData("two\r\nlines")]
+    [InlineData("]")]
+    public async Task ToTabState_ThenRestore_KeepsAnyKeyName(string name)
+    {
+        using var t = new TestServices();
+        var key = _contoso.Child(name);
+        t.Fake.SetValue(key, "Start", RegValueType.DWord, [2, 0, 0, 0]);
+        using var tab = t.NewTab(RegistryBitness.Bits32);
+        await t.AwaitOnUiAsync(() => tab.NavigateAsync(key, "start"));
+        var state = await t.RunOnUiAsync(tab.ToTabState);
+        Assert.Equal(new TabState(key.ToString(), RegistryBitness.Bits32, "Start"), state);
+
+        // The session file is what carries it to the next start.
+        t.Services.Session.Save(new SessionState(1, [state], 0, new WindowLayout(1, 1, 1, 1, false), []));
+        using var restored = t.NewTab();
+        Assert.True(await t.AwaitOnUiAsync(() => restored.RestoreAsync(t.Services.Session.Load()!.Tabs[0])));
+
+        Assert.Equal(key, await t.RunOnUiAsync(() => restored.CurrentKey));
+        Assert.Equal("Start", await t.RunOnUiAsync(() => restored.Values.Selected?.Name));
+        Assert.Empty(t.Notices.Shown);
+    }
+
+    [Fact]
+    public async Task Restore_GoesIntoTheHistory_NotIntoThePathHistory()
+    {
+        using var t = new TestServices();
+        AddContoso(t.Fake);
+        using var tab = t.NewTab();
+
+        Assert.True(await t.AwaitOnUiAsync(() => tab.RestoreAsync(new TabState(_contoso.ToString(), RegistryBitness.Bits64, null))));
+        Assert.Empty(await t.RunOnUiAsync(() => tab.Address.PathHistory));
+
+        await t.AwaitOnUiAsync(() => tab.NavigateAsync(_software));
+        Assert.True(await t.RunOnUiAsync(() => tab.CanGoBack));
+        await t.AwaitOnUiAsync(tab.GoBackAsync);
+        Assert.Equal(_contoso, await t.RunOnUiAsync(() => tab.CurrentKey));
+    }
+
+    [Theory]
+    [InlineData(@"HKEY_LOCAL_MACHINE\SOFTWARE\Missing\Key", false, "SOFTWARE")]
+    [InlineData(@"HKEY_LOCAL_MACHINE\SAM\SAM\Domains", true, "SAM")]
+    [InlineData("not a path", false, null)]
+    [InlineData("", true, null)]
+    public async Task Restore_KeyThatCantBeShown_ReturnsFalse_WithoutANotice(string path, bool expected, string? reached)
+    {
+        using var t = new TestServices();
+        AddContoso(t.Fake);
+        t.Fake.AddKey(_hklm.Child("SAM").Child("SAM").Child("Domains"));
+        using var tab = t.NewTab();
+
+        Assert.Equal(expected, await t.AwaitOnUiAsync(() => tab.RestoreAsync(new TabState(path, RegistryBitness.Bits64, null))));
+
+        Assert.Equal(reached is null ? null : _hklm.Child(reached), await t.RunOnUiAsync(() => tab.CurrentKey));
+        Assert.Empty(t.Notices.Shown);
+
+        // It is where it is now, not where it was asked to go.
+        Assert.Equal(
+            reached is null ? string.Empty : _hklm.Child(reached).ToString(), await t.RunOnUiAsync(() => tab.ToTabState().Path));
+    }
+
+    [Fact]
+    public async Task Apply_ChangesTheTab_AndTheTreeOfAnotherView()
+    {
+        using var t = new TestServices();
+        using var tab = t.NewTab();
+        await t.RunOnUiAsync(() =>
+        {
+            tab.Apply(t.Settings.Current with { UseAbbreviations = false, ShowTreeTimestamps = true, ExpandAllLimit = 5, Mode = UiMode.Expert });
+            return true;
+        });
+        await t.AwaitOnUiAsync(() => tab.SetBitnessAsync(RegistryBitness.Bits32));
+
+        Assert.Equal(PathFormat.Full, tab.Address.DisplayFormat);
+        Assert.Equal(UiMode.Expert, tab.Values.Mode);
+        Assert.True(tab.Tree.ShowTimestamps);
+        Assert.Equal(5, tab.Tree.ExpandAllLimit);
+    }
+
+    [Fact]
+    public async Task Dispose_DuringANavigation_LeavesTheTabAlone()
+    {
+        var fake = new FakeRegistrySource();
+        AddContoso(fake);
+        var source = new ScriptedValuesSource(fake);
+        using var t = new TestServices(fake, source);
+        using var tab = t.NewTab();
+        var gate = source.Hold(_contoso);
+        var going = await t.RunOnUiAsync(() => tab.NavigateAsync(_contoso, "Start"));
+        await gate.Entered.WaitAsync(_timeout, Token);
+        await t.RunOnUiAsync(() =>
+        {
+            tab.Dispose();
+            return true;
+        });
+        gate.Open();
+        await going.WaitAsync(_timeout, Token);
+
+        Assert.Null(await t.RunOnUiAsync(() => tab.Values.Selected));
+        Assert.Null(await t.RunOnUiAsync(() => tab.Details.Details));
     }
 
     private static void AddContoso(FakeRegistrySource fake)

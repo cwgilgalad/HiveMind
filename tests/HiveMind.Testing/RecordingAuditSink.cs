@@ -21,6 +21,9 @@ public sealed class RecordingAuditSink : IAuditSink
         }
     }
 
+    /// <summary>What the caller set. This sink keeps every record either way.</summary>
+    public bool VerboseAudit { get; set; }
+
     /// <inheritdoc/>
     public void Record(JournalAction action, JournalBody body)
     {

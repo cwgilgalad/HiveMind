@@ -1,10 +1,10 @@
 using System.Collections.Specialized;
 using System.Globalization;
-using System.Runtime.ExceptionServices;
 using CommunityToolkit.Mvvm.ComponentModel;
 using HiveMind.Core.Audit;
 using HiveMind.Core.Journal;
 using HiveMind.Core.Registry;
+using HiveMind.Core.Storage;
 using HiveMind.ViewModels.Address;
 using HiveMind.ViewModels.Details;
 using HiveMind.ViewModels.Services;
@@ -26,7 +26,6 @@ namespace HiveMind.ViewModels.Shell;
 public sealed class KeyTabViewModel : ObservableObject, IDisposable
 {
     private readonly ShellServices _services;
-    private readonly int _expandAllLimit;
     private TreeViewModel _tree;
     private RegistryBitness _bitness;
     private RegistryPath? _currentKey;
@@ -45,6 +44,12 @@ public sealed class KeyTabViewModel : ObservableObject, IDisposable
 
     // Watches the keys the tab shows, for changes made outside HiveMind (NAV-09).
     private readonly WatchCoordinator _watches;
+
+    // The saved tab this one stands for until its key and value are shown. UI thread only.
+    private TabState? _saved;
+
+    // What Apply last got, for the tree of another view. UI thread only.
+    private HiveMindSettings _settings;
 
     // Whether Dispose ran. UI thread only.
     private bool _disposed;
@@ -67,18 +72,14 @@ public sealed class KeyTabViewModel : ObservableObject, IDisposable
         _services = services;
         _bitness = bitness;
 
-        // The tab reads the settings once: the shell makes new tabs when they change (Task 16).
-        var settings = services.Settings.Current;
-        _expandAllLimit = settings.ExpandAllLimit;
+        _settings = services.Settings.Current;
         _tree = NewTree(bitness);
         Values = new ValueListViewModel(services.Source, services.Dispatcher, services.Resolver, services.Localize);
-        Address = new AddressBarViewModel(services.Source, services.Host.UserSid)
-        {
-            DisplayFormat = settings.UseAbbreviations ? PathFormat.Abbreviated : PathFormat.Full,
-        };
+        Address = new AddressBarViewModel(services.Source, services.Host.UserSid);
         Details = new KeyDetailsViewModel(services.Source, services.Dispatcher, services.Localize);
         _watches = new WatchCoordinator(services.Source, services.Dispatcher);
         _title = services.Localize("Tab_ThisPC");
+        Apply(_settings);
         _watches.KeyChanged += OnKeyChanged;
         _tree.Rows.CollectionChanged += OnRowsChanged;
     }
@@ -159,63 +160,74 @@ public sealed class KeyTabViewModel : ObservableObject, IDisposable
     {
         ArgumentNullException.ThrowIfNull(path);
 
-        // UI thread: this navigation supersedes any in progress.
-        var navigation = ++_navigation;
-        var previous = _navigationCancellation;
-        using var cancellation = new CancellationTokenSource();
-        _navigationCancellation = cancellation;
-        CancelQuietly(previous);
-        _pending = new Target(path, valueName);
-        var tree = _tree;
-        var bitness = _bitness;
-        var token = cancellation.Token;
-        try
+        // The user chose another place than the session's.
+        _saved = null;
+        await GoAsync(path, valueName, addToHistory ? Arrival.New : Arrival.MissingNotice).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Shows the key and the selected value a session saved, in the view this tab has now. Unlike
+    /// <see cref="NavigateAsync"/> it shows no notice for a missing key, and the address bar's path
+    /// history stays as it is. A tab saved at This PC goes nowhere.
+    /// </summary>
+    /// <param name="state">The saved tab.</param>
+    /// <returns>
+    /// <see langword="false"/> when the key is missing or can't be opened, so the tab shows the nearest
+    /// one that can; <see langword="true"/> otherwise, also when a newer navigation took over.
+    /// </returns>
+    /// <exception cref="IOException">The journal couldn't record the navigation; the tab is unchanged.</exception>
+    public async Task<bool> RestoreAsync(TabState state)
+    {
+        PrepareRestore(state);
+        if (_saved is null)
         {
-            // The journal writes through to disk, so it records off the UI thread. A navigation is
-            // recorded as asked for; the sink drops it unless Verbose audit is on.
-            var target = PathFormatter.Format(path, PathFormat.Full, _services.Host.UserSid);
-            await Task.Run(
-                () => _services.Audit.Record(JournalAction.Navigation, new JournalBody(AuditKinds.Navigate, Target: target)),
-                CancellationToken.None).ConfigureAwait(false);
-
-            var row = await tree.RevealAsync(path, token).ConfigureAwait(false);
-            var load = await _services.Dispatcher.RunAsync(() => navigation == _navigation ? Show(path, row, addToHistory) : null).ConfigureAwait(false);
-            if (load is null)
-            {
-                return;
-            }
-
-            await load.ConfigureAwait(false);
-            if (valueName is not null)
-            {
-                await _services.Dispatcher.RunAsync(() => navigation == _navigation && SelectValue(valueName)).ConfigureAwait(false);
-            }
-
-            var details = await _services.Dispatcher.RunAsync(
-                () => navigation == _navigation ? Details.LoadAsync(_currentKey!, Bitness, Values.Entries, token) : null)
-                .ConfigureAwait(false);
-            if (details is not null)
-            {
-                await details.ConfigureAwait(false);
-            }
+            return true;
         }
-        catch (OperationCanceledException) when (token.IsCancellationRequested)
+
+        // The separator at the end keeps white space that ends the last key name, which the parser
+        // would trim as it does for pasted text.
+        if (PathParser.Parse(state.Path + '\\', _services.Host.UserSid) is not { } parsed)
         {
-            // A newer navigation cancelled this one; that one owns the tab now.
+            _saved = null;
+            return false;
         }
-        finally
-        {
-            await _services.Dispatcher.RunAsync(() =>
-            {
-                if (ReferenceEquals(_navigationCancellation, cancellation))
-                {
-                    _navigationCancellation = null;
-                    _pending = null;
-                }
 
-                return true;
-            }).ConfigureAwait(false);
-        }
+        return await GoAsync(parsed.Key, state.SelectedValue, Arrival.History).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// What a session keeps of the tab: its key's full form, or an empty path at This PC, its view and
+    /// its selected value. A tab still to be restored gives what it was saved as.
+    /// </summary>
+    /// <returns>The tab's state.</returns>
+    public TabState ToTabState() =>
+        _saved is { } saved
+            ? saved with { Bitness = _bitness }
+            : new TabState(_currentKey?.ToString() ?? string.Empty, _bitness, Values.Selected?.Entry?.Name);
+
+    /// <summary>
+    /// Makes the tab follow the settings: the value list's mode, the form of paths, the tree's
+    /// timestamps and its expand-all limit. A tree made later for another view follows them too.
+    /// </summary>
+    /// <param name="settings">The settings.</param>
+    public void Apply(HiveMindSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        _settings = settings;
+        Values.Mode = settings.Mode;
+        Address.DisplayFormat = settings.UseAbbreviations ? PathFormat.Abbreviated : PathFormat.Full;
+        ApplyTo(_tree);
+    }
+
+    /// <summary>Whether the tab still stands for a saved tab, which <see cref="RestoreAsync"/> has not shown yet.</summary>
+    internal bool IsWaitingToRestore => _saved is not null;
+
+    /// <summary>Makes the tab stand for a saved one until <see cref="RestoreAsync"/> shows it or the user navigates.</summary>
+    /// <param name="state">The saved tab.</param>
+    internal void PrepareRestore(TabState state)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        _saved = state.Path.Length == 0 ? null : state;
     }
 
     /// <summary>
@@ -287,7 +299,13 @@ public sealed class KeyTabViewModel : ObservableObject, IDisposable
         _tree.Rows.CollectionChanged += OnRowsChanged;
         Bitness = bitness;
         UpdateVisible();
-        return again is null ? Task.CompletedTask : NavigateAsync(again.Path, again.ValueName, addToHistory: false);
+        if (again is null)
+        {
+            return Task.CompletedTask;
+        }
+
+        // A tab whose restore this interrupts still has its key to add to the history.
+        return GoAsync(again.Path, again.ValueName, _saved is null ? Arrival.MissingNotice : Arrival.MissingNotice | Arrival.History);
     }
 
     /// <summary>
@@ -350,7 +368,7 @@ public sealed class KeyTabViewModel : ObservableObject, IDisposable
 
     /// <summary>
     /// Stops watching the keys the tab shows and ends the navigation in progress; a change that
-    /// arrives later does nothing. Task 16 calls it when a tab closes. Call it on the UI thread; a
+    /// arrives later does nothing. The shell calls it when a tab closes. Call it on the UI thread; a
     /// second call does nothing.
     /// </summary>
     public void Dispose()
@@ -361,6 +379,9 @@ public sealed class KeyTabViewModel : ObservableObject, IDisposable
         }
 
         _disposed = true;
+
+        // What the navigation in progress would still show is for nobody.
+        _navigation++;
         _watches.KeyChanged -= OnKeyChanged;
         _tree.Rows.CollectionChanged -= OnRowsChanged;
         _watches.Dispose();
@@ -406,8 +427,105 @@ public sealed class KeyTabViewModel : ObservableObject, IDisposable
 
     // R122, R147, R149: the tree's text comes from the .resw, and its expand-all limit from the
     // settings, where a value below 1 means the default.
-    private TreeViewModel NewTree(RegistryBitness bitness) =>
-        new(_services.Source, _services.Dispatcher, bitness, _expandAllLimit, _services.Localize);
+    private TreeViewModel NewTree(RegistryBitness bitness)
+    {
+        var tree = new TreeViewModel(
+            _services.Source, _services.Dispatcher, bitness, _settings.ExpandAllLimit, _services.Localize);
+        ApplyTo(tree);
+        return tree;
+    }
+
+    private void ApplyTo(TreeViewModel tree)
+    {
+        tree.ShowTimestamps = _settings.ShowTreeTimestamps;
+        tree.ExpandAllLimit = _settings.ExpandAllLimit;
+    }
+
+    // UI thread. Shows a key, for NavigateAsync, a restored tab and a change of view. Returns false when
+    // it is missing or can't be opened, so the tab stopped short of it, and true otherwise, also when a
+    // newer navigation took over.
+    private async Task<bool> GoAsync(RegistryPath path, string? valueName, Arrival arrival)
+    {
+        // The action on a notice outlives the tab.
+        if (_disposed)
+        {
+            return true;
+        }
+
+        // This navigation supersedes any in progress.
+        var navigation = ++_navigation;
+        var previous = _navigationCancellation;
+        using var cancellation = new CancellationTokenSource();
+        _navigationCancellation = cancellation;
+        CancelQuietly(previous);
+        _pending = new Target(path, valueName);
+        var tree = _tree;
+        var token = cancellation.Token;
+        try
+        {
+            // The journal writes through to disk, so it records off the UI thread. A navigation is
+            // recorded as asked for; the sink drops it unless Verbose audit is on.
+            var target = PathFormatter.Format(path, PathFormat.Full, _services.Host.UserSid);
+            await Task.Run(
+                () => _services.Audit.Record(JournalAction.Navigation, new JournalBody(AuditKinds.Navigate, Target: target)),
+                CancellationToken.None).ConfigureAwait(false);
+
+            var row = await tree.RevealAsync(path, token).ConfigureAwait(false);
+
+            // SEC-06: the tree never opens SAM or SECURITY, so stopping there is not a missing key; the
+            // value list says the hive is locked.
+            var missing = row is null || (row.Path != path && !ProtectedHives.IsProtected(row.Path));
+            var superseded = false;
+            var load = await _services.Dispatcher.RunAsync(() =>
+            {
+                superseded = navigation != _navigation;
+                return superseded ? null : Show(path, row, missing, arrival);
+            }).ConfigureAwait(false);
+            if (load is null)
+            {
+                return superseded || !missing;
+            }
+
+            await load.ConfigureAwait(false);
+            var details = await _services.Dispatcher.RunAsync(() =>
+            {
+                if (navigation != _navigation)
+                {
+                    return null;
+                }
+
+                if (valueName is not null)
+                {
+                    SelectValue(valueName);
+                }
+
+                _saved = null;
+                return Details.LoadAsync(_currentKey!, Bitness, Values.Entries, token);
+            }).ConfigureAwait(false);
+            if (details is not null)
+            {
+                await details.ConfigureAwait(false);
+            }
+
+            return !missing;
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            // A newer navigation cancelled this one; that one owns the tab now.
+            return true;
+        }
+        finally
+        {
+            await _services.Dispatcher.RunAsync(() =>
+            {
+                if (ReferenceEquals(_navigationCancellation, cancellation))
+                {
+                    _navigationCancellation = null;
+                    _pending = null;
+                }
+            }).ConfigureAwait(false);
+        }
+    }
 
     private Task GoThroughHistoryAsync(RegistryPath? path)
     {
@@ -417,11 +535,21 @@ public sealed class KeyTabViewModel : ObservableObject, IDisposable
 
     // UI thread. Shows the key the tree reached and starts loading its values; null when there is
     // nothing to load because the source has no such root.
-    private Task? Show(RegistryPath requested, TreeRowViewModel? row, bool addToHistory)
+    private Task? Show(RegistryPath requested, TreeRowViewModel? row, bool missing, Arrival arrival)
     {
+        if (missing)
+        {
+            // The saved key can't be shown, so the session keeps what the tab shows now.
+            _saved = null;
+        }
+
+        if (missing && arrival.HasFlag(Arrival.MissingNotice))
+        {
+            ShowMissing(requested, row?.Path);
+        }
+
         if (row is null)
         {
-            ShowMissing(requested, null);
             return null;
         }
 
@@ -430,18 +558,15 @@ public sealed class KeyTabViewModel : ObservableObject, IDisposable
         CurrentKey = reached;
         Address.Show(reached);
         Title = TitleFor(reached);
-        if (addToHistory)
+        if (arrival.HasFlag(Arrival.History))
         {
             History.Push(reached);
-            Address.Remember(reached);
             UpdateCanGo();
         }
 
-        // SEC-06: the tree never opens SAM or SECURITY, so stopping there is not a missing key; the
-        // value list says the hive is locked.
-        if (reached != requested && !ProtectedHives.IsProtected(reached))
+        if (arrival.HasFlag(Arrival.PathHistory))
         {
-            ShowMissing(requested, reached);
+            Address.Remember(reached);
         }
 
         // Selecting a key again means its change has been seen.
@@ -506,7 +631,7 @@ public sealed class KeyTabViewModel : ObservableObject, IDisposable
         }
 
         _changes[key] = false;
-        Observe(RefreshChangedAsync(key));
+        _services.Dispatcher.Observe(RefreshChangedAsync(key));
     }
 
     private async Task RefreshChangedAsync(RegistryPath key)
@@ -588,21 +713,6 @@ public sealed class KeyTabViewModel : ObservableObject, IDisposable
     private bool StillShows(int navigation, RegistryPath key) =>
         !_disposed && navigation == _navigation && key == _currentKey;
 
-    // Starts work the tab doesn't await and hands any fault to the UI thread, where a test's
-    // DrainAsync rethrows it and the app's unhandled-exception handler sees it (Task 17). Not async
-    // void: its throw after a test's dispatcher is disposed would end the test host.
-    private void Observe(Task task) =>
-        _ = task.ContinueWith(
-            static (faulted, state) =>
-            {
-                var failure = ExceptionDispatchInfo.Capture(faulted.Exception!.InnerExceptions[0]);
-                ((IUiDispatcher)state!).Post(failure.Throw);
-            },
-            _services.Dispatcher,
-            CancellationToken.None,
-            TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
-            TaskScheduler.Default);
-
     // UI thread. The Warning notice for a key that is missing or can't be opened, offering the
     // nearest one that can.
     private void ShowMissing(RegistryPath requested, RegistryPath? nearest)
@@ -639,6 +749,25 @@ public sealed class KeyTabViewModel : ObservableObject, IDisposable
 
     private string Format(string key, string argument) =>
         string.Format(CultureInfo.CurrentCulture, _services.Localize(key), argument);
+
+    // What reaching a key does besides showing it.
+    [Flags]
+    private enum Arrival
+    {
+        None = 0,
+
+        // It goes into the tab's Back and Forward history.
+        History = 1,
+
+        // It goes into the address bar's path history.
+        PathHistory = 2,
+
+        // A key that is missing or can't be opened shows a notice.
+        MissingNotice = 4,
+
+        // The user went there.
+        New = History | PathHistory | MissingNotice,
+    }
 
     // A key to show, and the value to select there.
     private sealed record Target(RegistryPath Path, string? ValueName);

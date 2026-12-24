@@ -14,6 +14,9 @@ public sealed class FavoritesStore
 
     private readonly JsonStore<FavoritesFile> _file;
 
+    // What the last Load or Save left; null when neither ran.
+    private IReadOnlyList<Favorite>? _current;
+
     /// <summary>Creates a store for the favorites in <paramref name="dataRoot"/>.</summary>
     /// <param name="dataRoot">The data root (<see cref="DataRoot"/>).</param>
     public FavoritesStore(string dataRoot)
@@ -33,12 +36,18 @@ public sealed class FavoritesStore
     public string? LastLoadProblem => _file.LastLoadProblem;
 
     /// <summary>
+    /// The favorites the last <see cref="Load"/> or <see cref="Save"/> left, in menu order; the first
+    /// use loads them when neither ran. Windows that share the store share these.
+    /// </summary>
+    public IReadOnlyList<Favorite> Current => _current ?? Load();
+
+    /// <summary>
     /// Reads the favorites. A missing file gives an empty list. A damaged one, including one that
     /// <see cref="Save"/> would refuse, gives an empty list and is kept as
     /// <c>favorites.json.corrupt-&lt;UTC stamp&gt;</c> (R141, R142).
     /// </summary>
     /// <returns>The favorites, in menu order.</returns>
-    public IReadOnlyList<Favorite> Load() => _file.Load()?.Favorites ?? [];
+    public IReadOnlyList<Favorite> Load() => _current = _file.Load()?.Favorites ?? [];
 
     /// <summary>Writes the favorites.</summary>
     /// <param name="favorites">The favorites, in menu order.</param>
@@ -51,7 +60,9 @@ public sealed class FavoritesStore
     public void Save(IReadOnlyList<Favorite> favorites)
     {
         ArgumentNullException.ThrowIfNull(favorites);
-        _file.Save(new FavoritesFile(FavoritesFile.CurrentSchemaVersion, favorites));
+        IReadOnlyList<Favorite> saved = [.. favorites];
+        _file.Save(new FavoritesFile(FavoritesFile.CurrentSchemaVersion, saved));
+        _current = saved;
     }
 
     /// <summary>Writes the favorites as an export file, in the format of <c>favorites.json</c>.</summary>

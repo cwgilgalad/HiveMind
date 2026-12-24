@@ -51,7 +51,8 @@ public sealed class SessionStore
         var activeTab = 0;
         for (var i = 0; i < state.Tabs.Count; i++)
         {
-            if (PathParser.Parse(state.Tabs[i].Path) is null)
+            // A tab at This PC has no key: its path is empty.
+            if (state.Tabs[i].Path.Length > 0 && PathParser.Parse(state.Tabs[i].Path) is null)
             {
                 continue;
             }

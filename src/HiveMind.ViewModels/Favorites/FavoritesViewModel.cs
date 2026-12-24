@@ -38,7 +38,7 @@ public sealed class FavoritesViewModel : ObservableObject
     private readonly IUiDispatcher _dispatcher;
     private readonly Func<string, string> _localize;
 
-    /// <summary>Loads the saved favorites into <see cref="Items"/>.</summary>
+    /// <summary>Shows the store's favorites in <see cref="Items"/>, loading them if nothing has yet.</summary>
     /// <param name="store">Where the favorites are saved.</param>
     /// <param name="audit">The journal that records exports and imports.</param>
     /// <param name="notices">Where outcomes and errors are shown.</param>
@@ -65,11 +65,30 @@ public sealed class FavoritesViewModel : ObservableObject
         _dialogs = dialogs;
         _dispatcher = dispatcher;
         _localize = localize;
-        Items = new ObservableCollection<Favorite>(store.Load());
+        Items = new ObservableCollection<Favorite>(store.Current);
     }
 
     /// <summary>The favorites, in the user's order.</summary>
     public ObservableCollection<Favorite> Items { get; }
+
+    /// <summary>
+    /// Makes <see cref="Items"/> equal to what the store holds, which another window may have changed.
+    /// When they are equal already, nothing changes.
+    /// </summary>
+    public void Reload()
+    {
+        var current = _store.Current;
+        if (Items.SequenceEqual(current))
+        {
+            return;
+        }
+
+        Items.Clear();
+        foreach (var favorite in current)
+        {
+            Items.Add(favorite);
+        }
+    }
 
     /// <summary>
     /// Adds a favorite for a key, named after the key unless a name is given. A key that is already

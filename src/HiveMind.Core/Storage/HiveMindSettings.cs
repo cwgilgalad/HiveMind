@@ -91,7 +91,7 @@ public sealed record HiveMindSettings
     /// <summary>Whether the first-run welcome has been seen.</summary>
     public bool FirstRunCompleted { get; init; }
 
-    /// <summary>The ids of the tips already shown.</summary>
+    /// <summary>The ids of the tips and one-time notices already shown.</summary>
     public ImmutableHashSet<string> TipsShown { get; init; } = [];
 
     /// <summary>The value list's column widths, by column name.</summary>

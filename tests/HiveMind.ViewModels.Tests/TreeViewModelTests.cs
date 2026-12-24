@@ -416,6 +416,25 @@ public sealed class TreeViewModelTests
     }
 
     [Fact]
+    public async Task ExpandAllLimit_Set_IsUsedByTheNextWalk()
+    {
+        using var ui = new TestDispatcher();
+        var fake = new FakeRegistrySource();
+        var big = _hkcu.Child("Big");
+        AddChildren(fake, big, 20);
+        var tree = NewTree(fake, ui, expandAllLimit: 100);
+        await ExpandAsync(ui, tree, RowAt(tree, _hkcu));
+
+        tree.ExpandAllLimit = 7;
+        Assert.Equal(7, await AwaitOnUiAsync(ui, () => tree.ExpandAllBelowAsync(RowAt(tree, big), null, Token)));
+
+        // R147: below 1 means the default.
+        tree.ExpandAllLimit = 0;
+        Assert.Equal(TreeViewModel.DefaultExpandAllLimit, tree.ExpandAllLimit);
+        Assert.Equal(21, await AwaitOnUiAsync(ui, () => tree.ExpandAllBelowAsync(RowAt(tree, big), null, Token)));
+    }
+
+    [Fact]
     public async Task ExpandAllBelow_LimitBelowOne_StopsAtTenThousand()
     {
         using var ui = new TestDispatcher();

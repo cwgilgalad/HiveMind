@@ -192,6 +192,9 @@ public sealed class SettingsViewModel : ObservableObject
         });
     }
 
+    /// <summary>Shows what the store holds, which another window may have changed.</summary>
+    internal void Reload() => ShowPage(_store.Current);
+
     private void ShowPage(HiveMindSettings page)
     {
         var before = _page;

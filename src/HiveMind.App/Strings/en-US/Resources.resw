@@ -925,4 +925,52 @@
     <value>Shows the selected key's details: when it last changed, its owner, its permissions and more. Press Ctrl+I to show or hide it.</value>
     <comment>Text of the teaching tip 'The Inspector'. A key is a registry key. Ctrl+I is a keyboard shortcut; keep it as it is.</comment>
   </data>
+  <data name="Shell_FileProblem_Title" xml:space="preserve">
+    <value>HiveMind couldn't use a saved file</value>
+    <comment>Title of the warning at startup when the settings, favorites or session file couldn't be read.</comment>
+  </data>
+  <data name="Shell_SettingsProblem_Message" xml:space="preserve">
+    <value>Your settings couldn't be read, so HiveMind started with the default settings.</value>
+    <comment>Text of the warning 'HiveMind couldn't use a saved file' for the settings file.</comment>
+  </data>
+  <data name="Shell_FavoritesProblem_Message" xml:space="preserve">
+    <value>Your favorites couldn't be read, so the list starts empty.</value>
+    <comment>Text of the warning 'HiveMind couldn't use a saved file' for the favorites file. The list is the list of favorite registry keys.</comment>
+  </data>
+  <data name="Shell_SessionProblem_Message" xml:space="preserve">
+    <value>Your last session couldn't be read, so HiveMind started with a new tab.</value>
+    <comment>Text of the warning 'HiveMind couldn't use a saved file' for the session file, which keeps the tabs that were open.</comment>
+  </data>
+  <data name="Shell_JournalRecovered_Title" xml:space="preserve">
+    <value>HiveMind's history was damaged</value>
+    <comment>Title of the warning at startup when HiveMind's own record of what was done with it was damaged.</comment>
+  </data>
+  <data name="Shell_JournalRecovered_Message" xml:space="preserve">
+    <value>HiveMind kept the damaged file and started a new one. New actions are recorded as usual.</value>
+    <comment>Text of the warning 'HiveMind's history was damaged'.</comment>
+  </data>
+  <data name="Journal_WriteFailed_Title" xml:space="preserve">
+    <value>HiveMind couldn't write to its history</value>
+    <comment>Title of the error shown when HiveMind couldn't record an action in its own history file.</comment>
+  </data>
+  <data name="Journal_WriteFailed_Message" xml:space="preserve">
+    <value>The action may not be complete, because HiveMind records what it does. Check that the disk isn't full, then try again.</value>
+    <comment>Text of the error 'HiveMind couldn't write to its history'.</comment>
+  </data>
+  <data name="Session_KeysGone_Title" xml:space="preserve">
+    <value>Some tabs couldn't be restored</value>
+    <comment>Title of the warning at startup when tabs from the last session couldn't show their registry keys.</comment>
+  </data>
+  <data name="Session_KeysGone_Message" xml:space="preserve">
+    <value>Keys from your last session are missing or can't be opened. Their tabs show the nearest key that can.</value>
+    <comment>Text of the warning 'Some tabs couldn't be restored'. A key is a registry key; the nearest key is the closest one above it. The missing keys are listed below the text.</comment>
+  </data>
+  <data name="Session_SaveFailed_Title" xml:space="preserve">
+    <value>HiveMind couldn't save your session</value>
+    <comment>Title of the warning shown when the open tabs couldn't be saved.</comment>
+  </data>
+  <data name="Session_SaveFailed_Message" xml:space="preserve">
+    <value>Your open tabs may not come back the next time you start HiveMind.</value>
+    <comment>Text of the warning 'HiveMind couldn't save your session'.</comment>
+  </data>
 </root>
