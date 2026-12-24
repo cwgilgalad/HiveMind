@@ -1263,6 +1263,31 @@ rulings record the answers, in the order the questions were asked.
   Windows prompts show the signer, not this name: an unknown publisher on the unsigned first
   release, and SignPath Foundation after that. The name is plain text and proves nothing.
 
+### R170: The journal's master key stays open while HiveMind runs
+
+- **Decision:** HiveMind opens the master key once at startup, keeps it for the life of the
+  process, and exports that same key when the user makes a recovery backup.
+- **Why:** opening the key again after its file went missing would make a new key, and the backup
+  would then hold a key that can't open the journal.
+- **Cost if wrong:** the key is in memory longer, in a process that already holds the journal's
+  key made from it.
+
+### R171: M1 can make a recovery backup but has no screen to restore one
+
+- **Decision:** when the master key can't be opened, HiveMind says so, changes nothing and
+  closes. The code that reads a backup is in Core and tested, but no M1 screen uses it.
+- **Why:** the plan has no task for a restore, and it needs its own design: it replaces a key.
+- **Cost if wrong:** a user who has a backup and has lost the key waits for a later version. The
+  M1 report asks the owner when to build it.
+
+### R172: A disabled menu command stays reachable and says why
+
+- **Decision:** a command that can't run now looks disabled and reads as disabled to a screen
+  reader, but the keyboard and the pointer can still reach it, and its tooltip says why.
+- **Why:** the plan's Task 17 wants a disabled item's tooltip to give the reason, but WinUI shows
+  no tooltip on a disabled menu item, and the arrow keys skip it.
+- **Cost if wrong:** one small menu item class to replace with the standard one.
+
 ## Planning questions
 
 The M1 plan asked the owner five questions: encrypted exports, the portable layout, the menu bar,
