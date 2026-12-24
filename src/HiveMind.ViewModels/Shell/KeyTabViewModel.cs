@@ -155,7 +155,6 @@ public sealed class KeyTabViewModel : ObservableObject, IDisposable
     /// Back and Forward pass <see langword="false"/>.
     /// </param>
     /// <returns>A task that completes when the key and its values are shown, or a newer navigation took over.</returns>
-    /// <exception cref="IOException">The journal couldn't record the navigation; the tab is unchanged.</exception>
     public async Task NavigateAsync(RegistryPath path, string? valueName = null, bool addToHistory = true)
     {
         ArgumentNullException.ThrowIfNull(path);
@@ -175,7 +174,6 @@ public sealed class KeyTabViewModel : ObservableObject, IDisposable
     /// <see langword="false"/> when the key is missing or can't be opened, so the tab shows the nearest
     /// one that can; <see langword="true"/> otherwise, also when a newer navigation took over.
     /// </returns>
-    /// <exception cref="IOException">The journal couldn't record the navigation; the tab is unchanged.</exception>
     public async Task<bool> RestoreAsync(TabState state)
     {
         PrepareRestore(state);
@@ -473,12 +471,10 @@ public sealed class KeyTabViewModel : ObservableObject, IDisposable
         var token = cancellation.Token;
         try
         {
-            // The journal writes through to disk, so it records off the UI thread. A navigation is
-            // recorded as asked for; the sink drops it unless Verbose audit is on.
+            // A navigation is recorded as asked for. The App passes a QueuedReadAudit, which drops the
+            // record unless Verbose audit is on, writes it off this thread, and never fails here (R154).
             var target = PathFormatter.Format(path, PathFormat.Full, _services.Host.UserSid);
-            await Task.Run(
-                () => _services.Audit.Record(JournalAction.Navigation, new JournalBody(AuditKinds.Navigate, Target: target)),
-                CancellationToken.None).ConfigureAwait(false);
+            _services.Audit.Record(JournalAction.Navigation, new JournalBody(AuditKinds.Navigate, Target: target));
 
             var row = await tree.RevealAsync(path, token).ConfigureAwait(false);
 
@@ -732,7 +728,7 @@ public sealed class KeyTabViewModel : ObservableObject, IDisposable
             _services.Localize("Navigate_KeyMissingTitle"),
             Format("Navigate_KeyMissing", Address.FormatForDisplay(requested)),
             ActionLabel: nearest is null ? null : Format("Navigate_GoToParent", Address.FormatForDisplay(nearest)),
-            Action: nearest is null ? null : () => _ = NavigateAsync(nearest)));
+            Action: nearest is null ? null : () => _services.Dispatcher.Observe(NavigateAsync(nearest))));
     }
 
     // UI thread. Selects the value with that name, ignoring case; a value that isn't there selects

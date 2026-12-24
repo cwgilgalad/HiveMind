@@ -155,7 +155,9 @@ public sealed partial class UserJournal : IAuditSink, IDisposable
     /// </summary>
     /// <exception cref="ArgumentNullException"><paramref name="body"/> is null.</exception>
     /// <exception cref="ArgumentException">The sealed body would be longer than 16 MiB. Nothing is written.</exception>
-    /// <exception cref="ObjectDisposedException">The journal has been disposed.</exception>
+    /// <exception cref="ObjectDisposedException">
+    /// The journal has been disposed. An action that would be skipped is skipped instead (R154).
+    /// </exception>
     /// <exception cref="IOException">
     /// The record couldn't be written, even after reopening the journal once. The next call reopens it
     /// again before it writes.
@@ -163,12 +165,12 @@ public sealed partial class UserJournal : IAuditSink, IDisposable
     public void Record(JournalAction action, JournalBody body)
     {
         ArgumentNullException.ThrowIfNull(body);
-        ObjectDisposedException.ThrowIf(_disposed, this);
         if (action is JournalAction.Navigation or JournalAction.Search && !_verboseAudit)
         {
             return;
         }
 
+        ObjectDisposedException.ThrowIf(_disposed, this);
         var entry = new JournalEntry(action, _actorSid, _elevated, body);
         lock (_gate)
         {

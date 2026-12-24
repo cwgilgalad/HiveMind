@@ -250,8 +250,22 @@ public sealed class UserJournalTests
         var journal = UserJournal.Open(dir.Path, Key, Sid, elevated: false);
         journal.Dispose();
         Assert.Throws<ObjectDisposedException>(() => journal.Record(JournalAction.Configuration, Body(AuditKinds.SettingChanged)));
+    }
 
-        // An action Verbose audit would skip still reports the closed journal.
+    [Fact]
+    public void Record_NavigationAfterDispose_VerboseOff_DoesNothing()
+    {
+        using var dir = new TempDirectory();
+        var journal = UserJournal.Open(dir.Path, Key, Sid, elevated: false);
+        var path = journal.CurrentSegmentPath;
+        journal.Dispose();
+
+        journal.Record(JournalAction.Navigation, Body(AuditKinds.Navigate));
+        journal.Record(JournalAction.Search, Body(AuditKinds.Navigate));
+        Assert.Empty(JournalReader.ReadRecords(path));
+
+        // With Verbose audit on, the record is wanted, so the closed journal reports itself.
+        journal.VerboseAudit = true;
         Assert.Throws<ObjectDisposedException>(() => journal.Record(JournalAction.Navigation, Body(AuditKinds.Navigate)));
     }
 

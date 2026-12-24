@@ -101,6 +101,32 @@ public sealed class KeyTabViewModelTests
     }
 
     [Fact]
+    public async Task MissingKeyNotice_ActionFails_TheFailureReachesTheUiThread()
+    {
+        using var t = new TestServices();
+        AddContoso(t.Fake);
+        var broken = false;
+        var journal = new FakeAuditSink(_ =>
+        {
+            if (broken)
+            {
+                throw new InvalidOperationException("A bug.");
+            }
+        });
+        using var tab = new KeyTabViewModel(t.Services with { Audit = journal }, RegistryBitness.Bits64);
+        await t.AwaitOnUiAsync(() => tab.NavigateAsync(_software.Child("Missing")));
+        var action = Assert.Single(t.Notices.Shown).Action;
+        Assert.NotNull(action);
+        await t.Ui.DrainAsync();
+
+        broken = true;
+        t.Ui.Post(action);
+
+        var thrown = await Assert.ThrowsAsync<AggregateException>(t.Ui.DrainAsync);
+        Assert.Equal("A bug.", Assert.IsType<InvalidOperationException>(Assert.Single(thrown.InnerExceptions)).Message);
+    }
+
+    [Fact]
     public async Task NavigateToText_NotAPath_ReturnsFalse_ShowsFormatHint()
     {
         using var t = new TestServices();
@@ -203,6 +229,24 @@ public sealed class KeyTabViewModelTests
         var body = JournalReader.DecryptBody(record, t.JournalKey);
         Assert.Equal(AuditKinds.Navigate, body.Kind);
         Assert.Equal(@"HKEY_LOCAL_MACHINE\SOFTWARE", body.Target);
+    }
+
+    [Fact]
+    public async Task NavigateAsync_AuditCannotBeWritten_StillShowsTheKey()
+    {
+        using var t = new TestServices();
+        AddContoso(t.Fake);
+        var journal = new FakeAuditSink(_ => throw new IOException("The disk is full."));
+        var audit = new QueuedReadAudit(journal, t.Ui, t.Notices, EnUs.Get);
+        using var tab = new KeyTabViewModel(t.Services with { Audit = audit }, RegistryBitness.Bits64);
+
+        await t.AwaitOnUiAsync(() => tab.NavigateAsync(_contoso));
+
+        Assert.Equal(_contoso, await t.RunOnUiAsync(() => tab.CurrentKey));
+        Assert.Contains("Start", await t.RunOnUiAsync(() => tab.Values.Rows.Select(r => r.Name).ToList()));
+        await audit.FlushAsync().WaitAsync(_timeout, Token);
+        await t.Ui.DrainAsync();
+        Assert.Equal(EnUs.Get("Audit_ReadFailed_Title"), Assert.Single(t.Notices.Shown).Title);
     }
 
     [Fact]

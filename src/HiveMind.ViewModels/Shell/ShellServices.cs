@@ -15,7 +15,10 @@ namespace HiveMind.ViewModels.Shell;
 /// <param name="FileDialogs">The system's open and save dialogs.</param>
 /// <param name="Notices">Where notices and toasts go.</param>
 /// <param name="Operations">Runs long operations off the UI thread (UX-06).</param>
-/// <param name="Audit">The per-user journal; it drops navigation unless Verbose audit is on.</param>
+/// <param name="Audit">
+/// The per-user journal, which the App wraps in a <see cref="QueuedReadAudit"/>; it drops navigation
+/// unless Verbose audit is on.
+/// </param>
 /// <param name="Settings">The user's settings.</param>
 /// <param name="Favorites">The user's favorites.</param>
 /// <param name="Session">The tabs and path history kept between runs.</param>

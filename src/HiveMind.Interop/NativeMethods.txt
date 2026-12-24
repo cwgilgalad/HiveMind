@@ -41,3 +41,8 @@ HKEY_*
 KEY_*
 REG_*
 GetCurrentProcess
+FileSaveDialog
+FileOpenDialog
+IFileSaveDialog
+IFileOpenDialog
+HRESULT_FROM_WIN32

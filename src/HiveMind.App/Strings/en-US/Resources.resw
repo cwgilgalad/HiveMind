@@ -1021,4 +1021,12 @@
     <value>HiveMind stopped after {0:N0} keys. You can raise the limit in Settings.</value>
     <comment>A message after the command Expand all below stopped at its limit. {0} is how many registry keys were expanded. Settings is the page of that name.</comment>
   </data>
+  <data name="Audit_ReadFailed_Title" xml:space="preserve">
+    <value>Browsing isn't being recorded</value>
+    <comment>The title of a warning. With the setting Verbose audit on, HiveMind records in its own journal which registry keys the user opens and searches; that failed.</comment>
+  </data>
+  <data name="Audit_ReadFailed_Message" xml:space="preserve">
+    <value>HiveMind couldn't write to its journal, so some keys you open or search may be missing from it. Verbose audit is still on.</value>
+    <comment>The text under the title "Browsing isn't being recorded". HiveMind is the app's name. The journal is HiveMind's record of what the user did. Verbose audit is the setting of that name. A key is a registry key.</comment>
+  </data>
 </root>
