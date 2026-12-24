@@ -1298,6 +1298,17 @@ rulings record the answers, in the order the questions were asked.
   both versions. The owner approved the renewal on 2026-12-24.
 - **Cost if wrong:** one version and four exceptions to set back.
 
+### R177: A saved path keeps white space at the end of a key name
+
+- **Decision:** `PathParser.ParseSaved` reads a path that HiveMind saved or listed: a favorite, a
+  tab, an entry of the address history, a suggestion, or one of regedit's favorites. White space
+  at its end belongs to the key's name. Text the user types or pastes is still trimmed.
+- **Why:** the registry allows a key named `Run ` beside `Run`. Trimming the saved path opened the
+  twin without the space and showed its values as if they were the favorite's, and malware uses
+  such names to be missed.
+- **Cost if wrong:** a file edited by hand with a stray space at the end of a path names a key
+  that isn't there, and HiveMind says so.
+
 ## Planning questions
 
 The M1 plan asked the owner five questions: encrypted exports, the portable layout, the menu bar,
