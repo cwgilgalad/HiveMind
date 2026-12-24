@@ -1377,3 +1377,4 @@ R115). The owner chose how M1 is executed on 2026-12-02 (R116).
   went into E6's tampering row, since the policy test allows one row for each STRIDE letter.
 - Task 16a, the export flow and the settings page: done, CI green, inspection clean.
 - Before Task 16b: R168 and R169. The publisher's name went in as its own commit.
+- Task 16b, onboarding, the recovery backup and the first tip: done, CI green, inspection clean.
