@@ -103,14 +103,12 @@ public sealed class FavoritesViewModel : ObservableObject
     public Favorite? Add(RegistryPath path, string? name = null)
     {
         ArgumentNullException.ThrowIfNull(path);
-        var fullPath = PathFormatter.Format(path, PathFormat.Full);
-        var existing = Items.FirstOrDefault(f => string.Equals(FullForm(f.Path), fullPath, StringComparison.OrdinalIgnoreCase));
-        if (existing is not null)
+        if (ForKey(path) is { } existing)
         {
             return existing;
         }
 
-        var favorite = new Favorite(NewId(), name ?? path.Leaf, fullPath, null, null, null, null);
+        var favorite = new Favorite(NewId(), name ?? path.Leaf, PathFormatter.Format(path, PathFormat.Full), null, null, null, null);
         if (!TrySave([.. Items, favorite]))
         {
             return null;
@@ -165,6 +163,16 @@ public sealed class FavoritesViewModel : ObservableObject
     /// <param name="hotkey">The hotkey's number.</param>
     /// <returns>The favorite, or <see langword="null"/> when none has that hotkey.</returns>
     public Favorite? ForHotkey(int hotkey) => Items.FirstOrDefault(f => f.Hotkey == hotkey);
+
+    /// <summary>Returns the favorite for a key, whatever form or case its path was saved in.</summary>
+    /// <param name="path">The key.</param>
+    /// <returns>The first favorite with that key, or <see langword="null"/>.</returns>
+    public Favorite? ForKey(RegistryPath path)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        var fullPath = PathFormatter.Format(path, PathFormat.Full);
+        return Items.FirstOrDefault(f => string.Equals(FullForm(f.Path), fullPath, StringComparison.OrdinalIgnoreCase));
+    }
 
     /// <summary>
     /// Adds regedit's favorites that aren't favorites yet, journals the import when it added any,

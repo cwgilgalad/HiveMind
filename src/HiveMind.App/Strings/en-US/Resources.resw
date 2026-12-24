@@ -973,4 +973,52 @@
     <value>Your open tabs may not come back the next time you start HiveMind.</value>
     <comment>Text of the warning 'HiveMind couldn't save your session'.</comment>
   </data>
+  <data name="Reason_NeedsKey" xml:space="preserve">
+    <value>Open a key first.</value>
+    <comment>The reason a command is turned off, shown in a message and a tooltip. The command works on the registry key the tab shows, and it shows none.</comment>
+  </data>
+  <data name="Reason_NeedsTreeKey" xml:space="preserve">
+    <value>Select a key in the tree first.</value>
+    <comment>The reason a command is turned off, shown in a message and a tooltip. The command works on the registry key selected in the tree.</comment>
+  </data>
+  <data name="Reason_NoEarlierKey" xml:space="preserve">
+    <value>This tab has no earlier key.</value>
+    <comment>The reason a command is turned off, shown in a message and a tooltip. For Back: the tab showed no other registry key before this one.</comment>
+  </data>
+  <data name="Reason_NoLaterKey" xml:space="preserve">
+    <value>This tab has no later key.</value>
+    <comment>The reason a command is turned off, shown in a message and a tooltip. For Forward: the user has not gone back in this tab.</comment>
+  </data>
+  <data name="Reason_NoParent" xml:space="preserve">
+    <value>There is no key above this one.</value>
+    <comment>The reason a command is turned off, shown in a message and a tooltip. For Parent key: the registry key is at the top of the tree.</comment>
+  </data>
+  <data name="Reason_NotAFavorite" xml:space="preserve">
+    <value>This key isn't one of your favorites.</value>
+    <comment>The reason a command is turned off, shown in a message and a tooltip. For Remove from favorites.</comment>
+  </data>
+  <data name="Reason_NoFavorite" xml:space="preserve">
+    <value>No favorite uses Ctrl+{0}. Choose one in Organize favorites.</value>
+    <comment>The reason a command is turned off, shown in a message and a tooltip. {0} is a digit from 1 to 9; Ctrl+{0} is a keyboard shortcut. Organize favorites is the menu command of that name.</comment>
+  </data>
+  <data name="CopyPath_NameHasNul" xml:space="preserve">
+    <value>A key name in this path has a NUL character, and the clipboard can't carry one.</value>
+    <comment>The reason a Copy path command is turned off. NUL is the character with the code 0.</comment>
+  </data>
+  <data name="CopyPath_CantRegExe" xml:space="preserve">
+    <value>A key name in this path has a line break or a double quote, which a reg.exe command can't hold.</value>
+    <comment>The reason a Copy path command is turned off. reg.exe is a Windows program.</comment>
+  </data>
+  <data name="CopyPath_CantRegHeader" xml:space="preserve">
+    <value>A key name in this path has a line break, which a .reg file header can't hold.</value>
+    <comment>The reason a Copy path command is turned off. A .reg file is a registry file; its header is the line that names a key.</comment>
+  </data>
+  <data name="CopyPath_CantNative" xml:space="preserve">
+    <value>HKEY_CLASSES_ROOT merges two keys, so it has no single native path.</value>
+    <comment>The reason a Copy path command is turned off. HKEY_CLASSES_ROOT is a registry root's name; the native path is the Windows kernel's name for a key.</comment>
+  </data>
+  <data name="Tree_ExpandAll_LimitReached" xml:space="preserve">
+    <value>HiveMind stopped after {0:N0} keys. You can raise the limit in Settings.</value>
+    <comment>A message after the command Expand all below stopped at its limit. {0} is how many registry keys were expanded. Settings is the page of that name.</comment>
+  </data>
 </root>

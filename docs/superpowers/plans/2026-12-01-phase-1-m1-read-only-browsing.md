@@ -2165,7 +2165,7 @@ UX-11 (settings UI logic), VIEW-06 (display options).
   - `SettingsViewModel(SettingsStore store, Action<HiveMindSettings> apply)` with one property per
     `HiveMindSettings` field the UI edits, and `void Save()`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```csharp
 [Fact] public async Task Initialize_NoSession_OneTabAtThisPc()
@@ -2202,12 +2202,12 @@ UX-11 (settings UI logic), VIEW-06 (display options).
 Notices, toasts and dialog text are compared with `EnUs.Get(key)`, never an English literal
 (R122).
 
-- [ ] **Step 2: Run the tests to verify they fail**
+- [x] **Step 2: Run the tests to verify they fail**
 
 Run: `dotnet test tests/HiveMind.ViewModels.Tests -c Release --filter "FullyQualifiedName~Shell|FullyQualifiedName~Export|FullyQualifiedName~Onboarding|FullyQualifiedName~SettingsViewModel"`
 Expected: build error, `ShellViewModel` is not defined.
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 - Exports run through `IOperationRunner`, write to `<file>.partial` and rename on success, and
   journal `DataMovement` only after the file is complete (scope, format, destination, counts;
@@ -2223,11 +2223,11 @@ Expected: build error, `ShellViewModel` is not defined.
   (spec 7.9), and the recovery backup goes through `ExportRecoveryKey` (Phase 0's
   `MasterKeyBackup.Export` in the App) to a file the user picks.
 
-- [ ] **Step 4: Run the tests to verify they pass**
+- [x] **Step 4: Run the tests to verify they pass**
 
 Run: the Step 2 command. Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/HiveMind.ViewModels tests/HiveMind.ViewModels.Tests

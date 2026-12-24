@@ -6,6 +6,7 @@ using HiveMind.Core.Storage;
 using HiveMind.ViewModels.Address;
 using HiveMind.ViewModels.Export;
 using HiveMind.ViewModels.Favorites;
+using HiveMind.ViewModels.Palette;
 using HiveMind.ViewModels.Services;
 using HiveMind.ViewModels.Settings;
 using HiveMind.ViewModels.Values;
@@ -14,14 +15,14 @@ namespace HiveMind.ViewModels.Shell;
 
 /// <summary>
 /// One window (NAV-02, NAV-13): its tabs, the settings they follow, the start with the last session or
-/// a command line, and saving the session.
+/// a command line, saving the session, and every command.
 /// </summary>
 /// <remarks>
 /// Call every member on the UI thread; events are raised and properties change there. The registry is
 /// read and the session written on the thread pool (R72). Settings and favorites are shared files:
 /// a window takes over what another one changed when it is activated.
 /// </remarks>
-public sealed class ShellViewModel : ObservableObject, IDisposable
+public sealed partial class ShellViewModel : ObservableObject, IDisposable
 {
     // Remembered with the tips when the notice was shown, which happens once ever (R155).
     private const string UnprotectedDriveNotice = "notice:portable-unprotected";
@@ -56,6 +57,9 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
         Tabs = [_activeTab];
         Tabs.CollectionChanged += (_, _) => _saver.Changed();
         ApplySettings(_settings);
+
+        // Last: it asks CanExecute for every command at once.
+        Palette = new CommandPaletteViewModel(CanExecute, Favorites, services.Localize);
     }
 
     /// <summary>
@@ -99,6 +103,12 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 
     /// <summary>The favorites.</summary>
     public FavoritesViewModel Favorites { get; }
+
+    /// <summary>
+    /// The command palette. The view refreshes it when it opens, and passes a chosen command to
+    /// <see cref="ExecuteAsync"/> or a chosen favorite's path to the active tab.
+    /// </summary>
+    public CommandPaletteViewModel Palette { get; }
 
     /// <summary>The first-run welcome and the tips.</summary>
     public OnboardingViewModel Onboarding { get; }
