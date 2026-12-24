@@ -11,6 +11,13 @@ public enum DataRootFallback
     /// per-user folder under local app data instead. The user should be told.
     /// </summary>
     PortableFolderNotWritable,
+
+    /// <summary>
+    /// The install is portable, but the folder next to the exe is a link, belongs to another account,
+    /// or couldn't be locked to the user, so HiveMind uses the per-user folder under local app data
+    /// instead. The user should be told.
+    /// </summary>
+    PortableFolderNotProtected,
 }
 
 /// <summary>Where HiveMind keeps the current user's files (spec 7.9, UX-09).</summary>

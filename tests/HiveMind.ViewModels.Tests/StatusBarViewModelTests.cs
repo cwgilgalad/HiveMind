@@ -135,6 +135,21 @@ public sealed class StatusBarViewModelTests
     }
 
     [Fact]
+    public void Portable_NotProtected_SaysWhereDataWent()
+    {
+        var statusBar = Create(_host with
+        {
+            DataRoot = new DataRootInfo(DataFolder, IsPortable: false, DataRootFallback.PortableFolderNotProtected),
+        });
+
+        AssertNotice(
+            NoticeSeverity.Info,
+            EnUs.Get("Banner_PortableFallback_Title"),
+            Format("Banner_PortableNotProtected_Message", DataFolder),
+            statusBar.PortableWarning);
+    }
+
+    [Fact]
     public void EveryFolderProblemKey_IsInTheResw() =>
         Assert.All(FolderProblem.Keys, key => Assert.NotEmpty(EnUs.Get(key)));
 

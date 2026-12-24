@@ -137,12 +137,7 @@ public static unsafe class InstallFolderAudit
         var forbidden = role == AuditedFolder.InstallFolder ? ChangeRights : ReplaceRights;
         foreach (var entry in dacl)
         {
-            // Every kind of allow entry counts, whatever its condition or object type says, because a
-            // folder must not pass on an entry this rule can't judge.
-            if (entry is not KnownAce { AceType:
-                AceType.AccessAllowed or AceType.AccessAllowedCallback or
-                AceType.AccessAllowedObject or AceType.AccessAllowedCallbackObject or
-                AceType.AccessAllowedCompound } ace)
+            if (AsAllowEntry(entry) is not { } ace)
             {
                 continue;
             }
@@ -255,6 +250,16 @@ public static unsafe class InstallFolderAudit
         return _trusted.Contains(owner) ? null : new FolderProblem(FolderProblem.Owner, [path, NameOf(owner)]);
     }
 
+    // Every kind of allow entry counts, whatever its condition or object type says, because a folder
+    // must not pass on an entry its rule can't judge.
+    internal static KnownAce? AsAllowEntry(GenericAce entry) =>
+        entry is KnownAce { AceType:
+            AceType.AccessAllowed or AceType.AccessAllowedCallback or
+            AceType.AccessAllowedObject or AceType.AccessAllowedCallbackObject or
+            AceType.AccessAllowedCompound } ace
+            ? ace
+            : null;
+
     private static string NameOf(string sid) => KeySecurityReader.AccountName(new SecurityIdentifier(sid)) ?? sid;
 
     // C:\a\b gives C:\, C:\a and C:\a\b.
@@ -270,7 +275,7 @@ public static unsafe class InstallFolderAudit
     }
 
     // Opens the item itself, not what a link points to.
-    private static SafeFileHandle OpenItem(string path, FILE_ACCESS_RIGHTS access) =>
+    internal static SafeFileHandle OpenItem(string path, FILE_ACCESS_RIGHTS access) =>
         VolumeInfo.Open(path, access, FILE_FLAGS_AND_ATTRIBUTES.FILE_FLAG_OPEN_REPARSE_POINT);
 
     private static string ResolveFinalPath(string fullPath)
@@ -298,11 +303,11 @@ public static unsafe class InstallFolderAudit
         }
     }
 
-    private static FileAttributes ReadAttributes(SafeFileHandle handle) =>
+    internal static FileAttributes ReadAttributes(SafeFileHandle handle) =>
         (FileAttributes)ReadInfo<FILE_BASIC_INFO>(handle, FILE_INFO_BY_HANDLE_CLASS.FileBasicInfo).FileAttributes;
 
     // The tag is asked for only when there is one: FAT volumes refuse the question.
-    private static bool IsLink(SafeFileHandle handle, FileAttributes attributes) =>
+    internal static bool IsLink(SafeFileHandle handle, FileAttributes attributes) =>
         (attributes & FileAttributes.ReparsePoint) != 0
         && (ReadInfo<FILE_ATTRIBUTE_TAG_INFO>(handle, FILE_INFO_BY_HANDLE_CLASS.FileAttributeTagInfo).ReparseTag
             & NameSurrogateTag) != 0;
@@ -319,7 +324,7 @@ public static unsafe class InstallFolderAudit
         return info;
     }
 
-    private static RawSecurityDescriptor ReadSecurity(SafeFileHandle handle)
+    internal static RawSecurityDescriptor ReadSecurity(SafeFileHandle handle)
     {
         const OBJECT_SECURITY_INFORMATION Parts =
             OBJECT_SECURITY_INFORMATION.OWNER_SECURITY_INFORMATION | OBJECT_SECURITY_INFORMATION.DACL_SECURITY_INFORMATION;

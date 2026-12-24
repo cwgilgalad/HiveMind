@@ -809,4 +809,8 @@
     <value>HiveMind can't write to the folder next to its program, so it keeps your settings and journal in {0}.</value>
     <comment>Text of the banner 'HiveMind keeps its files in your profile'. {0} is a folder path.</comment>
   </data>
+  <data name="Banner_PortableNotProtected_Message" xml:space="preserve">
+    <value>Other accounts on this PC could change HiveMind's folder next to its program, so HiveMind keeps your settings and journal in {0}.</value>
+    <comment>Text of the banner 'HiveMind keeps its files in your profile', when the folder next to the program can't be protected. {0} is a folder path.</comment>
+  </data>
 </root>

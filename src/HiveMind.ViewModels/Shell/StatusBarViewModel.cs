@@ -72,12 +72,18 @@ public sealed class StatusBarViewModel
 
     private static Notice? DescribeDataRoot(HostInfo host, Func<string, string> localize)
     {
-        if (host.DataRoot.Fallback == DataRootFallback.PortableFolderNotWritable)
+        var fallbackKey = host.DataRoot.Fallback switch
+        {
+            DataRootFallback.PortableFolderNotWritable => "Banner_PortableFallback_Message",
+            DataRootFallback.PortableFolderNotProtected => "Banner_PortableNotProtected_Message",
+            _ => null,
+        };
+        if (fallbackKey is not null)
         {
             return new Notice(
                 NoticeSeverity.Info,
                 localize("Banner_PortableFallback_Title"),
-                string.Format(CultureInfo.CurrentCulture, localize("Banner_PortableFallback_Message"), host.DataRoot.Path));
+                string.Format(CultureInfo.CurrentCulture, localize(fallbackKey), host.DataRoot.Path));
         }
 
         return host.DataRoot.IsPortable

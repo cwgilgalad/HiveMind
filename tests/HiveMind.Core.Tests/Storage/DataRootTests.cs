@@ -14,7 +14,7 @@ public sealed class DataRootTests
     public void Resolve_NoMarker_UsesLocalAppData()
     {
         using var app = new TempDirectory(); using var local = new TempDirectory();
-        var r = DataRoot.Resolve(app.Path, local.Path, Sid);
+        var r = DataRoot.Resolve(app.Path, local.Path, Sid, _ => DataRootFallback.None);
         Assert.Equal(Path.Combine(local.Path, "HiveMind"), r.Path);
         Assert.False(r.IsPortable);
         Assert.Equal(DataRootFallback.None, r.Fallback);
@@ -25,7 +25,7 @@ public sealed class DataRootTests
     {
         using var app = new TempDirectory(); using var local = new TempDirectory();
         File.WriteAllText(Path.Combine(app.Path, "HiveMind.portable"), "");
-        var r = DataRoot.Resolve(app.Path, local.Path, Sid);
+        var r = DataRoot.Resolve(app.Path, local.Path, Sid, _ => DataRootFallback.None);
         Assert.Equal(Path.Combine(app.Path, "HiveMind-data", Sid), r.Path);
         Assert.True(r.IsPortable);
         Assert.Equal(DataRootFallback.None, r.Fallback);
@@ -42,7 +42,7 @@ public sealed class DataRootTests
         var folder = Path.Combine(app.Path, "HiveMind-data", Sid);
         Directory.CreateDirectory(folder);
         File.WriteAllText(Path.Combine(folder, ".write-test"), "left by a crash");
-        var r = DataRoot.Resolve(app.Path, local.Path, Sid);
+        var r = DataRoot.Resolve(app.Path, local.Path, Sid, _ => DataRootFallback.None);
         Assert.True(r.IsPortable);
         Assert.Equal(folder, r.Path);
         Assert.False(File.Exists(Path.Combine(folder, ".write-test")));
@@ -62,7 +62,7 @@ public sealed class DataRootTests
         folder.SetAccessControl(security);
         try
         {
-            var r = DataRoot.Resolve(app.Path, local.Path, Sid);
+            var r = DataRoot.Resolve(app.Path, local.Path, Sid, _ => DataRootFallback.None);
             Assert.Equal(DataRootFallback.PortableFolderNotWritable, r.Fallback);
             Assert.False(r.IsPortable);
             Assert.Equal(Path.Combine(local.Path, "HiveMind"), r.Path);
@@ -76,9 +76,56 @@ public sealed class DataRootTests
         }
     }
 
+    [Fact]
+    public void Resolve_Portable_GuardRefuses_FallsBackToLocalAppData()
+    {
+        using var app = new TempDirectory(); using var local = new TempDirectory();
+        File.WriteAllText(Path.Combine(app.Path, "HiveMind.portable"), "");
+        var r = DataRoot.Resolve(app.Path, local.Path, Sid, _ => DataRootFallback.PortableFolderNotProtected);
+        Assert.False(r.IsPortable);
+        Assert.Equal(DataRootFallback.PortableFolderNotProtected, r.Fallback);
+        Assert.Equal(Path.Combine(local.Path, "HiveMind"), r.Path);
+        Assert.False(Directory.Exists(Path.Combine(app.Path, "HiveMind-data")));
+    }
+
+    [Fact]
+    public void Resolve_Portable_GuardRunsBeforeAnythingIsCreated()
+    {
+        using var app = new TempDirectory(); using var local = new TempDirectory();
+        File.WriteAllText(Path.Combine(app.Path, "HiveMind.portable"), "");
+        var calls = new List<(string Folder, bool Existed)>();
+        var r = DataRoot.Resolve(app.Path, local.Path, Sid, folder =>
+        {
+            calls.Add((folder, Directory.Exists(folder)));
+            return DataRootFallback.None;
+        });
+        var expected = Path.Combine(app.Path, "HiveMind-data", Sid);
+        Assert.Equal((expected, false), Assert.Single(calls));
+        Assert.True(Directory.Exists(expected));
+        Assert.True(r.IsPortable);
+    }
+
+    [Fact]
+    public void Resolve_NotPortable_NeverCallsTheGuard()
+    {
+        using var app = new TempDirectory(); using var local = new TempDirectory();
+        var called = false;
+        var r = DataRoot.Resolve(app.Path, local.Path, Sid, _ =>
+        {
+            called = true;
+            return DataRootFallback.PortableFolderNotProtected;
+        });
+        Assert.False(called);
+        Assert.Equal(DataRootFallback.None, r.Fallback);
+    }
+
+    [Fact]
+    public void Resolve_NullGuard_Throws() =>
+        Assert.Throws<ArgumentNullException>(() => DataRoot.Resolve("a", "b", Sid, null!));
+
     [Theory]
     [InlineData(@"..\x")]
     [InlineData("S-1-5-21-1\n")]
     public void Resolve_InvalidSid_Throws(string sid) =>
-        Assert.Throws<ArgumentException>(() => DataRoot.Resolve("a", "b", sid));
+        Assert.Throws<ArgumentException>(() => DataRoot.Resolve("a", "b", sid, _ => DataRootFallback.None));
 }
