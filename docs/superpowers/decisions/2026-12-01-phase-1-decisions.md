@@ -1123,6 +1123,57 @@ rulings record the answers, in the order the questions were asked.
 - **Cost if wrong:** none known. A step the check stops was for a key the tab no longer shows,
   and the navigation that moved on reads its own key fresh.
 
+### R162: Task 15 runs as two tasks, and how the install-folder audit reads a folder
+
+- **Decision:**
+  - Task 15 runs as 15a and 15b. 15a adds the folder audit: a Core record that names a
+    problem as a `.resw` key with its arguments, the file-system check, and the Interop audit,
+    elevation and volume classes, plus a test helper that makes junctions. 15b adds the status
+    bar's view model, the strings and the plan's ticks.
+  - The audit's reason is a key and arguments, never English text. Interop has no strings, and
+    the view model formats them (R122), as it does for the file-system check (R127).
+  - The audit walks the folder's final path from the volume root. Each folder's DACL is checked
+    before its owner. Then it checks every file and folder inside the install folder.
+  - A link is a reparse point whose tag is a name surrogate: a junction, a mount point or a
+    symbolic link. Data-only reparse points are ordinary files: WOF compression, deduplication
+    and cloud placeholders. Network and device paths are refused before anything is opened.
+    Every failure is a verdict, never an exception.
+  - The status bar shows the session and the banners only. The plan's path, value count and
+    selection text are left out.
+- **Why:** splitting keeps each run inside one usage window (R152, R160). CompactOS and
+  `compact /exe` put WOF reparse points on files in System32, so counting every reparse point
+  would fail Windows' own folders. A profile folder grants its user full control whoever owns
+  it, so checking the DACL first names the account that can change it. Spec 6.6 and the
+  mockup's status bar show only the session segment, and the address bar and the value list
+  already show the path and the count.
+- **Cost if wrong:** one extra dispatch. A big install folder slows the audit at startup, so
+  Task 17 times it before it decides when to run it.
+
+### R163: Favorites are saved on the UI thread (Task 14a)
+
+- **Decision:** the favorites view model saves its file on the UI thread when a favorite is
+  added, removed or changed, and when an import merges. Its constructor reads the file there.
+  Registry reads, the export and import files and the journal run on the thread pool.
+- **Why:** the plan's members return what the save did: adding returns the favorite, or
+  nothing when the save failed. The file holds a few kilobytes, edits are rare, and saves on
+  one thread can't race each other. The Task 14a brief asked for these members and also for
+  every file write on the pool. The implementer kept the members and reported the conflict.
+- **Cost if wrong:** a pause on a slow or busy disk when a favorite changes. The three members
+  would then become asynchronous.
+
+### R164: A regedit path is read whatever language names its root (Task 14a)
+
+- **Decision:** the path parser reads one leading name before a full root name (`HKEY_...`) as
+  regedit's root, as it already read the English "Computer". A leading name with a colon, such
+  as a drive, an abbreviated root after it, and two leading names are still refused.
+- **Why:** regedit's address bar calls its root "Computer" only in English. French Windows
+  writes "Ordinateur", older Windows wrote "My Computer", and regedit's favorites keep that
+  text. The regedit import would have skipped every favorite on a Windows in another language,
+  and the address bar refused a path pasted from one (NAV-04). The controller's inspection of
+  Task 14a found it. The parser has had the gap since Task 2.
+- **Cost if wrong:** odd text such as `Notes\HKEY_LOCAL_MACHINE\SOFTWARE` reads as a path.
+  Browsing only reads, and the address bar shows what it read.
+
 ## Planning questions
 
 The M1 plan asked the owner five questions: encrypted exports, the portable layout, the menu bar,
@@ -1222,3 +1273,9 @@ R115). The owner chose how M1 is executed on 2026-12-02 (R116).
 - Task 13b, the tab's key details and change watching: done, CI green. The controller's
   inspection found a refresh that could show a key the tab had left, and fixed it (R161).
 - Before Task 14: R160.
+- Task 14a, copy path and the favorites: done, CI green. The controller's inspection found
+  regedit paths refused on a Windows in another language, and fixed them (R164). R163 settles
+  where favorites are saved.
+- Task 14b, the command palette: done, CI green, inspection clean. The run stopped at the usage
+  limit after its push, with its report unfinished; the controller checked the code and CI.
+- Before Task 15: R162.
