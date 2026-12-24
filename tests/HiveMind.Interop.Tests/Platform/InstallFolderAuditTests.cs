@@ -161,6 +161,16 @@ public sealed class InstallFolderAuditTests
         Assert.Equal(Users, InstallFolderAudit.DaclProblem($"D:(A;;{mask};;;BU)", AuditedFolder.InstallFolder));
     }
 
+    [Theory]
+    [InlineData("(OA;;FA;;;BU)")]
+    [InlineData("(OA;;FA;bf967aba-0de6-11d0-a285-00aa003049e2;;BU)")]
+    [InlineData("(XA;;FA;;;BU;(Member_of {SID(BA)}))")]
+    public void DaclProblem_EveryKindOfAllowAce_Counts(string ace)
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Windows only");
+        Assert.Equal(Users, InstallFolderAudit.DaclProblem($"D:(A;;FA;;;SY){ace}", AuditedFolder.InstallFolder));
+    }
+
     [Fact]
     public void DaclProblem_DenyAce_IsIgnored()
     {

@@ -137,7 +137,12 @@ public static unsafe class InstallFolderAudit
         var forbidden = role == AuditedFolder.InstallFolder ? ChangeRights : ReplaceRights;
         foreach (var entry in dacl)
         {
-            if (entry is not CommonAce { AceType: AceType.AccessAllowed or AceType.AccessAllowedCallback } ace)
+            // Every kind of allow entry counts, whatever its condition or object type says, because a
+            // folder must not pass on an entry this rule can't judge.
+            if (entry is not KnownAce { AceType:
+                AceType.AccessAllowed or AceType.AccessAllowedCallback or
+                AceType.AccessAllowedObject or AceType.AccessAllowedCallbackObject or
+                AceType.AccessAllowedCompound } ace)
             {
                 continue;
             }

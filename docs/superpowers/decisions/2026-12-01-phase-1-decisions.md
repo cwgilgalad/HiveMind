@@ -1174,6 +1174,17 @@ rulings record the answers, in the order the questions were asked.
 - **Cost if wrong:** odd text such as `Notes\HKEY_LOCAL_MACHINE\SOFTWARE` reads as a path.
   Browsing only reads, and the address bar shows what it read.
 
+### R165: The install-folder audit counts every kind of allow entry (amends R118)
+
+- **Decision:** the audit's permission rule reads every ACE type that can grant access: ordinary,
+  conditional, object, conditional object and compound entries. It ignores the entry's condition
+  and object type. Deny entries still count for nothing.
+- **Why:** Task 15a followed its brief and skipped object entries. Whether Windows honors one on a
+  file was not verified. An audit that decides whether a folder can be trusted must fail an entry
+  it can't judge, not pass it.
+- **Cost if wrong:** a folder with a harmless object entry for an ordinary user fails the audit,
+  and an elevated session shows a warning it didn't need. Files rarely carry such entries.
+
 ## Planning questions
 
 The M1 plan asked the owner five questions: encrypted exports, the portable layout, the menu bar,
@@ -1279,3 +1290,5 @@ R115). The owner chose how M1 is executed on 2026-12-02 (R116).
 - Task 14b, the command palette: done, CI green, inspection clean. The run stopped at the usage
   limit after its push, with its report unfinished; the controller checked the code and CI.
 - Before Task 15: R162.
+- Task 15a, the install-folder audit: done, CI green. The inspection found one gap in its brief,
+  allow entries the permission rule skipped, and fixed it (R165).
