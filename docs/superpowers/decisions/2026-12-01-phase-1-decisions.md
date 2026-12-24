@@ -1198,6 +1198,8 @@ rulings record the answers, in the order the questions were asked.
   - An existing folder that others could write to is locked, not refused, when the user, SYSTEM
     or Administrators owns it and everything in it, and no item in it is a link. R155 would have
     refused it. The items are checked before the lock and again after it.
+  - After the lock, an item that still grants another account access is refused too. A permission
+    set on a file itself survives the lock, and that account could open the file by its path.
   - The shared parent, `HiveMind-data`, keeps the permissions it inherits.
 - **Why:** a required guard can't be forgotten by a caller. A copy in Program Files falls back
   because the user can't write there, and saying that other accounts could change it would be
@@ -1208,8 +1210,11 @@ rulings record the answers, in the order the questions were asked.
 - **Cost if wrong:** another account that can write to the folder can force the fallback by
   planting one file, and the user's portable settings then seem to be gone. What it changed inside
   the user's own files before the lock stays: settings and favorites are read as untrusted JSON,
-  and the journal's chain is verified. Someone who can write to the parent can still rename a
-  user's folder away, and HiveMind then starts with a new one.
+  and the journal's chain is verified. Someone who can write to the shared parent can still
+  rename it away, and HiveMind then starts with a new folder. A link planted in the moment
+  between the first check and the lock is refused, but the lock may already have changed
+  permissions behind it. An account that can write beside the program can also replace the
+  program, so neither gap gives it anything new.
 
 ### R167: Task 16 runs as three tasks, and what each one settles
 
@@ -1340,3 +1345,6 @@ R115). The owner chose how M1 is executed on 2026-12-02 (R116).
   allow entries the permission rule skipped, and fixed it (R165).
 - Task 15b, the status bar's session text and the banners: done, CI green, inspection clean.
 - Before F-PORTACL and Task 16: R166 and R167.
+- F-PORTACL, the portable data folder's lock: done, CI green. The implementer found that a
+  permission set on a file itself survives the lock, and made it a refusal (R166). The threat
+  went into E6's tampering row, since the policy test allows one row for each STRIDE letter.
