@@ -28,6 +28,13 @@ public static partial class DataRoot
     /// <param name="appDirectory">The folder that holds the exe.</param>
     /// <param name="localAppDataDirectory">The user's local app data folder.</param>
     /// <param name="userSid">The user's SID in string form, such as <c>S-1-5-21-...</c>.</param>
+    /// <param name="securePortableFolder">
+    /// Creates the portable folder it is given and locks it to the user, and returns
+    /// <see cref="DataRootFallback.None"/>, or why the folder can't hold the user's files. It runs
+    /// before anything is created or written there, because the folder may inherit permissions that
+    /// let another account read or replace what is in it, or may be a link that account planted
+    /// (R155). It isn't called when the install isn't portable.
+    /// </param>
     /// <returns>
     /// The portable folder, which this call creates and proves writable, when the install is portable;
     /// otherwise <c>&lt;localAppData&gt;\HiveMind</c>, which this call doesn't create.
@@ -35,8 +42,14 @@ public static partial class DataRoot
     /// <exception cref="ArgumentException">
     /// <paramref name="userSid"/> isn't a SID in string form, or a folder is null or empty.
     /// </exception>
-    public static DataRootInfo Resolve(string appDirectory, string localAppDataDirectory, string userSid)
+    /// <exception cref="ArgumentNullException"><paramref name="securePortableFolder"/> is null.</exception>
+    public static DataRootInfo Resolve(
+        string appDirectory,
+        string localAppDataDirectory,
+        string userSid,
+        Func<string, DataRootFallback> securePortableFolder)
     {
+        ArgumentNullException.ThrowIfNull(securePortableFolder);
         ArgumentNullException.ThrowIfNull(userSid);
 
         // The SID becomes a folder name, so nothing but a SID may pass (R138).
@@ -55,6 +68,12 @@ public static partial class DataRoot
         }
 
         var portable = Path.Combine(appDirectory, PortableDataFolderName, userSid);
+        var refusal = securePortableFolder(portable);
+        if (refusal != DataRootFallback.None)
+        {
+            return new DataRootInfo(local, IsPortable: false, refusal);
+        }
+
         return IsWritable(portable)
             ? new DataRootInfo(portable, IsPortable: true, DataRootFallback.None)
             : new DataRootInfo(local, IsPortable: false, DataRootFallback.PortableFolderNotWritable);

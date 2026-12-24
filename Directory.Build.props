@@ -31,6 +31,8 @@
     <VersionPrefix>0.0.0</VersionPrefix>
     <VersionSuffix>dev</VersionSuffix>
     <Product>HiveMind</Product>
+    <!-- The publisher: Windows shows it as the company name in every file's properties (R169). -->
+    <Company>Varangian Forge</Company>
     <Copyright>Copyright (c) HiveMind contributors</Copyright>
   </PropertyGroup>
 

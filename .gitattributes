@@ -27,6 +27,9 @@
 *.LOG1    binary
 *.LOG2    binary
 
+# The exporters' golden files are compared byte for byte, so Git never converts their CRLF line ends (R126)
+tests/HiveMind.Core.Tests/Export/Golden/* binary
+
 # Images and fonts
 *.png     binary
 *.ico     binary

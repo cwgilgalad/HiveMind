@@ -1,6 +1,12 @@
 SetDefaultDllDirectories
 CreateFile
 GetFinalPathNameByHandle
+GetFileInformationByHandleEx
+FILE_ACCESS_RIGHTS
+FILE_BASIC_INFO
+FILE_ATTRIBUTE_TAG_INFO
+GetKernelObjectSecurity
+GetVolumeInformationByHandle
 WinVerifyTrust
 WINTRUST_ACTION_GENERIC_VERIFY_V2
 WINTRUST_DATA

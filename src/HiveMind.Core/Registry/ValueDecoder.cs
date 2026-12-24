@@ -53,11 +53,27 @@ public static class ValueDecoder
     public static DecodedValue Decode(ValueEntry value, IIndirectStringResolver? resolver)
     {
         ArgumentNullException.ThrowIfNull(value);
-
-        var entry = value.Preview.Length > ValueEntry.PreviewLimit
+        return DecodeAny(value.Preview.Length > ValueEntry.PreviewLimit
             ? value with { Preview = value.Preview[..ValueEntry.PreviewLimit] }
-            : value;
+            : value, resolver);
+    }
 
+    /// <summary>
+    /// Decodes all of a value's data, however large, as <see cref="Decode"/> does a preview. The CSV
+    /// and JSON exports use it, since their data column holds the full value (Task 8).
+    /// </summary>
+    /// <param name="value">The value to decode, every byte of its data in its preview.</param>
+    /// <param name="resolver">As for <see cref="Decode"/>.</param>
+    /// <returns>The decoded value.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="value"/> is null.</exception>
+    internal static DecodedValue DecodeAll(ValueEntry value, IIndirectStringResolver? resolver)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+        return DecodeAny(value, resolver);
+    }
+
+    private static DecodedValue DecodeAny(ValueEntry entry, IIndirectStringResolver? resolver)
+    {
         var type = entry.Type;
         if (type == RegValueType.DWord || type == RegValueType.DWordBigEndian || type == RegValueType.QWord)
         {

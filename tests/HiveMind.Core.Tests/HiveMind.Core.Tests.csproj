@@ -25,4 +25,9 @@
     <ProjectReference Include="..\HiveMind.Testing\HiveMind.Testing.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- The exporters' golden files, compared byte for byte (Task 8). -->
+    <None Update="Export\Golden\*" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

@@ -87,7 +87,7 @@ internal static unsafe class KeySecurityReader
     }
 
     // The owner's account name, or null when Windows cannot look it up (a deleted or foreign account).
-    private static string? AccountName(SecurityIdentifier? sid)
+    internal static string? AccountName(SecurityIdentifier? sid)
     {
         if (sid is null)
         {

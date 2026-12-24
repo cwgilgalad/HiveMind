@@ -35,6 +35,7 @@ jobs:
           dotnet test tests/HiveMind.Analyzers.Tests -c Release
           dotnet test tests/HiveMind.Policy.Tests -c Release
           dotnet test tests/HiveMind.LicenseGate.Tests -c Release
+          dotnet test tests/HiveMind.ViewModels.Tests -c Release
 
   windows:
     runs-on: windows-latest

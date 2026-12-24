@@ -5,7 +5,7 @@ name: Release
 # builds, tests, publishes and signs with a throwaway dev certificate on the runner, exactly as CI
 # does, uploads the signed folders as artifacts, and never reaches SignPath or the publish job.
 # A release signs through SignPath Foundation and publishes a draft GitHub release for the owner to
-# review. Nothing is released until the product is finished (decision R75).
+# review. The first release follows Phase 1's first milestone (decisions R75 and R145).
 
 on:
   push:
