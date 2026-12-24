@@ -1185,6 +1185,52 @@ rulings record the answers, in the order the questions were asked.
 - **Cost if wrong:** a folder with a harmless object entry for an ordinary user fails the audit,
   and an elevated session shows a warning it didn't need. Files rarely carry such entries.
 
+### R166: How the portable data folder is locked, and what the user is told (details R155)
+
+- **Decision:**
+  - `DataRoot.Resolve` takes a required guard and calls it before it creates or writes anything
+    in the portable folder. The guard lives in Interop, since Core has no Windows calls.
+  - The guard gives a reason, not yes or no. "Not protected" means a link, another owner or a
+    lock that failed. "Not writable" means the folder couldn't be created. Each has its own
+    banner text.
+  - A missing folder is created with its protected DACL in one step. The owner and the DACL are
+    read back afterwards.
+  - An existing folder that others could write to is locked, not refused, when the user, SYSTEM
+    or Administrators owns it and everything in it, and no item in it is a link. R155 would have
+    refused it. The items are checked before the lock and again after it.
+  - The shared parent, `HiveMind-data`, keeps the permissions it inherits.
+- **Why:** a required guard can't be forgotten by a caller. A copy in Program Files falls back
+  because the user can't write there, and saying that other accounts could change it would be
+  false. A portable copy moved from a USB stick to a drive inherits its permissions there, so
+  refusing such a folder would lose the user's settings after an ordinary copy. The lock alone
+  isn't enough: a planted junction still leads out of the folder, and the owner of a planted file
+  can always give itself access again. Every user of a copy needs the parent.
+- **Cost if wrong:** another account that can write to the folder can force the fallback by
+  planting one file, and the user's portable settings then seem to be gone. What it changed inside
+  the user's own files before the lock stays: settings and favorites are read as untrusted JSON,
+  and the journal's chain is verified. Someone who can write to the parent can still rename a
+  user's folder away, and HiveMind then starts with a new one.
+
+### R167: Task 16 runs as three tasks, and what each one settles
+
+- **Decision:**
+  - 16a adds the export flow and the settings page, 16b the onboarding, the recovery backup and
+    the first teaching tip, and 16c the shell: tabs, session restore and the command table.
+  - An export writes a partial file and renames it when it is complete. The operation runner can
+    leave out its background toast, since the export shows its own notice.
+  - The settings and favorites stores keep what they last loaded or saved, so a new tab doesn't
+    read the disk again.
+  - A recovery passphrase needs 12 characters and has no other rule.
+  - A saved key that is gone opens its nearest existing parent, and one notice covers all such
+    tabs.
+  - Two windows share one process and one set of stores. A window takes over the other's changed
+    settings and favorites when it is activated.
+- **Why:** the plan's Task 16 is too big for one usage window (R152, R160). Length is what
+  protects a file an attacker can test offline. Live updates between windows would need change
+  events from every store, for a case that lasts until the user clicks the other window.
+- **Cost if wrong:** two extra dispatches. A visible window that isn't active can show old
+  settings. A tab torn off into its own window loses its Back and Forward history.
+
 ## Planning questions
 
 The M1 plan asked the owner five questions: encrypted exports, the portable layout, the menu bar,
@@ -1292,3 +1338,5 @@ R115). The owner chose how M1 is executed on 2026-12-02 (R116).
 - Before Task 15: R162.
 - Task 15a, the install-folder audit: done, CI green. The inspection found one gap in its brief,
   allow entries the permission rule skipped, and fixed it (R165).
+- Task 15b, the status bar's session text and the banners: done, CI green, inspection clean.
+- Before F-PORTACL and Task 16: R166 and R167.
