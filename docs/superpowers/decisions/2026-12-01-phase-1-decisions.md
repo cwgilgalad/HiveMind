@@ -1320,6 +1320,17 @@ rulings record the answers, in the order the questions were asked.
 - **Cost if wrong:** a bug that shows up as denied access reads as a journal failure in a notice
   instead of ending the app. The notice carries the original message.
 
+### R179: A file dialog that fails counts as cancelled, with a notice (after Task 17b)
+
+- **Decision:** when Windows can't show the system's save or open dialog, `WinUiFileDialogs` shows
+  a notice with Windows' message and returns what Cancel returns. The export or the backup that
+  asked for the file does nothing.
+- **Why:** a broken shell extension or a missing component can make the dialog fail, and nothing
+  was written yet. Ending the app over it would cost the user the session. Asking each caller to
+  handle a third outcome would add code to every one of them for the same result.
+- **Cost if wrong:** a caller can't tell a failed dialog from a cancelled one. If one ever needs
+  to, the interface gets a result type.
+
 ## Planning questions
 
 The M1 plan asked the owner five questions: encrypted exports, the portable layout, the menu bar,
@@ -1441,3 +1452,10 @@ R115). The owner chose how M1 is executed on 2026-12-02 (R116).
 - Task 17a, the queue for audited reads and the system file dialogs: done, CI green, inspection
   clean but for a journal that denies access (R178), fixed in its own commit. Only the UI tests
   can prove the dialogs themselves.
+- Task 17b, startup, the window, tabs, menus, notices and the navigation pane: done, CI green with
+  14 UI tests, inspection clean. The first UI runs found a real fault: the process stayed alive
+  after its last window closed, because the close was asked for inside the event that had just
+  cancelled it. The next runs have to show that it stays fixed. Nobody has looked at the window
+  yet, so its layout and colors are unproven.
+- Before Task 17c: CsWin32 0.3.382, build time only. Its metadata packages keep their versions, so
+  no license exception changed (R41, R70).
