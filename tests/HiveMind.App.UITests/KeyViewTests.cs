@@ -95,6 +95,13 @@ public sealed class KeyViewTests
         Keyboard.Type(VirtualKeyShort.LEFT);
         app.WaitUntil(() => KeyNames(app).Count == 5, "Left again collapses HKLM");
         Assert.Equal(Hklm, FocusedKey(app));
+
+        // On the main keys a plus may need Shift, and on the number pad it never does.
+        Keyboard.Type('+');
+        app.WaitUntil(() => KeyNames(app).Contains("SOFTWARE"), "a plus expands HKLM");
+        Keyboard.Type(VirtualKeyShort.SUBTRACT);
+        app.WaitUntil(() => KeyNames(app).Count == 5, "the number pad's minus collapses HKLM");
+        Assert.Equal(Hklm, FocusedKey(app));
     }
 
     [Fact]
