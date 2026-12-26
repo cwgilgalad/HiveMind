@@ -27,7 +27,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
     // Remembered with the tips when the notice was shown, which happens once ever (R155).
     private const string UnprotectedDriveNotice = "notice:portable-unprotected";
 
-    private static readonly WindowLayout _defaultLayout = new(1280, 800, 320, 320, false);
+    private static readonly WindowLayout _defaultLayout = new(1280, 800, PaneWidths.Default, PaneWidths.Default, false);
 
     private readonly ShellServices _services;
     private readonly SessionSaver _saver;

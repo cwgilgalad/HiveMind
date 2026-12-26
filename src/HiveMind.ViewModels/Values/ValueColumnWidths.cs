@@ -18,6 +18,7 @@ public static class ValueColumnWidths
     /// <param name="column">The column.</param>
     public static double Default(ValueColumn column) => column switch
     {
+        ValueColumn.Name => 200,
         ValueColumn.Type => 140,
         ValueColumn.Data => 400,
         ValueColumn.Size => 90,

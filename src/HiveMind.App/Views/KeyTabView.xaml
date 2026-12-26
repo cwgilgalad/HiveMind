@@ -7,7 +7,7 @@
     <Grid x:Name="Panes" Background="{ThemeResource LayerFillColorDefaultBrush}">
         <Grid.ColumnDefinitions>
             <!-- The widths come from the layout. -->
-            <ColumnDefinition x:Name="TreeColumn" Width="320" />
+            <ColumnDefinition x:Name="TreeColumn" Width="280" />
             <ColumnDefinition Width="Auto" />
             <ColumnDefinition Width="*" />
             <ColumnDefinition Width="Auto" />

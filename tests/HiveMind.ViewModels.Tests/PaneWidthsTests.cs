@@ -1,4 +1,5 @@
 using HiveMind.ViewModels.Shell;
+using HiveMind.ViewModels.Values;
 
 namespace HiveMind.ViewModels.Tests;
 
@@ -46,6 +47,18 @@ public sealed class PaneWidthsTests
     [InlineData(300)]
     public void Fit_NoRoomAtAll_StopsAtTheMinimums(double available) =>
         Assert.Equal((PaneWidths.MinTree, PaneWidths.MinInspector), PaneWidths.Fit(available, 320, 320, showInspector: true));
+
+    // The default window, and the narrow one of a 1024-pixel screen: part of the Data column shows in both.
+    [Theory]
+    [InlineData(1264, 340)]
+    [InlineData(1008, 80)]
+    public void Fit_TheDefaults_LeaveRoomForTheData(double available, double data)
+    {
+        var (tree, inspector) = PaneWidths.Fit(available, PaneWidths.Default, PaneWidths.Default, showInspector: true);
+        var values = available - tree - inspector - (2 * PaneWidths.SplitterWidth);
+
+        Assert.True(values - ValueColumnWidths.Default(ValueColumn.Name) - ValueColumnWidths.Default(ValueColumn.Type) >= data);
+    }
 
     // The session file is the user's to edit.
     [Theory]

@@ -6,7 +6,7 @@ namespace HiveMind.ViewModels.Tests;
 public sealed class ValueColumnWidthsTests
 {
     [Theory]
-    [InlineData(ValueColumn.Name, 240)]
+    [InlineData(ValueColumn.Name, 200)]
     [InlineData(ValueColumn.Type, 140)]
     [InlineData(ValueColumn.Data, 400)]
     [InlineData(ValueColumn.Decoded, 240)]

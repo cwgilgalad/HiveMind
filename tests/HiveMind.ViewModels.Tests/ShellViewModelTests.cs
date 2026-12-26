@@ -22,7 +22,7 @@ public sealed class ShellViewModelTests
     private static readonly RegistryPath _software = RegistryPath.ForRoot(RootKey.LocalMachine).Child("SOFTWARE");
     private static readonly RegistryPath _contoso = _software.Child("Contoso");
     private static readonly RegistryPath _fabrikam = _software.Child("Fabrikam");
-    private static readonly WindowLayout _defaultLayout = new(1280, 800, 320, 320, false);
+    private static readonly WindowLayout _defaultLayout = new(1280, 800, 280, 280, false);
     private static readonly WindowLayout _savedLayout = new(1000, 700, 250, 280, true);
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;

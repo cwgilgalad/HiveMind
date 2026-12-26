@@ -20,7 +20,7 @@ public static class PaneWidths
     public const double SplitterWidth = 8;
 
     /// <summary>The width of the tree and of the inspector when nothing usable is saved.</summary>
-    public const double Default = 320;
+    public const double Default = 280;
 
     // Wider than any screen.
     private const double Max = 100_000;
