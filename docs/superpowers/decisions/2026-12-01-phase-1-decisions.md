@@ -1331,6 +1331,44 @@ rulings record the answers, in the order the questions were asked.
 - **Cost if wrong:** a caller can't tell a failed dialog from a cancelled one. If one ever needs
   to, the interface gets a result type.
 
+### R174: A tree row's accessible name is its name and badges (amends R149, Task 17)
+
+- **Decision:** the name a screen reader gets for a tree row is the key's name and its badges.
+  Expanded or collapsed, the level and the position come from the row's automation peer, not from
+  text in the name. The strings for them are gone.
+- **Why:** UI Automation has its own properties for these, and Narrator reads them in the user's
+  language and order. With both, every row says them twice.
+- **Cost if wrong:** a screen reader that ignores the properties says less. The Narrator check in
+  Task 19 would show it, and the words can go back into the name.
+
+### R175: The value list is a List until the accessibility task (Task 17)
+
+- **Decision:** in Task 17 the value list is a List to UI Automation, and each row's name reads
+  out all its cells. The Grid and Table patterns, for moving cell by cell, come with Task 19.
+- **Why:** a WinUI list view offers neither pattern, so both need automation peers of our own.
+  Task 19 is where Narrator and Axe check them.
+- **Cost if wrong:** Task 19 adds two peers to a view that already works; nothing is thrown away.
+
+### R180: Narrower default panes, so the Data column shows (after Task 17c, first part)
+
+- **Decision:** the tree and the inspector start 280 pixels wide, not 320, and the Name column
+  200, not 240. A width the user has set stays as it is.
+- **Why:** the pictures from CI, on a screen 1024 pixels wide, showed names and types but no data
+  while the inspector was open. Data is what people open a key for. In the default window of 1280
+  pixels it now gets about 350, and about 90 on the narrow screen.
+- **Cost if wrong:** long key and value names are cut sooner. The splitters widen both, and the
+  numbers are three constants with a test.
+
+### R181: Back that never showed its key leaves the history alone (after Task 17c, first part)
+
+- **Decision:** Back and Forward still move through the tab's history at once, so that two quick
+  presses go two keys. When the user goes elsewhere before the key shows, the history returns to
+  the key on screen first.
+- **Why:** found while inspecting the tree. The position stayed on a key the user never saw, so
+  the next key was added after that one, and the key they had been on was lost from the history.
+- **Cost if wrong:** the history is in memory only and holds no registry data beyond paths. The
+  worst case is a Back button that goes one key too far.
+
 ## Planning questions
 
 The M1 plan asked the owner five questions: encrypted exports, the portable layout, the menu bar,
@@ -1459,3 +1497,6 @@ R115). The owner chose how M1 is executed on 2026-12-02 (R116).
   yet, so its layout and colors are unproven.
 - Before Task 17c: CsWin32 0.3.382, build time only. Its metadata packages keep their versions, so
   no license exception changed (R41, R70).
+- Task 17c, first part: the tree, the value list, the splitters and their keyboard use. 22 UI
+  tests in CI, and the window's pictures looked at for the first time (R174, R175). Inspection
+  found panes that hid the data (R180) and a history that lost a key (R181), both fixed.
