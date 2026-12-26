@@ -137,7 +137,10 @@ public sealed class AddressBarTests
 
             // The control ids of the common item dialog: 1001 is the file name's box and 1 the Save button.
             var name = app.Find("the save dialog's file name", cf => cf.ByAutomationId("1001").And(cf.ByControlType(ControlType.Edit)));
-            name.AsTextBox().Text = file;
+            // Typed, as a user does: the dialog doesn't notice a text that UI Automation sets.
+            app.FocusOn(name);
+            Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_A);
+            Keyboard.Type(file);
             app.WaitUntil(() => name.AsTextBox().Text == file, "the dialog holds the file's name");
             app.Find("the dialog's Save button", cf => cf.ByAutomationId("1").And(cf.ByControlType(ControlType.Button))).AsButton().Invoke();
 

@@ -268,7 +268,8 @@ public sealed partial class AddressBar : UserControl
         }
     }
 
-    private void OnBoxLoaded(object sender, RoutedEventArgs e)
+    // Not Loaded: the window loads its content while it is still collapsed, before the box has its parts.
+    private void OnBoxSizeChanged(object sender, SizeChangedEventArgs e)
     {
         if (_editor is not null || VisualTree.FindByName(Box, "TextBox") is not TextBox editor)
         {
@@ -288,7 +289,8 @@ public sealed partial class AddressBar : UserControl
 
     private void OnBoxGotFocus(object sender, RoutedEventArgs e)
     {
-        if (_editing)
+        // The event comes late: the keyboard may have gone on by now.
+        if (_editing || !VisualTree.HasFocus(Box))
         {
             return;
         }

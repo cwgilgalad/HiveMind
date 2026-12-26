@@ -48,11 +48,7 @@ public sealed partial class Breadcrumbs : UserControl
     internal void Show(IReadOnlyList<BreadcrumbSegment> segments, Func<BreadcrumbSegment, string> pathOf)
     {
         var hadFocus = VisualTree.HasFocus(this);
-        foreach (var level in _levels)
-        {
-            Strip.Children.Remove(level.Root);
-        }
-
+        var old = _levels.ToList();
         _levels.Clear();
         var thisPc = Localized.Get("Tab_ThisPC");
         Add(null, thisPc, thisPc);
@@ -63,8 +59,13 @@ public sealed partial class Breadcrumbs : UserControl
 
         if (hadFocus)
         {
-            // The button that had the keyboard is gone.
+            // Before its button goes: the keyboard would pass to the address box, which would then open.
             _levels[^1].Open.Focus(FocusState.Programmatic);
+        }
+
+        foreach (var level in old)
+        {
+            Strip.Children.Remove(level.Root);
         }
     }
 
@@ -90,6 +91,7 @@ public sealed partial class Breadcrumbs : UserControl
         }
 
         _hidden = BreadcrumbOverflow.CountHidden(widths, available, moreWidth);
+        KeepFocus();
         More.Visibility = _hidden > 0 ? Visibility.Visible : Visibility.Collapsed;
         for (var i = 0; i < _hidden; i++)
         {
@@ -107,6 +109,19 @@ public sealed partial class Breadcrumbs : UserControl
     {
         element.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
         return element.DesiredSize.Width;
+    }
+
+    // Takes the keyboard from a button that is about to hide, so that it does not pass to the address box.
+    private void KeepFocus()
+    {
+        if (_hidden == 0 && VisualTree.HasFocus(More))
+        {
+            _levels[0].Open.Focus(FocusState.Programmatic);
+        }
+        else if (_levels.Take(_hidden).Any(level => VisualTree.HasFocus(level.Root)))
+        {
+            More.Focus(FocusState.Programmatic);
+        }
     }
 
     private void Add(BreadcrumbSegment? segment, string text, string path)

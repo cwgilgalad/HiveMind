@@ -59,12 +59,12 @@
                 VerticalAlignment="Center"
                 GotFocus="OnBoxGotFocus"
                 IsHitTestVisible="False"
-                Loaded="OnBoxLoaded"
                 LostFocus="OnBoxLostFocus"
                 MaxSuggestionListHeight="400"
                 Opacity="0"
                 PreviewKeyDown="OnBoxPreviewKeyDown"
                 QuerySubmitted="OnQuerySubmitted"
+                SizeChanged="OnBoxSizeChanged"
                 TextChanged="OnTextChanged" />
         </Grid>
 
