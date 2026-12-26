@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
@@ -30,6 +31,8 @@ internal sealed class AppSession : IDisposable
     private static readonly TimeSpan _limit = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan _poll = TimeSpan.FromMilliseconds(100);
 
+    // What the processes wrote to their error output.
+    private readonly ConcurrentQueue<string> _errors = [];
     private Process _process;
 
     private AppSession(string[] args)
@@ -119,7 +122,7 @@ internal sealed class AppSession : IDisposable
             Assert.Fail($"HiveMind.exe was still running {_limit.TotalSeconds} s after its last window closed. On screen:{Environment.NewLine}{Dump()}");
         }
 
-        Assert.Equal(0, _process.ExitCode);
+        Assert.True(_process.ExitCode == 0, Exit());
     }
 
     /// <summary>The windows of the process that show now.</summary>
@@ -240,7 +243,7 @@ internal sealed class AppSession : IDisposable
     {
         var found = Retry.WhileNull(
             () => _process.HasExited
-                ? throw new InvalidOperationException($"HiveMind.exe exited with code 0x{_process.ExitCode:X8} while the test waited: {what}.")
+                ? throw new InvalidOperationException($"While the test waited: {what}. {Exit()}")
                 : Probe(probe),
             _limit,
             _poll).Result;
@@ -283,9 +286,25 @@ internal sealed class AppSession : IDisposable
         }
     }
 
-    private static Process Launch(string[] args) =>
-        Process.Start(new ProcessStartInfo(Path.Combine(PortableCopy.Folder, "HiveMind.exe"), args) { WorkingDirectory = PortableCopy.Folder })
-            ?? throw new InvalidOperationException("HiveMind.exe did not start.");
+    private Process Launch(string[] args)
+    {
+        var process = Process.Start(new ProcessStartInfo(Path.Combine(PortableCopy.Folder, "HiveMind.exe"), args)
+        {
+            RedirectStandardError = true,
+            WorkingDirectory = PortableCopy.Folder,
+        }) ?? throw new InvalidOperationException("HiveMind.exe did not start.");
+        process.ErrorDataReceived += (_, e) => _errors.Enqueue(e.Data ?? string.Empty);
+        process.BeginErrorReadLine();
+        return process;
+    }
+
+    // How the process ended, with what the .NET runtime wrote as it ended a process that failed.
+    private string Exit()
+    {
+        // Until the last of the text is here, which the exit doesn't wait for.
+        _process.WaitForExit();
+        return $"HiveMind.exe exited with code 0x{_process.ExitCode:X8}. It wrote:{Environment.NewLine}{string.Join(Environment.NewLine, _errors)}";
+    }
 
     private Window FindWindow() => WaitFor(() => Windows() is [var first, ..] ? first : null, "HiveMind shows a window");
 

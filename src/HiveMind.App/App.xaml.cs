@@ -4,6 +4,7 @@ using HiveMind.Core.Crypto;
 using HiveMind.Core.Storage;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Markup;
 
 namespace HiveMind.App;
 
@@ -68,8 +69,13 @@ public partial class App : Application
     protected override void OnLaunched(LaunchActivatedEventArgs args) =>
         Run(StartAsync([.. Environment.GetCommandLineArgs().Skip(1)]));
 
-    // Every exception nobody caught ends here. It names the type only: a message can hold registry data.
-    private static void Fail(Exception exception) => Environment.FailFast(exception.GetType().FullName);
+    // Every exception nobody caught ends here. It names the type and the methods, but not the message, which
+    // can hold registry data. A XAML parser's message is about HiveMind's own files, and useless without.
+    private static void Fail(Exception exception) => Environment.FailFast(string.Join(
+        Environment.NewLine,
+        exception.GetType().FullName,
+        exception is XamlParseException ? exception.Message : null,
+        exception.StackTrace));
 
     private async Task StartAsync(string[] arguments)
     {
