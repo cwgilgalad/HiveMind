@@ -1369,6 +1369,16 @@ rulings record the answers, in the order the questions were asked.
 - **Cost if wrong:** the history is in memory only and holds no registry data beyond paths. The
   worst case is a Back button that goes one key too far.
 
+### R176: The address box is always there, under the breadcrumbs (after Task 17c, second part)
+- **Decision:** The breadcrumbs lie over the address box. While they show, the box stays in the
+  tab order and in the accessibility tree; it is transparent and ignores the mouse until it has
+  the keyboard. Then the breadcrumbs make way.
+- **Why:** A box that is created or shown only on demand can't be reached with Tab, and a screen
+  reader can't find the key's path as text. With both there, one Tab opens the box, and nobody
+  needs to know Ctrl+L or that a click on the empty part does the same.
+- **Cost if wrong:** An accessibility scan may object to a control at opacity 0. Task 19 runs one;
+  the way out is to show the box in the breadcrumbs' place, a change inside one view.
+
 ## Planning questions
 
 The M1 plan asked the owner five questions: encrypted exports, the portable layout, the menu bar,
@@ -1500,3 +1510,8 @@ R115). The owner chose how M1 is executed on 2026-12-02 (R116).
 - Task 17c, first part: the tree, the value list, the splitters and their keyboard use. 22 UI
   tests in CI, and the window's pictures looked at for the first time (R174, R175). Inspection
   found panes that hid the data (R180) and a history that lost a key (R181), both fixed.
+- Task 17c, second part: the address bar (breadcrumbs, keys beside each level, suggestions, the
+  clipboard's path) and the inspector (R176). Two of its four CI runs failed and led to fixes,
+  such as breadcrumbs that lost the keyboard as they changed. 29 UI tests in CI. Inspection
+  changed the inspector: its lines wrap instead of ending in "...", and the data size says that
+  it is in bytes. This ends Task 17.
