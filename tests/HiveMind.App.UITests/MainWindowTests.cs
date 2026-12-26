@@ -18,7 +18,7 @@ public sealed class MainWindowTests
     [Fact]
     public void Launch_ShowsTabStripMenuBarNavigationPaneAndStatusBar()
     {
-        SkipUnlessPublished();
+        PublishFolder.SkipUnlessSet();
         using var app = AppSession.Start();
 
         Assert.Equal("HiveMind", app.Window.Title);
@@ -29,7 +29,7 @@ public sealed class MainWindowTests
     [Fact]
     public void MenuBar_IsFileEditViewGoFavoritesToolsHelp()
     {
-        SkipUnlessPublished();
+        PublishFolder.SkipUnlessSet();
         using var app = AppSession.Start();
 
         Assert.Equal(_menus, MenuItemsOf(app.FindById("MenuBar")));
@@ -38,7 +38,7 @@ public sealed class MainWindowTests
     [Fact]
     public void Menus_HoldNoLaterMilestoneItem()
     {
-        SkipUnlessPublished();
+        PublishFolder.SkipUnlessSet();
         using var app = AppSession.Start();
 
         var names = new List<string>();
@@ -71,7 +71,7 @@ public sealed class MainWindowTests
     [Fact]
     public void DisabledItem_ReadsAsDisabled_WithTheReason()
     {
-        SkipUnlessPublished();
+        PublishFolder.SkipUnlessSet();
         using var app = AppSession.Start();
 
         app.OpenMenu("Edit");
@@ -83,7 +83,7 @@ public sealed class MainWindowTests
     [Fact]
     public void CtrlT_OpensATab_CtrlW_ClosesIt()
     {
-        SkipUnlessPublished();
+        PublishFolder.SkipUnlessSet();
         using var app = AppSession.Start();
         app.WaitUntil(() => app.Tabs().Count == 1, "one tab shows");
 
@@ -97,7 +97,7 @@ public sealed class MainWindowTests
     [Fact]
     public void CommandLinePath_OpensItInANewTab()
     {
-        SkipUnlessPublished();
+        PublishFolder.SkipUnlessSet();
         using var app = AppSession.Start(@"HKCU\Control Panel\Desktop");
 
         app.WaitUntil(() => app.TabNames.Contains("Desktop"), "a tab named Desktop shows");
@@ -106,7 +106,7 @@ public sealed class MainWindowTests
     [Fact]
     public void Relaunch_RestoresTabs()
     {
-        SkipUnlessPublished();
+        PublishFolder.SkipUnlessSet();
         using var app = AppSession.Start(@"HKCU\Control Panel\Desktop");
         app.WaitUntil(() => app.TabNames.Contains("Desktop"), "a tab named Desktop shows");
 
@@ -119,7 +119,7 @@ public sealed class MainWindowTests
     [InlineData(false)]
     public void TabMenu_MoveToNewWindow_OpensASecondWindow_AndBothCloseCleanly(bool closeTheFirstFirst)
     {
-        SkipUnlessPublished();
+        PublishFolder.SkipUnlessSet();
         using var app = AppSession.Start(@"HKCU\Control Panel\Desktop");
         app.WaitUntil(() => app.TabNames.Contains("Desktop"), "a tab named Desktop shows");
         app.OpenMenu("File");
@@ -147,7 +147,7 @@ public sealed class MainWindowTests
     [Fact]
     public void SecondStart_SaysHiveMindIsAlreadyOpen_AndTheFirstGoesOn()
     {
-        SkipUnlessPublished();
+        PublishFolder.SkipUnlessSet();
         using var app = AppSession.Start();
         app.FindById("TabStrip");
 
@@ -168,7 +168,7 @@ public sealed class MainWindowTests
     [Fact]
     public void StartProblem_ClosedFromTheTitleBar_EndsTheProcess()
     {
-        SkipUnlessPublished();
+        PublishFolder.SkipUnlessSet();
         using var app = AppSession.Start();
         using var second = AppSession.StartAnother();
         second.FindById("StartProblem");
@@ -182,7 +182,7 @@ public sealed class MainWindowTests
     [Fact]
     public void DarkTheme_AppliesWithoutARestart()
     {
-        SkipUnlessPublished();
+        PublishFolder.SkipUnlessSet();
         using var app = AppSession.Start();
         app.Window.SetForeground();
 
@@ -199,10 +199,11 @@ public sealed class MainWindowTests
     [Fact]
     public void Screens_ForReview()
     {
-        SkipUnlessPublished();
+        PublishFolder.SkipUnlessSet();
         Assert.SkipUnless(AppSession.ScreenshotFolder is not null, $"Needs {AppSession.ScreenshotVariable}");
         using var app = AppSession.Start(@"HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion");
         app.WaitUntil(() => app.TabNames.Contains("CurrentVersion"), "a tab named CurrentVersion shows");
+        app.Find("the value ProductName", cf => cf.ByControlType(ControlType.ListItem).And(cf.ByName("ProductName", PropertyConditionFlags.MatchSubstring)));
         app.Window.SetForeground();
         var usual = app.Window.BoundingRectangle.Size;
 
@@ -222,16 +223,19 @@ public sealed class MainWindowTests
             app.WaitUntil(() => app.Window.BoundingRectangle.Size == usual, "the window has its first size again");
         }
 
+        app.OpenMenu("View");
+        app.Choose("Expert mode");
+        app.FindById("ValueHeaderSize");
+        app.FindById("ValueColumns").AsButton().Invoke();
+        app.FindMenuItem("Reset all widths");
+        files.Add(app.Save("Dark-expert-columns"));
+
         Assert.All(files, file =>
         {
             using var picture = new Bitmap(file!);
             Assert.True(ColorsIn(picture) > 1, $"{file} is blank");
         });
     }
-
-    private static void SkipUnlessPublished() =>
-        Assert.SkipUnless(
-            OperatingSystem.IsWindows() && PublishFolder.Path is not null, $"Windows only, with {PublishFolder.Variable} set");
 
     private static List<string> MenuItemsOf(AutomationElement menuBar) =>
         [.. menuBar.FindAllDescendants(cf => cf.ByControlType(ControlType.MenuItem)).Select(item => item.Name)];

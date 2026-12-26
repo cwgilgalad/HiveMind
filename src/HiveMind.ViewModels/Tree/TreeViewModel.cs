@@ -242,6 +242,71 @@ public sealed class TreeViewModel : ObservableObject
         }
     }
 
+    /// <summary>The row of the key's parent. UI thread only.</summary>
+    /// <param name="row">A row of the tree.</param>
+    /// <returns><see langword="null"/> for a root key, and for a row that isn't in <see cref="Rows"/>.</returns>
+    public TreeRowViewModel? ParentOf(TreeRowViewModel row)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        for (var i = Rows.IndexOf(row) - 1; i >= 0; i--)
+        {
+            if (Rows[i].Depth < row.Depth)
+            {
+                return Rows[i];
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>The first row below the key's row. UI thread only.</summary>
+    /// <param name="row">A row of the tree.</param>
+    /// <returns>
+    /// <see langword="null"/> when no subkey shows, and for a row that isn't in <see cref="Rows"/>.
+    /// </returns>
+    public TreeRowViewModel? FirstChildOf(TreeRowViewModel row)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        var index = Rows.IndexOf(row);
+        return index >= 0 && index + 1 < Rows.Count && Rows[index + 1].Depth > row.Depth ? Rows[index + 1] : null;
+    }
+
+    /// <summary>Where the row stands among its siblings, for assistive technology. UI thread only.</summary>
+    /// <param name="row">A row of the tree.</param>
+    /// <returns>
+    /// The position, from 1, and how many siblings show, itself included; (0, 0) for a row that isn't in
+    /// <see cref="Rows"/>.
+    /// </returns>
+    public (int Position, int Count) PositionOf(TreeRowViewModel row)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        var index = Rows.IndexOf(row);
+        if (index < 0)
+        {
+            return (0, 0);
+        }
+
+        var position = 1;
+        for (var i = index - 1; i >= 0 && Rows[i].Depth >= row.Depth; i--)
+        {
+            if (Rows[i].Depth == row.Depth)
+            {
+                position++;
+            }
+        }
+
+        var count = position;
+        for (var i = index + 1; i < Rows.Count && Rows[i].Depth >= row.Depth; i++)
+        {
+            if (Rows[i].Depth == row.Depth)
+            {
+                count++;
+            }
+        }
+
+        return (position, count);
+    }
+
     /// <summary>
     /// Tells the tree the view shows the row, so its details are read once, in the background: that
     /// fills <see cref="TreeRowViewModel.HasChildren"/>, its flags and its badges. Rows the view never
@@ -536,18 +601,10 @@ public sealed class TreeViewModel : ObservableObject
     private void RemoveRow(TreeRowViewModel row)
     {
         var index = Rows.IndexOf(row);
-        if (index < 0)
+        if (index >= 0)
         {
-            return;
+            RemoveRange(index, SubtreeEnd(index), ParentOf(row));
         }
-
-        var parent = index - 1;
-        while (parent >= 0 && Rows[parent].Depth >= row.Depth)
-        {
-            parent--;
-        }
-
-        RemoveRange(index, SubtreeEnd(index), parent >= 0 ? Rows[parent] : null);
     }
 
     // Removes Rows[start..end), stopping their listings. If the selected row goes, the fallback row

@@ -372,18 +372,6 @@
     <value>{0}, {1}</value>
     <comment>Joins the parts of a tree row's screen-reader name. {0} is the name so far, {1} the next part.</comment>
   </data>
-  <data name="Tree_Row_Expanded" xml:space="preserve">
-    <value>expanded</value>
-    <comment>Part of a tree row's screen-reader name: the key's subkeys are showing.</comment>
-  </data>
-  <data name="Tree_Row_Collapsed" xml:space="preserve">
-    <value>collapsed</value>
-    <comment>Part of a tree row's screen-reader name: the key has subkeys that are hidden.</comment>
-  </data>
-  <data name="Tree_Row_Level" xml:space="preserve">
-    <value>level {0}</value>
-    <comment>Part of a tree row's screen-reader name. {0} is the row's level, 1 for a root key.</comment>
-  </data>
   <data name="Tree_Badge_Volatile" xml:space="preserve">
     <value>volatile</value>
     <comment>Part of a tree row's screen-reader name: the key lives in memory only and is gone after a restart.</comment>
@@ -1180,5 +1168,101 @@
   <data name="Start_DataFolder_Message" xml:space="preserve">
     <value>HiveMind keeps its settings and history in a folder it couldn't open. Check that the disk isn't full and that you can write to the folder, then start HiveMind again.</value>
     <comment>The text under the heading "HiveMind can't use its data folder".</comment>
+  </data>
+  <data name="Tree_Name" xml:space="preserve">
+    <value>Registry keys</value>
+    <comment>The name of the tree of registry keys, for screen readers.</comment>
+  </data>
+  <data name="Values_Name" xml:space="preserve">
+    <value>Values</value>
+    <comment>The name of the list of a registry key's values, for screen readers.</comment>
+  </data>
+  <data name="Values_Column_Name" xml:space="preserve">
+    <value>Name</value>
+    <comment>The heading of the value list's column with the values' names.</comment>
+  </data>
+  <data name="Values_Column_Type" xml:space="preserve">
+    <value>Type</value>
+    <comment>The heading of the value list's column with the values' types, such as REG_SZ.</comment>
+  </data>
+  <data name="Values_Column_Data" xml:space="preserve">
+    <value>Data</value>
+    <comment>The heading of the value list's column with the values' data.</comment>
+  </data>
+  <data name="Values_Column_Decoded" xml:space="preserve">
+    <value>Decoded</value>
+    <comment>The heading of the value list's column with what the data means, such as an expanded path.</comment>
+  </data>
+  <data name="Values_Column_Size" xml:space="preserve">
+    <value>Size</value>
+    <comment>The heading of the value list's column with the size of the data in bytes.</comment>
+  </data>
+  <data name="Values_Column_LastWrite" xml:space="preserve">
+    <value>Last write</value>
+    <comment>The heading of the value list's column with the time the registry key was last written to.</comment>
+  </data>
+  <data name="Values_Column_SortedAscending" xml:space="preserve">
+    <value>{0}, sorted ascending</value>
+    <comment>The name of the column heading the value list is sorted by, for screen readers. {0} is the heading, such as "Name".</comment>
+  </data>
+  <data name="Values_Column_SortedDescending" xml:space="preserve">
+    <value>{0}, sorted descending</value>
+    <comment>The name of the column heading the value list is sorted by, for screen readers. {0} is the heading, such as "Name".</comment>
+  </data>
+  <data name="Values_Filter_Name" xml:space="preserve">
+    <value>Filter values</value>
+    <comment>The name of the box that filters the value list, for screen readers.</comment>
+  </data>
+  <data name="Values_Filter_Placeholder" xml:space="preserve">
+    <value>Filter values...</value>
+    <comment>The hint in the empty box that filters the value list. The list shows the values whose name or data holds the text typed.</comment>
+  </data>
+  <data name="Values_Columns_Button" xml:space="preserve">
+    <value>Columns</value>
+    <comment>The button that opens the menu for the value list's sort order and columns.</comment>
+  </data>
+  <data name="Values_Columns_SortBy" xml:space="preserve">
+    <value>Sort by</value>
+    <comment>A submenu that lists the value list's columns. The user picks the one to sort by.</comment>
+  </data>
+  <data name="Values_Columns_Ascending" xml:space="preserve">
+    <value>Ascending</value>
+    <comment>A menu item: sort the value list from first to last.</comment>
+  </data>
+  <data name="Values_Columns_Descending" xml:space="preserve">
+    <value>Descending</value>
+    <comment>A menu item: sort the value list from last to first.</comment>
+  </data>
+  <data name="Values_Columns_ResetAll" xml:space="preserve">
+    <value>Reset all widths</value>
+    <comment>A menu item: give every column of the value list its first width again.</comment>
+  </data>
+  <data name="Values_Columns_Expert" xml:space="preserve">
+    <value>Show decoded data, size and last write</value>
+    <comment>A menu item with a check mark: show three more columns in the value list. It turns Expert mode on or off.</comment>
+  </data>
+  <data name="Splitter_Tree" xml:space="preserve">
+    <value>Tree width</value>
+    <comment>The name of the line between the tree of keys and the value list, for screen readers. Moving it changes the tree's width.</comment>
+  </data>
+  <data name="Splitter_Inspector" xml:space="preserve">
+    <value>Inspector width</value>
+    <comment>The name of the line between the value list and the inspector pane, for screen readers. Moving it changes the inspector's width.</comment>
+  </data>
+  <data name="Splitter_Column" xml:space="preserve">
+    <value>Width of {0}</value>
+    <comment>The name of the line at the right edge of a column heading, for screen readers. Moving it changes the column's width. {0} is the heading, such as "Name".</comment>
+  </data>
+  <data name="Splitter_Wider" xml:space="preserve">
+    <value>Wider</value>
+    <comment>A menu item: make a pane or a column wider.</comment>
+  </data>
+  <data name="Splitter_Narrower" xml:space="preserve">
+    <value>Narrower</value>
+    <comment>A menu item: make a pane or a column narrower.</comment>
+  </data>
+  <data name="Splitter_Reset" xml:space="preserve">
+    <value>Reset width</value>
+    <comment>A menu item: give a pane or a column its first width again.</comment>
   </data>
 </root>

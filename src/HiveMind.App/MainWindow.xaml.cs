@@ -87,7 +87,7 @@ public sealed partial class MainWindow : Window
         MenuBarHost.Attach(Menus, Root, shell, _dispatcher);
         ActiveNotices.ShowActive(Notices);
         Toasts.ShowToasts(Notices);
-        KeyView.Attach(shell);
+        KeyView.Attach(shell, _dispatcher);
         Status.Attach(shell);
         Progress.IsActive = false;
         Body.Visibility = Visibility.Visible;
@@ -148,6 +148,7 @@ public sealed partial class MainWindow : Window
         AppWindow.Hide();
         if (_shell is { } shell)
         {
+            KeyView.Close();
             await shell.FlushSessionAsync().ConfigureAwait(true);
             shell.Dispose();
         }
@@ -165,6 +166,10 @@ public sealed partial class MainWindow : Window
     {
         switch (command)
         {
+            case CommandId.Columns:
+                // Once the menu that asked for it has closed.
+                _dispatcher.Post(KeyView.ShowColumns);
+                break;
             case CommandId.Exit:
                 App.Run(CloseAsync());
                 break;

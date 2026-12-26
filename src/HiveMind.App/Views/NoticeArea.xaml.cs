@@ -1,8 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
-using HiveMind.App.Composition;
 using HiveMind.ViewModels.Services;
-using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 
@@ -96,45 +94,9 @@ public sealed partial class NoticeArea : UserControl
         }
     }
 
-    // The view models made every text here ready to display.
     private InfoBar Bar(Notice notice)
     {
-        var bar = new InfoBar
-        {
-            Severity = notice.Severity switch
-            {
-                NoticeSeverity.Success => InfoBarSeverity.Success,
-                NoticeSeverity.Warning => InfoBarSeverity.Warning,
-                NoticeSeverity.Error => InfoBarSeverity.Error,
-                _ => InfoBarSeverity.Informational,
-            },
-            Title = notice.Title,
-            Message = notice.Message,
-            IsOpen = true,
-        };
-        if (notice.Details is { } details)
-        {
-            bar.Content = new Expander
-            {
-                Header = Localized.Get("Notice_Details"),
-                HorizontalAlignment = HorizontalAlignment.Stretch,
-                Margin = new Thickness(0, 0, 0, 12),
-                Content = new TextBlock { Text = details, IsTextSelectionEnabled = true, TextWrapping = TextWrapping.Wrap },
-            };
-        }
-
-        if (notice is { ActionLabel: { } label, Action: { } action })
-        {
-            var button = new Button { Content = label };
-            button.Click += (_, _) =>
-            {
-                action();
-                _notices?.Dismiss(notice);
-            };
-            bar.ActionButton = button;
-        }
-
-        bar.Closed += (_, _) => _notices?.Dismiss(notice);
+        var bar = NoticeBar.Create(notice, () => _notices?.Dismiss(notice));
         bar.Loaded += (_, _) => bar.StartBringIntoView();
         return bar;
     }

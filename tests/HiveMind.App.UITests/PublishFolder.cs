@@ -9,4 +9,8 @@ internal static class PublishFolder
     /// <summary>The folder, or <see langword="null"/> when the variable isn't set.</summary>
     public static string? Path =>
         Environment.GetEnvironmentVariable(Variable) is { Length: > 0 } path ? path : null;
+
+    /// <summary>Skips the test that calls it when there is no published program to run.</summary>
+    public static void SkipUnlessSet() =>
+        Assert.SkipUnless(OperatingSystem.IsWindows() && Path is not null, $"Windows only, with {Variable} set");
 }

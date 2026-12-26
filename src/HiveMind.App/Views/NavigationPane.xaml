@@ -6,7 +6,14 @@
     xmlns:local="using:HiveMind.App.Views"
     xmlns:storage="using:HiveMind.Core.Storage"
     AutomationProperties.AutomationId="NavigationPane">
-    <StackPanel Padding="8">
+    <Grid Padding="8">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
         <Button
             HorizontalAlignment="Stretch"
             HorizontalContentAlignment="Left"
@@ -25,20 +32,22 @@
 
         <TextBlock
             x:Name="Heading"
+            Grid.Row="1"
             Margin="12,12,0,4"
             AutomationProperties.HeadingLevel="Level2"
             Style="{StaticResource BodyStrongTextBlockStyle}" />
         <TextBlock
             x:Name="NoFavorites"
+            Grid.Row="2"
             Margin="12,0,0,4"
             Foreground="{ThemeResource TextFillColorSecondaryBrush}"
             Style="{StaticResource BodyTextBlockStyle}"
             Visibility="Collapsed" />
 
-        <!-- Its height is limited, so it makes only the rows that show, however many favorites there are. -->
+        <!-- The pane's height is limited, so this makes only the rows that show, however many favorites there are. -->
         <ListView
             x:Name="List"
-            MaxHeight="240"
+            Grid.Row="3"
             IsItemClickEnabled="True"
             ItemClick="OnItemClick"
             SelectionMode="None">
@@ -57,5 +66,5 @@
                 </DataTemplate>
             </ListView.ItemTemplate>
         </ListView>
-    </StackPanel>
+    </Grid>
 </UserControl>

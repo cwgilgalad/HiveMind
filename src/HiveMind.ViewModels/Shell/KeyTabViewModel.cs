@@ -218,6 +218,24 @@ public sealed class KeyTabViewModel : ObservableObject, IDisposable
     /// <summary>Whether the tab still stands for a saved tab, which <see cref="RestoreAsync"/> has not shown yet.</summary>
     internal bool IsWaitingToRestore => _saved is not null;
 
+    /// <summary>The key the tab is going to, or else the one it shows. UI thread only.</summary>
+    internal RegistryPath? Destination => _pending?.Path ?? _currentKey;
+
+    /// <summary>
+    /// Ends the navigation in progress if it hasn't shown its key yet: the user selected another row
+    /// meanwhile, and it must not take the selection back. UI thread only.
+    /// </summary>
+    internal void StopNavigation()
+    {
+        if (_pending is { } pending && pending.Path != _currentKey)
+        {
+            _navigation++;
+            CancelQuietly(_navigationCancellation);
+            _navigationCancellation = null;
+            _pending = null;
+        }
+    }
+
     /// <summary>Makes the tab stand for a saved one until <see cref="RestoreAsync"/> shows it or the user navigates.</summary>
     /// <param name="state">The saved tab.</param>
     internal void PrepareRestore(TabState state)

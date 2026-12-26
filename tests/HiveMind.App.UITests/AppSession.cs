@@ -196,6 +196,17 @@ internal sealed class AppSession : IDisposable
         Keyboard.TypeSimultaneously(keys);
     }
 
+    /// <summary>Gives an element of the first window the keyboard.</summary>
+    public void FocusOn(AutomationElement element) =>
+        WaitUntil(
+            () =>
+            {
+                Window.SetForeground();
+                element.Focus();
+                return element.Properties.HasKeyboardFocus.ValueOrDefault;
+            },
+            $"'{element.Properties.AutomationId.ValueOrDefault}' has the keyboard");
+
     /// <summary>
     /// Saves a picture of the first window as a PNG in <see cref="ScreenshotFolder"/>, or of the whole
     /// screen before there is a window. Does nothing when no folder is set.

@@ -1,0 +1,128 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="HiveMind.App.Views.ValueListView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:HiveMind.App.Views"
+    xmlns:values="using:HiveMind.ViewModels.Values">
+    <UserControl.Resources>
+        <Style x:Key="CellTextStyle" TargetType="TextBlock">
+            <Setter Property="Margin" Value="12,0,8,0" />
+            <Setter Property="MaxLines" Value="1" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+            <Setter Property="TextWrapping" Value="NoWrap" />
+        </Style>
+    </UserControl.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <Grid Padding="8" ColumnSpacing="8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBox
+                x:Name="Filter"
+                MaxWidth="400"
+                HorizontalAlignment="Stretch"
+                AutomationProperties.AutomationId="ValueFilter"
+                IsSpellCheckEnabled="False"
+                TextChanged="OnFilterChanged" />
+            <Button
+                x:Name="ColumnsButton"
+                Grid.Column="1"
+                AutomationProperties.AutomationId="ValueColumns" />
+        </Grid>
+
+        <Border x:Name="Problem" Grid.Row="1" Margin="8,0,8,8" Visibility="Collapsed" />
+
+        <Border
+            x:Name="HeaderClip"
+            Grid.Row="2"
+            BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+            BorderThickness="0,1">
+            <local:ColumnPanel x:Name="Header" />
+        </Border>
+
+        <ListView
+            x:Name="List"
+            Grid.Row="3"
+            AutomationProperties.AutomationId="ValueList"
+            ContainerContentChanging="OnContainerContentChanging"
+            ScrollViewer.HorizontalScrollBarVisibility="Auto"
+            ScrollViewer.HorizontalScrollMode="Auto"
+            SelectionChanged="OnSelectionChanged"
+            SelectionMode="Single">
+            <!-- Rows arrive 256 at a time and must not move as they do. -->
+            <ListView.ItemContainerTransitions>
+                <TransitionCollection />
+            </ListView.ItemContainerTransitions>
+            <ListView.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <ItemsStackPanel />
+                </ItemsPanelTemplate>
+            </ListView.ItemsPanel>
+            <ListView.ItemContainerStyle>
+                <Style BasedOn="{StaticResource DefaultListViewItemStyle}" TargetType="ListViewItem">
+                    <Setter Property="MinHeight" Value="24" />
+                    <Setter Property="Padding" Value="0" />
+                </Style>
+            </ListView.ItemContainerStyle>
+            <ListView.ItemTemplate>
+                <!-- One cell for each ValueColumn, in the order of its numbers. -->
+                <DataTemplate x:DataType="values:ValueRowViewModel">
+                    <local:ColumnPanel>
+                        <TextBlock
+                            x:Name="NameCell"
+                            FontStyle="{x:Bind local:ValueListView.StyleOf(IsDefault)}"
+                            Style="{StaticResource CellTextStyle}"
+                            Text="{x:Bind Name}" />
+                        <TextBlock Style="{StaticResource CellTextStyle}" Text="{x:Bind TypeName}" />
+                        <Grid Background="Transparent" ToolTipService.ToolTip="{x:Bind DataNote}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock
+                                Margin="12,0,-4,0"
+                                VerticalAlignment="Center"
+                                AutomationProperties.AccessibilityView="Raw"
+                                FontFamily="{ThemeResource SymbolThemeFontFamily}"
+                                FontSize="12"
+                                Text="{StaticResource WarningGlyph}"
+                                Visibility="{x:Bind IsMalformed}" />
+                            <TextBlock
+                                x:Name="DataCell"
+                                Grid.Column="1"
+                                Style="{StaticResource CellTextStyle}"
+                                Text="{x:Bind Data}" />
+                        </Grid>
+                        <TextBlock Style="{StaticResource CellTextStyle}" Text="{x:Bind local:ValueListView.TextOf(Decoded)}" />
+                        <TextBlock Style="{StaticResource CellTextStyle}" Text="{x:Bind local:Texts.Number(Size)}" />
+                        <TextBlock Style="{StaticResource CellTextStyle}" Text="{x:Bind local:Texts.Date(LastWrite)}" />
+                    </local:ColumnPanel>
+                </DataTemplate>
+            </ListView.ItemTemplate>
+        </ListView>
+
+        <TextBlock
+            x:Name="Empty"
+            Grid.Row="3"
+            Margin="24"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Center"
+            AutomationProperties.LiveSetting="Polite"
+            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+            IsHitTestVisible="False"
+            TextAlignment="Center"
+            TextWrapping="Wrap"
+            Visibility="Collapsed" />
+    </Grid>
+</UserControl>

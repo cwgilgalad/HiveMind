@@ -5,4 +5,14 @@
     <!-- Every glyph the app shows, named once. They are in Segoe Fluent Icons and Segoe MDL2 Assets. -->
     <x:String x:Key="ThisPcGlyph">&#xEC4E;</x:String>
     <x:String x:Key="FavoriteGlyph">&#xE734;</x:String>
+    <x:String x:Key="KeyGlyph">&#xE8B7;</x:String>
+    <x:String x:Key="ChevronRightGlyph">&#xE76C;</x:String>
+    <x:String x:Key="HiveGlyph">&#xEDA2;</x:String>
+    <x:String x:Key="LinkGlyph">&#xE71B;</x:String>
+    <x:String x:Key="VolatileGlyph">&#xE916;</x:String>
+    <x:String x:Key="LockGlyph">&#xE72E;</x:String>
+    <x:String x:Key="ChangedGlyph">&#xE895;</x:String>
+    <x:String x:Key="WarningGlyph">&#xE7BA;</x:String>
+    <x:String x:Key="ChevronUpGlyph">&#xE70E;</x:String>
+    <x:String x:Key="ChevronDownGlyph">&#xE70D;</x:String>
 </ResourceDictionary>

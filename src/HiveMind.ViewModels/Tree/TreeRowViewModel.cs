@@ -52,14 +52,14 @@ public sealed class TreeRowViewModel : ObservableObject
     public bool IsExpanded
     {
         get => _isExpanded;
-        internal set => SetSpoken(ref _isExpanded, value);
+        internal set => SetProperty(ref _isExpanded, value);
     }
 
     /// <summary>Whether the key has subkeys, or <see langword="null"/> until that is known.</summary>
     public bool? HasChildren
     {
         get => _hasChildren;
-        internal set => SetSpoken(ref _hasChildren, value);
+        internal set => SetProperty(ref _hasChildren, value);
     }
 
     /// <summary>Whether the key's subkeys are being listed.</summary>
@@ -115,24 +115,14 @@ public sealed class TreeRowViewModel : ObservableObject
     };
 
     /// <summary>
-    /// What a screen reader says for the row: its name, whether it is expanded, its level and its
-    /// badges, each from the <c>.resw</c> (R149).
+    /// What a screen reader says for the row: its name and its badges, each from the <c>.resw</c>. UI
+    /// Automation carries whether it is expanded, its level and its position (R149 as amended by R174).
     /// </summary>
     public string AutomationName
     {
         get
         {
             var name = DisplayName;
-            if (IsExpanded)
-            {
-                name = Join(name, "Tree_Row_Expanded");
-            }
-            else if (HasChildren != false)
-            {
-                name = Join(name, "Tree_Row_Collapsed");
-            }
-
-            name = JoinText(name, string.Format(CultureInfo.CurrentCulture, _localize("Tree_Row_Level"), Depth + 1));
             if ((Flags & KeyAttributes.Volatile) != 0)
             {
                 name = Join(name, "Tree_Badge_Volatile");
@@ -178,10 +168,8 @@ public sealed class TreeRowViewModel : ObservableObject
     // UI thread only: the view has shown the row, so its details have been asked for once.
     internal bool Queried { get; set; }
 
-    private string Join(string name, string key) => JoinText(name, _localize(key));
-
-    private string JoinText(string name, string part) =>
-        string.Format(CultureInfo.CurrentCulture, _localize("Tree_Row_Join"), name, part);
+    private string Join(string name, string key) =>
+        string.Format(CultureInfo.CurrentCulture, _localize("Tree_Row_Join"), name, _localize(key));
 
     // Sets a property the screen-reader name is built from, and says that name changed too.
     private bool SetSpoken<T>(ref T field, T value, [CallerMemberName] string? propertyName = null)

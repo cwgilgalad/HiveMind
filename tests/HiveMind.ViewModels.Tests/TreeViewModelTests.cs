@@ -145,7 +145,7 @@ public sealed class TreeViewModelTests
         Assert.False(row.IsExpanded);
         Assert.False(row.IsLoading);
         Assert.Empty(Children(tree, row));
-        Assert.Equal(Spoken("Secret", Level(2), EnUs.Get("Tree_Badge_Denied")), row.AutomationName);
+        Assert.Equal(Spoken("Secret", EnUs.Get("Tree_Badge_Denied")), row.AutomationName);
         Assert.Equal(EnUs.Get("Tree_Note_Denied"), row.AccessNote);
     }
 
@@ -186,7 +186,7 @@ public sealed class TreeViewModelTests
             Assert.False(row.IsExpanded);
             Assert.Equal(EnUs.Get("Tree_Note_Locked"), row.AccessNote);
         });
-        Assert.Equal(Spoken("SAM", Level(2), EnUs.Get("Tree_Badge_Locked")), samRow.AutomationName);
+        Assert.Equal(Spoken("SAM", EnUs.Get("Tree_Badge_Locked")), samRow.AutomationName);
 
         // Reveal stops at the lock, and expand-all counts HKLM and SOFTWARE only.
         Assert.Same(samRow, revealed);
@@ -264,20 +264,75 @@ public sealed class TreeViewModelTests
         Assert.Equal(KeyAttributes.Volatile, run.Flags);
         Assert.Equal(KeyAttributes.SymbolicLink, link.Flags);
         Assert.Equal(KeyAttributes.HiveRoot, hive.Flags);
-        var collapsed = EnUs.Get("Tree_Row_Collapsed");
         var volatileBadge = EnUs.Get("Tree_Badge_Volatile");
-        Assert.Equal(Spoken("Run", collapsed, Level(4), volatileBadge), run.AutomationName);
-        Assert.Equal(Spoken("Link", Level(4), EnUs.Get("Tree_Badge_SymbolicLink")), link.AutomationName);
-        Assert.Equal(Spoken("Hive", Level(4), EnUs.Get("Tree_Badge_HiveRoot")), hive.AutomationName);
+        Assert.Equal(Spoken("Run", volatileBadge), run.AutomationName);
+        Assert.Equal(Spoken("Link", EnUs.Get("Tree_Badge_SymbolicLink")), link.AutomationName);
+        Assert.Equal(Spoken("Hive", EnUs.Get("Tree_Badge_HiveRoot")), hive.AutomationName);
 
         // The name a screen reader hears follows the row.
         var changed = new ConcurrentQueue<string?>();
         run.PropertyChanged += (_, e) => changed.Enqueue(e.PropertyName);
         await RunOnUiAsync(ui, () => run.ChangedExternally = true);
         Assert.Equal(
-            Spoken("Run", collapsed, Level(4), volatileBadge, EnUs.Get("Tree_Badge_ChangedExternally")),
+            Spoken("Run", volatileBadge, EnUs.Get("Tree_Badge_ChangedExternally")),
             run.AutomationName);
         Assert.Contains(nameof(TreeRowViewModel.AutomationName), changed);
+    }
+
+    // R174: UI Automation carries expanded, level and position, so the name must not repeat them.
+    [Fact]
+    public async Task AutomationName_ExpandingARow_LeavesItAlone()
+    {
+        using var ui = new TestDispatcher();
+        var fake = new FakeRegistrySource();
+        fake.AddKey(_hkcu.Child("A"));
+        var tree = NewTree(fake, ui);
+        var hkcu = RowAt(tree, _hkcu);
+        Assert.Equal(hkcu.DisplayName, hkcu.AutomationName);
+
+        await ExpandAsync(ui, tree, hkcu);
+
+        Assert.True(hkcu.IsExpanded);
+        Assert.Equal(hkcu.DisplayName, hkcu.AutomationName);
+    }
+
+    [Fact]
+    public async Task ParentFirstChildAndPosition_FollowTheVisibleRows()
+    {
+        using var ui = new TestDispatcher();
+        var fake = new FakeRegistrySource();
+        fake.AddKey(_hkcu.Child("A").Child("Deep").Child("Deeper"));
+        fake.AddKey(_hkcu.Child("B"));
+        fake.AddKey(_hkcu.Child("C"));
+        var tree = NewTree(fake, ui);
+        var hkcu = RowAt(tree, _hkcu);
+        Assert.Null(tree.FirstChildOf(hkcu));
+        Assert.Null(tree.ParentOf(hkcu));
+
+        await ExpandAsync(ui, tree, hkcu);
+        var a = RowAt(tree, _hkcu.Child("A"));
+        await ExpandAsync(ui, tree, a);
+        var deep = RowAt(tree, a.Path.Child("Deep"));
+        await ExpandAsync(ui, tree, deep);
+        var c = RowAt(tree, _hkcu.Child("C"));
+
+        Assert.Same(a, tree.FirstChildOf(hkcu));
+        Assert.Same(deep, tree.FirstChildOf(a));
+        Assert.Null(tree.FirstChildOf(c));
+        Assert.Same(hkcu, tree.ParentOf(c));
+        Assert.Same(deep, tree.ParentOf(tree.FirstChildOf(deep)!));
+        Assert.Equal((1, 3), tree.PositionOf(a));
+        Assert.Equal((3, 3), tree.PositionOf(c));
+        Assert.Equal((1, 1), tree.PositionOf(deep));
+        var roots = tree.Rows.Where(row => row.Depth == 0).ToList();
+        Assert.Equal(roots.Select((_, index) => (index + 1, roots.Count)), roots.Select(tree.PositionOf));
+
+        // A row that isn't shown any more has no place.
+        await RunOnUiAsync(ui, () => tree.Collapse(a));
+        await ui.DrainAsync();
+        Assert.Null(tree.ParentOf(deep));
+        Assert.Null(tree.FirstChildOf(deep));
+        Assert.Equal((0, 0), tree.PositionOf(deep));
     }
 
     [Fact]
@@ -296,7 +351,7 @@ public sealed class TreeViewModelTests
 
         Assert.Equal("Bad\u2400Name", row.DisplayName);
         Assert.Equal("Bad\0Name", row.Path.Leaf);
-        Assert.Equal(Spoken("Bad\u2400Name", Level(2)), row.AutomationName);
+        Assert.Equal("Bad\u2400Name", row.AutomationName);
     }
 
     [Fact]
@@ -722,9 +777,6 @@ public sealed class TreeViewModelTests
     // A row's screen-reader name, joined as the .resw joins it.
     private static string Spoken(params string[] parts) =>
         parts.Aggregate((name, part) => string.Format(CultureInfo.CurrentCulture, CompositeFormat.Parse(EnUs.Get("Tree_Row_Join")), name, part));
-
-    private static string Level(int level) =>
-        string.Format(CultureInfo.CurrentCulture, CompositeFormat.Parse(EnUs.Get("Tree_Row_Level")), level);
 
     private static async Task ExpandAsync(TestDispatcher ui, TreeViewModel tree, TreeRowViewModel row)
     {
