@@ -1309,6 +1309,17 @@ rulings record the answers, in the order the questions were asked.
 - **Cost if wrong:** a file edited by hand with a stray space at the end of a path names a key
   that isn't there, and HiveMind says so.
 
+### R178: A journal that denies access fails like any other journal (after Task 17a)
+
+- **Decision:** when Windows denies `UserJournal.Record` access to its files, it throws an
+  `IOException` with the original inside, as it does for a full disk. The next record opens the
+  journal again. `UserJournal.Open` still throws the original, since the start screen names it.
+- **Why:** a segment's permissions can change while HiveMind runs. Every caller handles one kind
+  of failure, so the other one would have ended the app: for a key the user only opened, with
+  Verbose audit on, or for an export. The fix is in the journal, so no caller has to know both.
+- **Cost if wrong:** a bug that shows up as denied access reads as a journal failure in a notice
+  instead of ending the app. The notice carries the original message.
+
 ## Planning questions
 
 The M1 plan asked the owner five questions: encrypted exports, the portable layout, the menu bar,
@@ -1427,3 +1438,6 @@ R115). The owner chose how M1 is executed on 2026-12-02 (R116).
 - Task 16c, the shell, session restore and the commands: done, CI green, inspection clean but for
   favorites whose key name ends in white space, fixed in its own commit (R177). That ends Task 16.
 - Before Task 17: WinUI 2.7.2 (R173). R174 to R176 are kept for Task 17's views.
+- Task 17a, the queue for audited reads and the system file dialogs: done, CI green, inspection
+  clean but for a journal that denies access (R178), fixed in its own commit. Only the UI tests
+  can prove the dialogs themselves.
