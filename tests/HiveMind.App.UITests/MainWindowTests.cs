@@ -184,9 +184,10 @@ public sealed class MainWindowTests
     private static List<string> MenuItemsOf(AutomationElement menuBar) =>
         [.. menuBar.FindAllDescendants(cf => cf.ByControlType(ControlType.MenuItem)).Select(item => item.Name)];
 
-    // The items of the menus open now: every menu item but the menu bar's own.
+    // The items of the menus open now: every menu item that isn't in a menu bar. The window has two of
+    // those, its own and the title bar's, which holds the system menu.
     private static List<AutomationElement> OpenItems(AppSession app) =>
-        [.. app.FindAll(cf => cf.ByControlType(ControlType.MenuItem)).Where(item => !_menus.Contains(item.Name))];
+        [.. app.FindAll(cf => cf.ByControlType(ControlType.MenuItem)).Where(item => item.Parent.ControlType != ControlType.MenuBar)];
 
     // The mean brightness of the menu bar's pixels on screen, from 0 to 1.
     private static double Brightness(AppSession app)
