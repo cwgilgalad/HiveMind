@@ -12,8 +12,8 @@ using Microsoft.UI.Xaml.Controls;
 namespace HiveMind.App.Views;
 
 /// <summary>
-/// What the window shows below its menu bar: the navigation pane, and the active tab's tree and values.
-/// One view serves every tab.
+/// What the window shows below its menu bar: the address bar, the navigation pane, and the active tab's
+/// tree, values and inspector. One view serves every tab.
 /// </summary>
 public sealed partial class KeyTabView : UserControl
 {
@@ -35,7 +35,8 @@ public sealed partial class KeyTabView : UserControl
         InspectorSplitter.Resizing += width => ShowInspectorWidth(width);
         InspectorSplitter.Resized += SaveInspectorWidth;
         InspectorSplitter.ResetRequested += () => SaveInspectorWidth(PaneWidths.Default);
-        SizeChanged += (_, _) => FitPanes();
+        Panes.SizeChanged += (_, _) => FitPanes();
+        Address.Finished += Tree.TakeFocus;
     }
 
     /// <summary>Shows the shell's favorites and its active tab.</summary>
@@ -45,6 +46,7 @@ public sealed partial class KeyTabView : UserControl
     {
         _shell = shell;
         _dispatcher = dispatcher;
+        Address.Attach(shell);
         Navigation.Attach(shell);
         Tree.Attach(shell);
         Values.Attach(shell);
@@ -53,6 +55,9 @@ public sealed partial class KeyTabView : UserControl
         FitPanes();
         ShowTab();
     }
+
+    /// <summary>Gives the address box the keyboard.</summary>
+    internal void FocusAddress() => Address.FocusBox();
 
     /// <summary>Opens the menu with the value list's sort order and columns.</summary>
     internal void ShowColumns() => Values.ShowColumns();
@@ -68,8 +73,10 @@ public sealed partial class KeyTabView : UserControl
         _shell = null;
         shell.PropertyChanged -= OnShellChanged;
         shell.Tabs.CollectionChanged -= OnTabsChanged;
+        Address.Leave();
         Tree.Leave();
         Values.Leave();
+        Inspector.Leave();
         foreach (var selection in _selections.Values)
         {
             selection.Dispose();
@@ -89,6 +96,7 @@ public sealed partial class KeyTabView : UserControl
                 FitPanes();
                 break;
             case nameof(ShellViewModel.Settings) when _shell is { } shell:
+                Address.ShowSettings();
                 Tree.ShowDensity(shell.Settings.Density);
                 Values.ShowSettings(shell.Settings);
                 FitPanes();
@@ -119,8 +127,10 @@ public sealed partial class KeyTabView : UserControl
             _selections.Add(tab, selection);
         }
 
+        Address.Show(tab);
         Tree.Show(tab, selection);
         Values.Show(tab.Values);
+        Inspector.Show(tab);
     }
 
     private void SaveTreeWidth(double width) => Save(layout => layout with { TreeWidth = width });
@@ -140,24 +150,25 @@ public sealed partial class KeyTabView : UserControl
 
     private void FitPanes()
     {
-        if (_shell is not { } shell || ActualWidth <= 0)
+        if (_shell is not { } shell || Panes.ActualWidth <= 0)
         {
             return;
         }
 
         var showInspector = shell.Settings.ShowInspector;
-        var (tree, inspector) = PaneWidths.Fit(ActualWidth, shell.Layout.TreeWidth, shell.Layout.InspectorWidth, showInspector);
-        InspectorSplitter.Visibility = showInspector ? Visibility.Visible : Visibility.Collapsed;
+        var (tree, inspector) = PaneWidths.Fit(Panes.ActualWidth, shell.Layout.TreeWidth, shell.Layout.InspectorWidth, showInspector);
+        Inspector.Visibility = showInspector ? Visibility.Visible : Visibility.Collapsed;
+        InspectorSplitter.Visibility = Inspector.Visibility;
 
         TreeSplitter.Minimum = PaneWidths.MinTree;
-        TreeSplitter.Maximum = PaneWidths.Limit(ActualWidth, double.MaxValue, PaneWidths.MinTree, inspector, showInspector);
+        TreeSplitter.Maximum = PaneWidths.Limit(Panes.ActualWidth, double.MaxValue, PaneWidths.MinTree, inspector, showInspector);
         InspectorSplitter.Minimum = PaneWidths.MinInspector;
-        InspectorSplitter.Maximum = PaneWidths.Limit(ActualWidth, double.MaxValue, PaneWidths.MinInspector, tree, showInspector);
+        InspectorSplitter.Maximum = PaneWidths.Limit(Panes.ActualWidth, double.MaxValue, PaneWidths.MinInspector, tree, showInspector);
         ShowTreeWidth(tree);
         ShowInspectorWidth(inspector);
 
         // Favorites leave the tree at least half the height.
-        Navigation.MaxHeight = ActualHeight / 2;
+        Navigation.MaxHeight = Panes.ActualHeight / 2;
     }
 
     private void ShowTreeWidth(double width)

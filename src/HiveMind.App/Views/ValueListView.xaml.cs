@@ -400,7 +400,7 @@ public sealed partial class ValueListView : UserControl
         if (e.Action == NotifyCollectionChangedAction.Reset)
         {
             _reselect = true;
-            _refocus = ListRows.HasFocus(List);
+            _refocus = VisualTree.HasFocus(List);
         }
         else if (_reselect && _values?.Selected is { } selected && e.NewItems?[0] == selected)
         {

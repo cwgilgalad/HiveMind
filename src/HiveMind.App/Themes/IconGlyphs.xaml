@@ -15,4 +15,10 @@
     <x:String x:Key="WarningGlyph">&#xE7BA;</x:String>
     <x:String x:Key="ChevronUpGlyph">&#xE70E;</x:String>
     <x:String x:Key="ChevronDownGlyph">&#xE70D;</x:String>
+    <x:String x:Key="BackGlyph">&#xE72B;</x:String>
+    <x:String x:Key="ForwardGlyph">&#xE72A;</x:String>
+    <x:String x:Key="ParentGlyph">&#xE74A;</x:String>
+    <x:String x:Key="RefreshGlyph">&#xE72C;</x:String>
+    <x:String x:Key="MoreGlyph">&#xE712;</x:String>
+    <x:String x:Key="InspectorGlyph">&#xE946;</x:String>
 </ResourceDictionary>

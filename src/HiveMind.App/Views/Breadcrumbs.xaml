@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="HiveMind.App.Views.Breadcrumbs"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    AutomationProperties.AutomationId="Breadcrumbs"
+    TabFocusNavigation="Once">
+    <!-- It lies over the address box and looks like one. -->
+    <Border
+        x:Name="Trail"
+        Padding="2,0"
+        Background="{ThemeResource TextControlBackground}"
+        BorderBrush="{ThemeResource TextControlBorderBrush}"
+        BorderThickness="1"
+        CornerRadius="{ThemeResource ControlCornerRadius}"
+        Tapped="OnTrailTapped">
+        <StackPanel
+            x:Name="Strip"
+            HorizontalAlignment="Left"
+            KeyDown="OnStripKeyDown"
+            Orientation="Horizontal">
+            <Button
+                x:Name="More"
+                MinWidth="32"
+                Padding="8,0"
+                VerticalAlignment="Stretch"
+                AutomationProperties.AutomationId="BreadcrumbsHidden"
+                Click="OnMoreClick"
+                Style="{StaticResource SubtleButtonStyle}"
+                Visibility="Collapsed">
+                <FontIcon
+                    FontFamily="{ThemeResource SymbolThemeFontFamily}"
+                    FontSize="14"
+                    Glyph="{StaticResource MoreGlyph}" />
+            </Button>
+        </StackPanel>
+    </Border>
+</UserControl>

@@ -95,6 +95,52 @@ public sealed class KeyDetailsViewModelTests
     }
 
     [Fact]
+    public async Task Load_NulsInRegistryTexts_AreDrawnVisibly()
+    {
+        using var ui = new TestDispatcher();
+        var fake = new FakeRegistrySource();
+        var target = _hklm.Child("SOFTWARE").Child("Tar\0get");
+        var link = _software.Child("Link");
+        fake.AddKey(_key, className: "Con\0toso");
+        fake.SetSecurity(_key, new KeySecuritySummary(
+            "S-1-5-32-544", OwnerName: "Ad\0mins", KeyAccess.ReadOnly, AceCount: 1, HasExplicitAces: true,
+            InheritanceProtected: false, IntegrityLabel: null));
+        fake.AddKey(target);
+        fake.AddLink(link, target);
+        var details = NewDetails(fake, ui);
+
+        await LoadAsync(ui, details, _key);
+        Assert.Equal("Con\u2400toso", details.ClassName);
+        Assert.Equal(Format(EnUs.Get("Details_Owner"), "Ad\u2400mins"), details.OwnerText);
+
+        await LoadAsync(ui, details, link);
+        Assert.Null(details.ClassName);
+        Assert.Equal(
+            [Format(EnUs.Get("Details_Flag_SymbolicLink"), "\\REGISTRY\\MACHINE\\SOFTWARE\\Tar\u2400get")], details.FlagTexts);
+    }
+
+    [Fact]
+    public async Task Load_Key_IsTheKeyTheDetailsAreOf()
+    {
+        using var ui = new TestDispatcher();
+        var fake = new FakeRegistrySource();
+        var sam = _hklm.Child("SAM");
+        var missing = _software.Child("Missing");
+        fake.AddKey(_key);
+        var details = NewDetails(fake, ui);
+        Assert.Null(details.Key);
+
+        await LoadAsync(ui, details, _key);
+        Assert.Equal(_key, details.Key);
+
+        await LoadAsync(ui, details, sam);
+        Assert.Equal(sam, details.Key);
+
+        await LoadAsync(ui, details, missing);
+        Assert.Equal(missing, details.Key);
+    }
+
+    [Fact]
     public async Task Load_OwnerWithoutName_ShowsTheSid()
     {
         using var ui = new TestDispatcher();

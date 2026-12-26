@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="HiveMind.App.Views.InspectorPane"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    AutomationProperties.AutomationId="InspectorPane">
+    <UserControl.Resources>
+        <!-- A line that doesn't fit is trimmed, and its tooltip has all of it. -->
+        <Style x:Key="LineStyle" BasedOn="{StaticResource BodyTextBlockStyle}" TargetType="TextBlock">
+            <Setter Property="IsTextSelectionEnabled" Value="True" />
+            <Setter Property="MaxLines" Value="1" />
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+            <Setter Property="TextWrapping" Value="NoWrap" />
+        </Style>
+    </UserControl.Resources>
+
+    <ScrollViewer x:Name="Scroller" IsTabStop="True" UseSystemFocusVisuals="True">
+        <StackPanel Padding="16,12" Spacing="6">
+            <TextBlock
+                x:Name="Heading"
+                AutomationProperties.HeadingLevel="Level2"
+                Style="{StaticResource BodyStrongTextBlockStyle}" />
+            <TextBlock x:Name="NoKey" Style="{StaticResource BodyTextBlockStyle}" />
+            <StackPanel x:Name="KeyLines" Spacing="6" Visibility="Collapsed">
+                <TextBlock x:Name="KeyName" Style="{StaticResource LineStyle}" />
+                <TextBlock
+                    x:Name="KeyPath"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Style="{StaticResource LineStyle}" />
+                <TextBlock x:Name="SubKeys" Style="{StaticResource LineStyle}" />
+                <TextBlock x:Name="ValueCount" Style="{StaticResource LineStyle}" />
+                <TextBlock x:Name="DataSize" Style="{StaticResource LineStyle}" />
+                <TextBlock x:Name="KeyClass" Style="{StaticResource LineStyle}" />
+                <TextBlock x:Name="LastWrite" Style="{StaticResource LineStyle}" />
+                <StackPanel x:Name="Flags" Spacing="6" />
+                <TextBlock x:Name="Wow64" Style="{StaticResource LineStyle}" />
+                <StackPanel x:Name="Security" Margin="0,6,0,0" Spacing="6">
+                    <TextBlock
+                        x:Name="SecurityHeading"
+                        AutomationProperties.HeadingLevel="Level3"
+                        Style="{StaticResource BodyStrongTextBlockStyle}" />
+                    <TextBlock x:Name="Owner" Style="{StaticResource LineStyle}" />
+                    <TextBlock x:Name="Access" Style="{StaticResource LineStyle}" />
+                    <TextBlock x:Name="Inheritance" Style="{StaticResource LineStyle}" />
+                </StackPanel>
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

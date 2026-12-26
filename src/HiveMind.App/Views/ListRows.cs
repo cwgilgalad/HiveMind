@@ -1,8 +1,6 @@
 using HiveMind.Core.Storage;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Input;
-using Microsoft.UI.Xaml.Media;
 
 namespace HiveMind.App.Views;
 
@@ -30,19 +28,6 @@ internal static class ListRows
         {
             container.MinHeight = minHeight;
         }
-    }
-
-    /// <summary>Whether the keyboard is in the list.</summary>
-    /// <param name="list">The list.</param>
-    public static bool HasFocus(ListViewBase list)
-    {
-        var element = list.XamlRoot is { } root ? FocusManager.GetFocusedElement(root) as DependencyObject : null;
-        while (element is not null && element != list)
-        {
-            element = VisualTreeHelper.GetParent(element);
-        }
-
-        return element is not null;
     }
 
     /// <summary>Selects a row that is in the list, and scrolls it into view.</summary>

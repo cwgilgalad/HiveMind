@@ -1265,4 +1265,60 @@
     <value>Reset width</value>
     <comment>A menu item: give a pane or a column its first width again.</comment>
   </data>
+  <data name="Address_Name" xml:space="preserve">
+    <value>Address</value>
+    <comment>Accessible name of the box that holds the path of the current registry key, and takes one to go to.</comment>
+  </data>
+  <data name="Address_Placeholder" xml:space="preserve">
+    <value>Type or paste a registry path</value>
+    <comment>Shown in the address box while it is empty.</comment>
+  </data>
+  <data name="Address_Breadcrumbs_Name" xml:space="preserve">
+    <value>Current key</value>
+    <comment>Accessible name of the row of buttons that shows the levels of the current registry key's path.</comment>
+  </data>
+  <data name="Address_Siblings_Name" xml:space="preserve">
+    <value>Keys next to {0}</value>
+    <comment>Name of the button, and of its list, that shows the registry keys on the same level as one key. {0} is that key's name.</comment>
+  </data>
+  <data name="Address_NoSiblings" xml:space="preserve">
+    <value>HiveMind can't list these keys.</value>
+    <comment>Shown in place of the list of the keys next to a key, when it can't be read. HiveMind is the app's name.</comment>
+  </data>
+  <data name="Address_Hidden_Name" xml:space="preserve">
+    <value>Hidden levels</value>
+    <comment>Name of the '...' button that lists the first levels of a path which is too long for the window.</comment>
+  </data>
+  <data name="Address_Chip_Label" xml:space="preserve">
+    <value>Go to {0}</value>
+    <comment>A button that goes to the registry path found on the clipboard. {0} is that path.</comment>
+  </data>
+  <data name="Inspector_NoKey" xml:space="preserve">
+    <value>Open a key to see its details.</value>
+    <comment>Shown in the Inspector while no registry key is open.</comment>
+  </data>
+  <data name="Inspector_SubKeys" xml:space="preserve">
+    <value>Subkeys: {0:N0}</value>
+    <comment>A line in the Inspector. {0:N0} is how many keys are directly below the registry key; keep it as it is.</comment>
+  </data>
+  <data name="Inspector_Values" xml:space="preserve">
+    <value>Values: {0:N0}</value>
+    <comment>A line in the Inspector. {0:N0} is how many values the registry key has; keep it as it is.</comment>
+  </data>
+  <data name="Inspector_DataSize" xml:space="preserve">
+    <value>Data size: {0}</value>
+    <comment>A line in the Inspector. {0} is the size in bytes of the data of all of the registry key's values.</comment>
+  </data>
+  <data name="Inspector_Class" xml:space="preserve">
+    <value>Class: {0}</value>
+    <comment>A line in the Inspector. {0} is the registry key's class name, a text that few keys have.</comment>
+  </data>
+  <data name="Inspector_LastWrite" xml:space="preserve">
+    <value>Last write: {0}</value>
+    <comment>A line in the Inspector. {0} is the date and time the registry key was last changed.</comment>
+  </data>
+  <data name="Inspector_Security" xml:space="preserve">
+    <value>Security</value>
+    <comment>Heading in the Inspector above who owns the registry key and what the user can do with it.</comment>
+  </data>
 </root>

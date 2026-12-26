@@ -111,6 +111,16 @@ public sealed partial class RegistryTreeView : UserControl
         _selection = null;
     }
 
+    /// <summary>Gives the selected row the keyboard, or the list when no row is selected.</summary>
+    internal void TakeFocus()
+    {
+        ShowSelected(focus: true);
+        if (!VisualTree.HasFocus(List))
+        {
+            List.Focus(FocusState.Programmatic);
+        }
+    }
+
     /// <summary>Gives every row the height of a density.</summary>
     /// <param name="density">The density.</param>
     internal void ShowDensity(Density density)
@@ -140,7 +150,7 @@ public sealed partial class RegistryTreeView : UserControl
         if (row.IsExpanded)
         {
             // The row with the keyboard may be one of those that go away.
-            var hadFocus = ListRows.HasFocus(List);
+            var hadFocus = VisualTree.HasFocus(List);
             _selection?.Collapse(row);
             if (hadFocus)
             {
@@ -235,7 +245,7 @@ public sealed partial class RegistryTreeView : UserControl
         switch (e.PropertyName)
         {
             case nameof(TreeViewModel.Selected):
-                ShowSelected(ListRows.HasFocus(List));
+                ShowSelected(VisualTree.HasFocus(List));
                 break;
             case nameof(TreeViewModel.ShowTimestamps):
                 foreach (var container in ListRows.Realized(List))

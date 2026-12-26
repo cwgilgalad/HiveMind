@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="HiveMind.App.Views.SiblingList"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Width="320">
+    <Grid>
+        <ProgressBar x:Name="Busy" IsIndeterminate="True" />
+        <TextBlock
+            x:Name="Nothing"
+            Margin="16,12"
+            Style="{StaticResource BodyTextBlockStyle}"
+            Visibility="Collapsed" />
+        <!-- Its height is limited, so this makes only the rows that show, however many keys there are. -->
+        <ListView
+            x:Name="List"
+            MaxHeight="400"
+            Padding="0,4"
+            AutomationProperties.AutomationId="SiblingList"
+            IsItemClickEnabled="True"
+            ItemClick="OnItemClick"
+            SelectionMode="Single"
+            Visibility="Collapsed">
+            <ListView.ItemTemplate>
+                <DataTemplate x:DataType="x:String">
+                    <TextBlock
+                        MaxLines="1"
+                        Text="{x:Bind}"
+                        TextTrimming="CharacterEllipsis"
+                        ToolTipService.ToolTip="{x:Bind}" />
+                </DataTemplate>
+            </ListView.ItemTemplate>
+        </ListView>
+    </Grid>
+</UserControl>

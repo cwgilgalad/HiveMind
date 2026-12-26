@@ -2,6 +2,7 @@ using FlaUI.Core.AutomationElements;
 using FlaUI.Core.Definitions;
 using FlaUI.Core.Input;
 using FlaUI.Core.WindowsAPI;
+using static HiveMind.App.UITests.KeyView;
 
 namespace HiveMind.App.UITests;
 
@@ -165,29 +166,9 @@ public sealed class KeyViewTests
 
     private static double WidthOfTree(AppSession app) => app.FindById("TreeSplitter").Patterns.RangeValue.Pattern.Value.Value;
 
-    // A row's name is the key's, then its badges.
-    private static string NameOf(AutomationElement row) => row.Name.Split(", ")[0];
-
-    private static AutomationElement[] Rows(AppSession app, string list, ControlType type) =>
-        app.Window.FindFirstDescendant(cf => cf.ByAutomationId(list)) is { } found
-            ? found.FindAllDescendants(cf => cf.ByControlType(type))
-            : [];
-
-    private static List<string> KeyNames(AppSession app) => [.. Rows(app, "RegistryTree", ControlType.TreeItem).Select(NameOf)];
-
-    private static List<string> ValueNames(AppSession app) => [.. Rows(app, "ValueList", ControlType.ListItem).Select(NameOf)];
-
-    private static AutomationElement Key(AppSession app, string name) =>
-        app.WaitFor(
-            () => Rows(app, "RegistryTree", ControlType.TreeItem).FirstOrDefault(row => NameOf(row) == name), $"the tree shows {name}");
-
     private static ExpandCollapseState StateOf(AutomationElement row) =>
         row.Patterns.ExpandCollapse.Pattern.ExpandCollapseState.Value;
 
     private static (int Level, int Position, int Count) PlaceOf(AutomationElement row) =>
         (row.Properties.Level.Value, row.Properties.PositionInSet.Value, row.Properties.SizeOfSet.Value);
-
-    // The key whose row has the keyboard, or null when something else has it.
-    private static string? FocusedKey(AppSession app) =>
-        app.Automation.FocusedElement() is { ControlType: ControlType.TreeItem } row ? NameOf(row) : null;
 }

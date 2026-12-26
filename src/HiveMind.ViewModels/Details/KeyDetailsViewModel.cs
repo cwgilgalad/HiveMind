@@ -21,7 +21,9 @@ public sealed class KeyDetailsViewModel : ObservableObject
     private int _generation;
 
     // The rest is read and written on the UI thread only.
+    private RegistryPath? _key;
     private KeyDetails? _details;
+    private string? _className;
     private long _totalDataSize;
     private IReadOnlyList<string> _flagTexts = [];
     private string? _wow64Text;
@@ -43,6 +45,20 @@ public sealed class KeyDetailsViewModel : ObservableObject
         _source = source;
         _dispatcher = dispatcher;
         _localize = localize;
+    }
+
+    /// <summary>The key that everything else here describes, or null before the first load ends.</summary>
+    public RegistryPath? Key
+    {
+        get => _key;
+        private set => SetProperty(ref _key, value);
+    }
+
+    /// <summary>The key's class name, ready to show, or null when the key has none.</summary>
+    public string? ClassName
+    {
+        get => _className;
+        private set => SetProperty(ref _className, value);
     }
 
     /// <summary>The key's details, or null when the key is locked or couldn't be read.</summary>
@@ -152,7 +168,7 @@ public sealed class KeyDetailsViewModel : ObservableObject
         if (ProtectedHives.IsProtected(key))
         {
             // SEC-06: SAM and SECURITY are never read, so the source is never asked.
-            shown = new Shown(null, totalDataSize, [], wow64Text, showSecurity, null, wording.AccessLocked, null, IsLocked: true);
+            shown = new Shown(key, null, null, totalDataSize, [], wow64Text, showSecurity, null, wording.AccessLocked, null, IsLocked: true);
         }
         else
         {
@@ -193,7 +209,7 @@ public sealed class KeyDetailsViewModel : ObservableObject
             try
             {
                 var security = _source.GetSecuritySummary(key, bitness);
-                ownerText = Format(wording.Owner, security.OwnerName ?? security.OwnerSid);
+                ownerText = Format(wording.Owner, RegistryNames.ForDisplay(security.OwnerName ?? security.OwnerSid));
                 accessText = AccessTextFor(security.CurrentUserAccess, wording);
                 inheritanceText = security.InheritanceProtected ? wording.InheritanceProtected
                     : security.HasExplicitAces ? wording.InheritanceMixed
@@ -206,7 +222,9 @@ public sealed class KeyDetailsViewModel : ObservableObject
         }
 
         var flagTexts = details is null ? [] : FlagTextsFor(details, wording);
-        return new Shown(details, totalDataSize, flagTexts, wow64Text, showSecurity, ownerText, accessText, inheritanceText, IsLocked: false);
+        var className = string.IsNullOrEmpty(details?.ClassName) ? null : RegistryNames.ForDisplay(details.ClassName);
+        return new Shown(
+            key, details, className, totalDataSize, flagTexts, wow64Text, showSecurity, ownerText, accessText, inheritanceText, IsLocked: false);
     }
 
     private static string[] FlagTextsFor(KeyDetails details, Wording wording)
@@ -220,7 +238,9 @@ public sealed class KeyDetailsViewModel : ObservableObject
 
         if ((flags & KeyAttributes.SymbolicLink) != 0)
         {
-            texts.Add(details.LinkTarget is { } target ? Format(wording.FlagSymbolicLink, target) : wording.FlagSymbolicLinkUnnamed);
+            texts.Add(details.LinkTarget is { } target
+                ? Format(wording.FlagSymbolicLink, RegistryNames.ForDisplay(target))
+                : wording.FlagSymbolicLinkUnnamed);
         }
 
         if ((flags & KeyAttributes.HiveRoot) != 0)
@@ -301,7 +321,9 @@ public sealed class KeyDetailsViewModel : ObservableObject
     // UI thread.
     private void Apply(Shown shown)
     {
+        Key = shown.Key;
         Details = shown.Details;
+        ClassName = shown.ClassName;
         TotalDataSize = shown.TotalDataSize;
         FlagTexts = shown.FlagTexts;
         Wow64Text = shown.Wow64Text;
@@ -322,7 +344,9 @@ public sealed class KeyDetailsViewModel : ObservableObject
 
     // Everything one load shows.
     private sealed record Shown(
+        RegistryPath Key,
         KeyDetails? Details,
+        string? ClassName,
         long TotalDataSize,
         IReadOnlyList<string> FlagTexts,
         string? Wow64Text,

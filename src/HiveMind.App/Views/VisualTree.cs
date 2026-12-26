@@ -1,9 +1,10 @@
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 
 namespace HiveMind.App.Views;
 
-/// <summary>Finds the parts of a control that its template makes.</summary>
+/// <summary>Looks through the elements on screen.</summary>
 internal static class VisualTree
 {
     /// <summary>The first element below another that has a name, or null.</summary>
@@ -22,5 +23,18 @@ internal static class VisualTree
         }
 
         return null;
+    }
+
+    /// <summary>Whether the keyboard is in a control.</summary>
+    /// <param name="control">The control.</param>
+    public static bool HasFocus(UIElement control)
+    {
+        var element = control.XamlRoot is { } root ? FocusManager.GetFocusedElement(root) as DependencyObject : null;
+        while (element is not null && element != control)
+        {
+            element = VisualTreeHelper.GetParent(element);
+        }
+
+        return element is not null;
     }
 }

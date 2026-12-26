@@ -166,8 +166,11 @@ public sealed partial class MainWindow : Window
     {
         switch (command)
         {
+            // Both once the menu that asked for them has closed.
+            case CommandId.AddressBar:
+                _dispatcher.Post(KeyView.FocusAddress);
+                break;
             case CommandId.Columns:
-                // Once the menu that asked for it has closed.
                 _dispatcher.Post(KeyView.ShowColumns);
                 break;
             case CommandId.Exit:

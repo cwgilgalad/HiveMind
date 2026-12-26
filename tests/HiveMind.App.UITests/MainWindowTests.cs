@@ -2,6 +2,7 @@ using System.Drawing;
 using FlaUI.Core.AutomationElements;
 using FlaUI.Core.Capturing;
 using FlaUI.Core.Definitions;
+using FlaUI.Core.Input;
 using FlaUI.Core.WindowsAPI;
 
 namespace HiveMind.App.UITests;
@@ -10,6 +11,12 @@ namespace HiveMind.App.UITests;
 // registry. The runner may be elevated or not, and notices may be showing.
 public sealed class MainWindowTests
 {
+    private const string DesktopKey = @"HKCU\Control Panel\Desktop";
+
+    // On every Windows: a key with many values, and one whose path is wider than the window.
+    private const string StartKey = @"HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion";
+    private const string DeepKey = @"HKLM\SYSTEM\CurrentControlSet\Control\Class\{4d36e972-e325-11ce-bfc1-08002be10318}";
+
     private static readonly string[] _menus = ["File", "Edit", "View", "Go", "Favorites", "Tools", "Help"];
 
     private static readonly string[] _laterItems =
@@ -98,20 +105,30 @@ public sealed class MainWindowTests
     public void CommandLinePath_OpensItInANewTab()
     {
         PublishFolder.SkipUnlessSet();
-        using var app = AppSession.Start(@"HKCU\Control Panel\Desktop");
+        using var app = AppSession.Start(DesktopKey);
 
         app.WaitUntil(() => app.TabNames.Contains("Desktop"), "a tab named Desktop shows");
     }
 
     [Fact]
-    public void Relaunch_RestoresTabs()
+    public void Relaunch_RestoresTabsAndKeys()
     {
         PublishFolder.SkipUnlessSet();
-        using var app = AppSession.Start(@"HKCU\Control Panel\Desktop");
+        using var app = AppSession.Start(DesktopKey);
         app.WaitUntil(() => app.TabNames.Contains("Desktop"), "a tab named Desktop shows");
+        app.OpenMenu("File");
+        app.Choose("New tab");
+        app.WaitUntil(() => app.Tabs().Count == 2, "a second tab shows");
+        app.Tabs().Single(tab => tab.Name == "Desktop").Patterns.SelectionItem.Pattern.Select();
+        app.WaitUntil(() => AddressOf(app) == DesktopKey, "the tab named Desktop is active");
+        var tabs = app.TabNames;
 
         app.Restart();
-        app.WaitUntil(() => app.TabNames.Contains("Desktop"), "the tab named Desktop is back");
+        app.WaitUntil(() => app.TabNames.SequenceEqual(tabs), "both tabs are back");
+        app.WaitUntil(() => AddressOf(app) == DesktopKey, "the active tab has its key's path");
+        app.WaitUntil(() => KeyView.ValueNames(app).Count > 1, "the key's values show");
+        app.WaitUntil(
+            () => KeyView.Key(app, "Desktop").Patterns.SelectionItem.Pattern.IsSelected.Value, "the tree has the key selected");
     }
 
     [Theory]
@@ -120,7 +137,7 @@ public sealed class MainWindowTests
     public void TabMenu_MoveToNewWindow_OpensASecondWindow_AndBothCloseCleanly(bool closeTheFirstFirst)
     {
         PublishFolder.SkipUnlessSet();
-        using var app = AppSession.Start(@"HKCU\Control Panel\Desktop");
+        using var app = AppSession.Start(DesktopKey);
         app.WaitUntil(() => app.TabNames.Contains("Desktop"), "a tab named Desktop shows");
         app.OpenMenu("File");
         app.Choose("New tab");
@@ -201,7 +218,7 @@ public sealed class MainWindowTests
     {
         PublishFolder.SkipUnlessSet();
         Assert.SkipUnless(AppSession.ScreenshotFolder is not null, $"Needs {AppSession.ScreenshotVariable}");
-        using var app = AppSession.Start(@"HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion");
+        using var app = AppSession.Start(StartKey);
         app.WaitUntil(() => app.TabNames.Contains("CurrentVersion"), "a tab named CurrentVersion shows");
         app.Find("the value ProductName", cf => cf.ByControlType(ControlType.ListItem).And(cf.ByName("ProductName", PropertyConditionFlags.MatchSubstring)));
         app.Window.SetForeground();
@@ -221,6 +238,34 @@ public sealed class MainWindowTests
 
             app.Window.Patterns.Transform.Pattern.Resize(usual.Width, usual.Height);
             app.WaitUntil(() => app.Window.BoundingRectangle.Size == usual, "the window has its first size again");
+
+            // More levels than fit, then the keys beside one, then the box with its suggestions.
+            GoTo(app, DeepKey);
+            files.Add(app.Save($"{theme}-long-path"));
+            app.FindById("BreadcrumbsHidden").AsButton().Invoke();
+            app.FindMenuItem("HKLM");
+            files.Add(app.Save($"{theme}-long-path-hidden"));
+            Keyboard.Type(VirtualKeyShort.ESCAPE);
+            app.WaitUntil(
+                () => app.FindAll(cf => cf.ByControlType(ControlType.MenuItem).And(cf.ByName("HKLM"))).Count == 0,
+                "the menu closes");
+
+            GoTo(app, StartKey);
+            app.Find("the button for the keys beside it", cf => cf.ByName("Keys next to CurrentVersion")).AsButton().Invoke();
+            app.WaitUntil(
+                () => app.FindById("SiblingList").FindAllDescendants(cf => cf.ByControlType(ControlType.ListItem)).Length > 0, "the list fills");
+            files.Add(app.Save($"{theme}-siblings"));
+            Keyboard.Type(VirtualKeyShort.ESCAPE);
+            app.WaitUntil(() => app.FindAll(cf => cf.ByAutomationId("SiblingList")).Count == 0, "the list closes");
+
+            app.FocusOn(app.FindById("AddressBox"));
+            Keyboard.Type(@"HKLM\SOFTWARE\Microsoft\W");
+            app.Find(
+                "a suggestion",
+                cf => cf.ByControlType(ControlType.ListItem).And(cf.ByName(@"SOFTWARE\Microsoft\Windows NT", PropertyConditionFlags.MatchSubstring)));
+            files.Add(app.Save($"{theme}-suggestions"));
+            Keyboard.Type(VirtualKeyShort.ESCAPE);
+            app.WaitUntil(() => KeyView.FocusedKey(app) == "CurrentVersion", "Esc gives the tree the keyboard");
         }
 
         app.OpenMenu("View");
@@ -243,6 +288,19 @@ public sealed class MainWindowTests
             Assert.True(ColorsIn(picture) > 1, $"{file} is blank");
         });
     }
+
+    // Goes to a key through the address box.
+    private static void GoTo(AppSession app, string path)
+    {
+        app.FocusOn(app.FindById("AddressBox"));
+        Keyboard.Type(path);
+        Keyboard.Type(VirtualKeyShort.ENTER);
+        var name = path[(path.LastIndexOf('\\') + 1)..];
+        app.WaitUntil(() => KeyView.FocusedKey(app) == name, $"the tree shows {name}");
+        app.WaitUntil(() => KeyView.ValueNames(app).Count > 0, $"the values of {name} show");
+    }
+
+    private static string AddressOf(AppSession app) => app.FindById("AddressBox").AsTextBox().Text;
 
     private static List<string> MenuItemsOf(AutomationElement menuBar) =>
         [.. menuBar.FindAllDescendants(cf => cf.ByControlType(ControlType.MenuItem)).Select(item => item.Name)];
