@@ -2288,7 +2288,7 @@ VIEW-06 (status bar, font, density); the views for Tasks 10 to 16.
     settings, session and journal stay in the copy. It never writes into `HIVEMIND_PUBLISH_DIR`
     (CI's "app left its folder alone" check, R57), and it deletes the copy when the run ends.
 
-- [ ] **Step 1: Write the failing UI tests**
+- [x] **Step 1: Write the failing UI tests**
 
 ```csharp
 [Fact] public void Launch_ShowsTabTreeValueListInspectorAndStatusBar()
@@ -2311,7 +2311,7 @@ Each test starts with
 `Assert.SkipUnless(OperatingSystem.IsWindows() && PublishFolder.Path is not null, ...)`. The tests
 only read the live registry, and they don't assume whether the runner is elevated.
 
-- [ ] **Step 2: Record the failing state (no local run)**
+- [x] **Step 2: Record the failing state (no local run)**
 
 The UI tests run only in CI (R123). Record in the task report that `MainWindowTests` was written
 before the implementation; that is the RED step. Don't push this step on its own (R8).
@@ -2319,7 +2319,7 @@ Run: `dotnet build HiveMind.slnx -c Release`.
 Expected: the build succeeds with `MainWindowTests` compiled; nothing publishes or launches
 `HiveMind.exe`.
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 - The tree is a virtualizing `ListView` over `TreeViewModel.Rows`. `TreeRowAutomationPeer`
   reports control type TreeItem, the ExpandCollapse pattern, level, position in set and size of
@@ -2338,14 +2338,14 @@ Expected: the build succeeds with `MainWindowTests` compiled; nothing publishes 
 - The value list shows a row's `DataNote` as the Data cell's tooltip, with a warning glyph when
   `IsMalformed` (R128).
 
-- [ ] **Step 4: Build, run the non-UI tests, and let CI run the UI tests**
+- [x] **Step 4: Build, run the non-UI tests, and let CI run the UI tests**
 
 Run: `dotnet build HiveMind.slnx -c Release` and
 `dotnet test HiveMind.slnx -c Release --no-build --filter "FullyQualifiedName!~UITests"`.
 Expected: zero warnings, PASS. GREEN for `MainWindowTests` and `ShellSmokeTests` is CI's "UI
 smoke tests" step after the push (R123).
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/HiveMind.App src/HiveMind.Interop tests/HiveMind.App.UITests
