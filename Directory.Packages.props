@@ -28,7 +28,7 @@
     with PrivateAssets="all" and nothing from them reaches build output (decision R41).
   -->
   <ItemGroup Label="Interop">
-    <PackageVersion Include="Microsoft.Windows.CsWin32" Version="0.3.374" />
+    <PackageVersion Include="Microsoft.Windows.CsWin32" Version="0.3.382" />
     <PackageVersion Include="System.Security.Cryptography.ProtectedData" Version="11.0.1" />
   </ItemGroup>
 
