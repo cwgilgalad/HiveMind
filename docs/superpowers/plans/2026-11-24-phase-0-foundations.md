@@ -102,7 +102,8 @@ constraints come from §4, §7.9, §7.10, §8, §9 and §12.
 
 ## Working environment
 
-- **Windows dev box:** follow `docs/superpowers/handoffs/2026-11-24-phase-0-laptop-handoff.md`.
+- **Windows dev box:** set up from the Phase 0 laptop handoff, removed once Phase 0 shipped
+  (`git show ebb4817:docs/superpowers/handoffs/2026-11-24-phase-0-laptop-handoff.md`).
   Everything below runs locally there; CI is the second check, and the only place the Linux job,
   ARM64 tests on x64 machines and the release dry run run.
 - **Where things build:**
