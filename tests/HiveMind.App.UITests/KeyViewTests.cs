@@ -12,8 +12,8 @@ public sealed class KeyViewTests
     private const string Hklm = "HKEY_LOCAL_MACHINE";
 
     // In every user's Control Panel\Desktop, near the start of the list and near its end.
-    private const string EarlyValue = "ActiveWndTrackTimeout";
-    private const string LateValue = "WheelScrollLines";
+    private const string EarlyValue = "CursorBlinkRate";
+    private const string LateValue = "SnapSizing";
 
     [Fact]
     public void Launch_ShowsTheTreeAndTheValueList()

@@ -34,7 +34,7 @@ public sealed partial class ValueListView : UserControl
     private readonly string _groupSuffix = (++_lastView).ToString(CultureInfo.InvariantCulture);
     private readonly ColumnLayout _layout = new();
     private readonly Dictionary<ValueColumn, ColumnHeading> _headings = [];
-    private readonly MenuFlyout _menu = new();
+    private readonly MenuFlyout _menu = new() { Placement = FlyoutPlacementMode.BottomEdgeAlignedLeft };
     private readonly MenuFlyoutSubItem _sortBy = new() { Text = Localized.Get("Values_Columns_SortBy") };
     private ShellViewModel? _shell;
     private ValueListViewModel? _values;

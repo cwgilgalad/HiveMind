@@ -226,6 +226,13 @@ public sealed class MainWindowTests
         app.OpenMenu("View");
         app.Choose("Expert mode");
         app.FindById("ValueHeaderSize");
+
+        // Without the inspector there is room for the data at this size.
+        app.OpenMenu("View");
+        app.Choose("Inspector");
+        app.WaitUntil(() => app.FindAll(cf => cf.ByAutomationId("InspectorSplitter")).Count == 0, "the inspector is hidden");
+        files.Add(app.Save("Dark-expert"));
+
         app.FindById("ValueColumns").AsButton().Invoke();
         app.FindMenuItem("Reset all widths");
         files.Add(app.Save("Dark-expert-columns"));
