@@ -13,6 +13,11 @@ namespace HiveMind.Core.Registry;
 /// <param name="LinkTarget">
 /// The target path of a symbolic link, or <see langword="null"/> when the key is not a link.
 /// </param>
+/// <param name="NativePath">
+/// The key's full kernel name after any symbolic link is followed, such as
+/// <c>\REGISTRY\MACHINE\SOFTWARE\Contoso</c>; <see langword="null"/> when the source can't tell. An
+/// export compares it to tell a link back into the export from a new key (R151).
+/// </param>
 public sealed record KeyDetails(
     RegistryPath Path,
     string? ClassName,
@@ -21,4 +26,5 @@ public sealed record KeyDetails(
     DateTimeOffset? LastWriteTime,
     int MaxValueDataLength,
     KeyAttributes Flags,
-    string? LinkTarget);
+    string? LinkTarget,
+    string? NativePath = null);

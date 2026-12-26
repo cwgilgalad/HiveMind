@@ -10,6 +10,8 @@ public sealed class PathParserTests
     [InlineData(@"HKLM\SOFTWARE\Microsoft", PathSyntax.Abbreviated)]
     [InlineData(@"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft", PathSyntax.Full)]
     [InlineData(@"Computer\HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft", PathSyntax.RegeditAddress)]
+    [InlineData(@"Ordinateur\HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft", PathSyntax.RegeditAddress)]
+    [InlineData(@"My Computer\HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft", PathSyntax.RegeditAddress)]
     [InlineData(@"HKLM:\SOFTWARE\Microsoft", PathSyntax.PowerShellDrive)]
     [InlineData(@"Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft", PathSyntax.PowerShellProvider)]
     [InlineData(@"Microsoft.PowerShell.Core\Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft", PathSyntax.PowerShellProvider)]
@@ -76,7 +78,26 @@ public sealed class PathParserTests
     [InlineData(@"C:\Windows\System32")]
     [InlineData(@"HKXX\Software")]
     [InlineData(@"HKEY_LOCAL_MACHINE:\SOFTWARE")]
+    [InlineData(@"Ordinateur\HKLM\SOFTWARE")]
+    [InlineData(@"Ordinateur\Bureau\HKEY_LOCAL_MACHINE\SOFTWARE")]
+    [InlineData(@"C:\HKEY_LOCAL_MACHINE\SOFTWARE")]
     public void Parse_NotARegistryPath_ReturnsNull(string text) => Assert.Null(PathParser.Parse(text));
+
+    [Theory]
+    [InlineData(@"HKEY_LOCAL_MACHINE\SOFTWARE\Contoso ", "Contoso ")]
+    [InlineData("HKLM\\SOFTWARE\\Contoso\t", "Contoso\t")]
+    [InlineData(@"HKLM\SOFTWARE\Contoso", "Contoso")]
+    [InlineData("\"HKLM\\SOFTWARE\\Contoso\"", "Contoso")]
+    [InlineData("reg query \"HKLM\\SOFTWARE\\Contoso\" /ve", "Contoso")]
+    public void ParseSaved_KeepsWhiteSpaceAtTheEndOfTheName(string text, string leaf)
+    {
+        // The registry allows a name that ends in white space, beside one that doesn't.
+        Assert.Equal(leaf, PathParser.ParseSaved(text)!.Key.Leaf);
+        Assert.Equal("Contoso", PathParser.Parse(text)!.Key.Leaf);
+    }
+
+    [Fact]
+    public void ParseSaved_NotARegistryPath_ReturnsNull() => Assert.Null(PathParser.ParseSaved("not a path "));
 
     // A slash, "." and ".." are ordinary characters in a key name, never steps in a path.
     [Fact]

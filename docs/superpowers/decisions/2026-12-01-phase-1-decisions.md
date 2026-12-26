@@ -17,7 +17,7 @@ if it turns out to be wrong. The file is updated and committed at every task bou
 - The owner reviewed the plans and chose how M1 is executed on 2026-12-02 (R116).
 - M1 runs on its own branch, `phase-1/m1-read-only-browsing` (R117). Each later milestone gets its
   own branch and plan (R90).
-- Merging any milestone's pull request needs the owner's OK. Nothing is released in Phase 1 (R75).
+- Merging any milestone's pull request needs the owner's OK. The first release follows M1 (R145).
 
 ## Rulings
 
@@ -709,6 +709,606 @@ rulings record the answers, in the order the questions were asked.
   journal. Outside Windows the lock is advisory and doesn't hold, and HiveMind runs only on
   Windows.
 
+### R140: Settings changes are journaled against the last saved state (Task 7)
+
+- **Decision:** `SettingsStore.Save` compares with the settings the store last loaded or saved,
+  loading first when it hasn't, and writes one `settings.changed` record for each property that
+  changed, with the old and new values. Enums are written by name, booleans as `true` or `false`
+  and numbers in the invariant culture. The tips already shown and the value-column widths are
+  saved but not journaled.
+- **Why:** a diff against the defaults would journal settings the user never touched. Column
+  widths change on every drag and tips on every dismissal, and a record for each would bury the
+  changes an auditor looks for.
+- **Cost if wrong:** an auditor can't see when a column was resized or a tip dismissed. Neither
+  changes what HiveMind does to the registry.
+
+### R141: A damaged settings file never stops HiveMind from starting (Task 7)
+
+- **Decision:** a store file is damaged when it isn't JSON, has an unknown `SchemaVersion`, names
+  an enum value that doesn't exist, or has a null where the type allows none. The file is renamed
+  to `<name>.corrupt-<UTC stamp>`, with `-2`, `-3` and so on when that name is taken, and the
+  store returns its defaults. `Load` never throws for a damaged or unreadable file; when the
+  rename fails too, `LastLoadProblem` says so. `Save` creates the data folder when it is missing
+  and writes through a `.tmp` file that is flushed to disk before it replaces the original.
+- **Why:** a hand edit or a crash mid-write must not lock the user out of the app, and a kept
+  copy lets them recover what they had. Two damaged loads in one second would otherwise collide
+  on the copy's name.
+- **Cost if wrong:** when the rename fails, the next save replaces the damaged file, and what it
+  held is gone.
+
+### R142: Favorites are checked on save, and an imported file is not trusted (Task 7)
+
+- **Decision:** `FavoritesStore.Save` rejects a hotkey outside 1 to 9, a hotkey used twice, an
+  empty or repeated id, and an empty name or path. `favorites.json` and the export file share one
+  format. `ImportJson` throws `FormatException` for a file that isn't a favorites export, and
+  otherwise returns a list `Save` accepts: it skips entries whose path doesn't parse, stores each
+  path in its full form, clears a hotkey that is out of range or already taken, names an unnamed
+  favorite after its key and gives a missing or repeated id a new one.
+- **Why:** an import comes from outside HiveMind. One bad entry shouldn't cost the rest, and a
+  list that `Save` would reject would leave the favorites pane unable to save.
+- **Cost if wrong:** an imported favorite can lose its hotkey without a word. The pane shows the
+  favorite, and the user can set the hotkey again.
+
+### R143: The saved session is kept small and in range (Task 7)
+
+- **Decision:** the path history is stored most recent first and capped at 50 entries on save
+  and again on load. `SessionStore.Load` drops a tab whose path doesn't parse and moves the active
+  tab back into range.
+- **Why:** the address bar keeps 50 paths (Task 12), and a hand-edited `session.json` shouldn't
+  restore a tab that can't open or point the active tab past the end of the list.
+- **Cost if wrong:** a tab with a path that doesn't parse is lost from the restored session
+  without a notice.
+
+### R144: Tasks 1 to 6 reach main before M1 ends (owner request)
+
+- **Decision:** on 2026-12-07 the owner asked for every branch to be merged. Every other branch was
+  already in `main`, so the only merge was the M1 branch, carrying Tasks 1 to 6. It went through
+  a pull request with a merge commit after `linux-tests`, `windows` and `windows-arm64-tests`
+  passed, as R81 did for Phase 0. M1 goes on from the same branch, fast-forwarded to the merge,
+  and the rest of the milestone reaches `main` by a second pull request after the whole-branch
+  review. That review still starts where the branch began, so it covers all 22 tasks. Branches
+  already merged stay on GitHub until the owner says to delete them.
+- **Why:** R116 had M1 reach `main` in one pull request after Task 22, and the owner's request
+  overrides that. Tasks 1 to 6 build and test on their own, and nothing in them writes to the
+  registry or opens a window.
+- **Cost if wrong:** until M1 ends, `main` holds libraries with no app on top of them. Nothing is
+  released from `main` before the owner calls HiveMind finished (R75).
+
+### R145: The first release follows M1 (amends R75)
+
+- **Decision:** on 2026-12-07 the owner said: "As long as the program is functional, I'm ready for
+  a release." HiveMind is functional once M1 is done: it opens, browses the live registry
+  read-only, copies paths, keeps favorites and exports. So the first release is prepared after M1
+  passes its whole-branch review and reaches `main`. It is a GitHub pre-release and ships unsigned
+  (R89). The release checklist in `docs/release/release-process.md` still applies, including the
+  full notices (R76), no `OWNER-TODO` (R44), the Defender gate on the VMs (R88) and the unsigned
+  mode. Its notes say that M1 is read-only and that editing arrives with M2. The tag and the
+  publish still wait for the owner's go, and the permissions audit still follows the release
+  (R73).
+- **Why:** M1 is the first build a person can use. Before it there is no window with registry
+  content in it.
+- **Cost if wrong:** someone who expects a registry editor to edit finds a read-only browser. The
+  notes say so first.
+
+### R146: Usability sessions and manual accessibility checks don't hold up a release (amends R85)
+
+- **Decision:** the owner didn't know how to answer either question, so the controller decided
+  both. The usability sessions in `docs/ux/usability-test-plan.md` stay optional: they run when
+  the owner finds admins, and until then the release notes ask for feedback through GitHub
+  issues. R85's rule that the results arrive before the first release is dropped. The manual
+  accessibility checks (an Accessibility Insights FastPass, text at 225%, high contrast and a
+  Narrator walk-through) become a step-by-step checklist, written in M1 Task 22, that a person
+  who has never used those tools can follow in about 15 minutes. The owner runs it on the release
+  candidate if they choose. If nobody has run it, the release notes say the manual checks weren't
+  done.
+- **Why:** the owner can't find admins on demand, and a read-only tool shouldn't wait for them. A
+  short checklist makes the manual checks something anyone can do. The automated accessibility
+  scans in CI still run on every build.
+- **Cost if wrong:** an accessibility or usability fault reaches the first release. M1 can't change
+  the registry, so the fault can't damage anything, and the fix ships in the next release.
+
+### R147: What Task 7 settled beyond the plan (Task 7)
+
+- **Decision:** a store file without a `SchemaVersion` reads as format 0, so it is damaged like
+  any other unknown format. An enum value is accepted in any letter case, or as the number of a
+  value that exists, and the next save writes it by name; a number with no value behind it is
+  still damage. A session tab that is null, has no path or has an unknown bitness makes the whole
+  `session.json` damaged, because R141 treats a null where the type allows none as damage; only
+  a path that doesn't parse costs just its own tab (R143). Every store's `Save` refuses, with
+  `ArgumentException`, a value its `Load` would call damaged. A property missing from
+  `settings.json` keeps its default, which the source generator would otherwise reset. Nothing
+  checks `ExpandAllLimit` or the window layout for range when they load: Task 10 treats a limit
+  below 1 as the default, and Tasks 16 and 17 fit a restored window onto a screen.
+  `LastLoadProblem` can quote a Windows message that names the file's full path. Only the user
+  at the machine sees it, and it is never journaled.
+- **Why:** a file without a version can't safely be read as any version. Refusing `dark` or `2`
+  would set aside a whole settings file over a hand edit that names a real setting. A save never
+  writes a file that the next start would set aside.
+- **Cost if wrong:** a hand-edited session with one broken tab loses all of its tabs, not just
+  that one. The damaged copy is kept, so the user can recover them.
+
+### R148: What the exporters do where the plan leaves a choice (Task 8)
+
+- **Decision:** `.reg` files wrap hex data the way regedit does: after a byte and its comma, a
+  line that has reached 77 characters ends with a backslash and the next starts with two spaces,
+  so a continuation line holds 25 bytes. A `REG_SZ` is written quoted only when its data ends in
+  one NUL and holds no other NUL, CR or LF; otherwise REGEDIT5 writes it as `hex(1):` and
+  REGEDIT4 skips it. A key or value name with a NUL is skipped in `.reg` files, with its
+  subtree, and kept in CSV and JSON. A 32-bit-view export adds a comment line saying to import
+  it with `reg import <file> /reg:32`. A key that can't be read for a reason other than access
+  or deletion is skipped as "The key couldn't be read". `ExportScope.ValueNames` filters only
+  the key the export starts from. A CSV field that starts with `=`, `+`, `-`, `@`, a tab or CR
+  gets a leading apostrophe.
+- **Amended at Task 8's inspection:** a `REG_SZ` is quoted whenever regedit's own export quotes
+  it: its data is whole UTF-16 code units, and its text, up to the first NUL if there is one,
+  holds no CR or LF and is followed only by NULs. So an empty, unterminated or NUL-padded string
+  is quoted, and an import writes its text and one NUL. Only data regedit would cut short (an
+  odd length, text after a NUL, a line break) stays `hex(1):` in REGEDIT5 and is skipped in
+  REGEDIT4. A name with a CR or LF is left out of `.reg` files as "The name contains a line
+  break, which .reg files can't carry". REGEDIT4 writes in the system's ANSI code page, or in
+  1252 where the code-pages provider knows none. The CSV and JSON data column holds the whole
+  value, not the value list's 64 KiB preview, and the last write time is UTC ending in `Z`.
+  JSON keeps the default encoder, which writes `+`, `"` and every character past ASCII as
+  Unicode escapes: valid JSON that reads back to the same text.
+- **Why:** a file regedit and `reg import` read the same way HiveMind wrote it, and no value
+  silently changed on the way out. Quoting a string with text after a NUL or a line break would
+  cut it or break the file on import. Matching regedit wherever regedit is safe keeps a HiveMind
+  file comparable with one regedit wrote: the REGEDIT5 output was checked byte for byte against
+  `reg export` on six keys, one of them a 31-key subtree, and matched exactly. A raw line break
+  in a name would start a line that an import reads as a key or a value of its own. A `+00:00`
+  offset would have its plus sign escaped in JSON.
+- **Cost if wrong:** a `.reg` file can differ from regedit's own export in layout. An
+  unterminated or NUL-padded string comes back from an import with one terminating NUL, not its
+  original bytes, as it does from regedit's own file.
+
+### R149: The tree takes its strings through the localize function (Task 10)
+
+- **Decision:** `TreeViewModel` takes `Func<string, string> localize` as its last constructor
+  parameter. A row's `AutomationName` (its name, expanded or collapsed, its level and its badges)
+  is built from `.resw` keys through it, and the test compares it with text built from
+  `EnUs.Get`. Task 12's `KeyTabViewModel` passes `ShellServices.Localize`; Task 21's
+  benchmark passes any function, since it reads no text.
+- **Why:** R122 has every ViewModel that shows text take its strings through the function, and
+  a screen reader speaks `AutomationName`. The plan's signature for the tree came before R122
+  and wasn't changed with Tasks 9, 12, 13, 15 and 16.
+- **Cost if wrong:** one more constructor parameter, and a test that no longer pins the
+  English wording of a row's name.
+
+### R150: What the value list counts, and how its empty states word a count of one (Task 11)
+
+- **Decision:** the value list's rows and counts follow these rules.
+  - The default row is always the first row, whatever the sort column and direction, as regedit
+    shows it. A key with no default value shows the placeholder row (`Values_DefaultName`,
+    `REG_SZ`, `Values_ValueNotSet`). The placeholder is a row, not an entry: `Entries` holds
+    the key's own values only, and every count is a count of `Entries`.
+  - A key with no values keeps the placeholder row and sets `EmptyStateText` from the key's
+    subkey count, which the load reads with `QueryKey` on the thread pool: `Values_NoValues`
+    for two or more, `Values_NoValuesOneSubkey` for one, and `Values_NoValuesOnly` ("This key
+    has no values.") for none or when the count can't be read.
+  - A filter that hides every row of a key with values sets `Values_NoMatches` with the filter
+    text and the count, or `Values_NoMatchesOne` when the key has one value.
+  - Names are shown through `RegistryNames.ForDisplay`, as the tree shows them.
+  - No UI-thread action adds more than 256 rows, so a key with tens of thousands of values
+    fills the list in batches, as the tree does (R72).
+- **Why:** the plan's tests pin the two-or-more wording only. "Its 1 subkeys" and "see all
+  1" read badly in English, and a translator needs a separate string for a count of one in
+  most languages. Counting the placeholder would tell the user a key with no values has one.
+- **Cost if wrong:** three more `.resw` strings, and a sort that never moves the default row.
+- **Amended at Task 11's inspection:** a Data or Decoded cell shows at most 1,024 characters
+  of its text (`ValueListViewModel.CellTextLimit`), never cut inside a surrogate pair, worded
+  with `Values_Shortened`. The row's screen-reader name speaks the shortened text, and the
+  filter still matches the whole data. A 64 KiB binary preview is about 196,000 characters of
+  hex: no column is that wide, a screen reader would read all of it, and the view would lay it
+  out again on every scroll. The whole value is in an export (R148) and in M2's value editor.
+
+### R151: Exports follow symbolic links, but never around a loop (F-LOOP, after Task 11)
+
+- **Decision:** an export follows a symbolic link below its scope key, as regedit does, within
+  these limits.
+  - The walk reads every key it reaches with `QueryKey`, so it knows which keys are links.
+    `KeyDetails` gains `NativePath`: the key's full kernel name after any link is followed,
+    such as `\REGISTRY\MACHINE\SOFTWARE\Contoso`, or null when the source can't tell.
+  - A link below the scope key is skipped and reported (`SkipReasons.LinkLoop`) when its
+    `NativePath` is the `NativePath` of a key on the walk's current chain, from the scope key
+    down to the link's parent, or an ancestor of one. Where those paths are unknown, a link
+    whose `LinkTarget` matches a link the chain already followed is skipped the same way.
+  - A link whose target is in SAM or SECURITY is skipped as locked, the scope key included,
+    and `LiveSource.QueryKey` describes such a link without following it (SEC-06).
+  - The walk goes no deeper than 512 names below the root, the registry's own nesting limit
+    (`ExportWalker.MaxDepth`); a key past it is skipped and reported (`SkipReasons.TooDeep`).
+- **Why:** a link back to the scope key or an ancestor nests the same keys until the kernel
+  gives up, and two such links grow the file exponentially, so an export would hang or fill
+  the disk. Skipping every link would be simpler but would lose real data:
+  `HKCU\Software\Classes` is a link, and an export of `HKCU\Software` must hold it. A walked
+  path can run through links, so only the kernel's own name for a key tells two keys apart.
+- **Cost if wrong:** one more `QueryKey` per key in a `.reg` export, and one more kernel call
+  in each `QueryKey`.
+
+### R152: Task 13 runs in two parts (Task 13)
+
+- **Decision:** Task 13 runs as two tasks, each with its own commit.
+  - 13a adds `KeyDetailsViewModel` and `WatchCoordinator` and their tests, in new files only.
+  - 13b wires both into the tab: the details load, change watching, the `ChangedExternally`
+    badge, `KeyTabViewModel : IDisposable`, the `RevealAsync` doc fix and the tab's tests.
+  - The task runner gains a context discipline. After a reset, the implementer reads its state
+    file first; it reads code a member at a time, never a whole source file; it has failing
+    tests within 15 tool calls; and it writes its report as it goes.
+  - Implementers run at high effort from 13a on, not at the session's maximum. The brief
+    carries the design, and the controller inspects every task.
+- **Why:** the first run of Task 13 stopped at the usage limit having written nothing. Most of
+  its reads were whole files, read again and again, and one task's context could not hold the
+  tab, the tree, the value list and two new classes at once.
+- **Cost if wrong:** one extra dispatch and one extra commit, and some depth on a hard bug.
+
+### R153: What Task 13a settled beyond the plan (Task 13a)
+
+- **Decision:**
+  - After each change it handles, `WatchCoordinator` replaces the key's watch: it opens a new
+    watch, then disposes the old one, so the key is never unwatched in between. A key that
+    can't be opened again leaves the watched set, and the tab adds it back the next time it
+    sets the visible keys.
+  - `WatchCoordinator.WhenOpenedAsync` joins the plan's interface. The opens run on the thread
+    pool (R72), and tests need to wait for them; the app never awaits it.
+  - The details pane takes 23 `Details_*` strings where the plan named six, among them a
+    `Wow64Text` for each view, the order of the key's flags and the security texts.
+  - The coordinator's change callback catches every exception, with a comment saying why.
+    `LiveWatch` calls it on a pool thread with nothing around it (R134), so it is the only
+    guard on that path, and it is the one swallowing catch-all the controller's inspection
+    checklist allows.
+  - Accepted: a cancelled load that is also the newest leaves the pane as it was. A source that
+    breaks its own contract can leave a stale slot in the watched set until the next
+    `SetVisible`.
+- **Why:** a Group Policy refresh deletes and re-creates keys, which leaves a watch silent on a
+  dead handle; a watch opened after each change follows the live key. Wording an implementer
+  invents costs a review round, so the controller fixed every string in the task's brief.
+- **Cost if wrong:** one key open per coalesced change, one public member, and wording the owner
+  may prefer otherwise.
+
+### R154: Navigation and search audits are best-effort (Task 17)
+
+- **Decision:** the audit record of a navigation or a search never holds it up or fails it.
+  - The tab doesn't await `Audit.Record` before it reveals the key. The record is written off
+    the UI thread, and a failure is caught and shown in one notice per session.
+  - `UserJournal.Record` checks whether it was disposed after its Verbose check, not before.
+  - A registry write still needs its journal record (spec: "100% of writes are staged,
+    journaled and revertible"); this ruling covers reads only.
+  - Task 17 owns all of it, the tab's part included, since Task 17 opens the journal.
+- **Why:** the critical review the owner asked for after Task 12 found that `NavigateAsync`
+  awaits `Audit.Record` before `RevealAsync` and catches only cancellation. With Verbose on,
+  every click waits for a flush to disk, and an `IOException` cancels the navigation. A closed
+  journal throws before the Verbose check, so it would fail every navigation, Verbose or not.
+- **Cost if wrong:** a Verbose record of a navigation can be lost on a disk fault.
+
+### R155: The portable data folder is locked down (F-PORTACL, after Task 15)
+
+- **Decision:** in portable mode, HiveMind secures the per-user data folder beside the app
+  before it trusts it.
+  - It sets a protected DACL on the folder: the user, SYSTEM and Administrators, nothing
+    inherited.
+  - It refuses a folder that is a reparse point, that another account owns, or that anyone but
+    those three can write to, and falls back to the user's LocalAppData with the existing
+    fallback notice.
+  - On a volume that keeps no permissions (FAT or exFAT, as on many USB sticks), the data stays
+    beside the app, since that is the point of a portable copy, and a one-time notice says the
+    drive can't protect HiveMind's files. Reparse points are refused on every volume.
+  - The threat model gains a row for it. A fix task right after Task 15 does the work, since
+    Task 15 brings the file-system checks it reuses.
+- **Why:** the critical review after Task 12 found that portable mode, the ZIP's default,
+  creates `HiveMind-data\<SID>` beside the app with inherited permissions and only checks that
+  it can write there. Unzipped under a folder at a drive's root, such as `C:\Tools`, the folder
+  inherits Authenticated Users: Modify, so another local account could replace the settings or
+  the favorites, or plant a junction.
+- **Cost if wrong:** one small fix task.
+
+### R156: Smaller rulings from the critical review after Task 12 (Tasks 17 and 21)
+
+- **Decision:**
+  - `KeySecurityReader.AccountName` gets a per-session cache from SID to name, with failures
+    cached too (Task 21). Translating a domain SID can take seconds when the network is slow,
+    and the details pane asks on every load; it already runs off the UI thread (R72).
+  - Export progress reaches the UI through `OperationRunner`'s coalescing `DispatcherProgress`,
+    never a plain `Progress<T>`, which would post to the dispatcher once per key (Task 17).
+  - `ExpandAllLimit` is clamped at 100,000, and `TreeViewModel`'s `Rows.IndexOf` scans give way
+    to an index before any limit above the 10,000 default is offered (Task 21). The scans run
+    once per batch, so their cost grows with the square of the row count.
+  - The whole-branch review at M1's end diffs from where M1 was cut, not from `main`, which
+    already holds Tasks 1 to 6 (R144).
+  - The controller inspects each task against a written checklist. The analyzers don't enforce
+    CA1031 at this project's analysis level, so catch-all handlers are checked by eye.
+- **Why:** the review found each of these; each is small, and each has a task that already
+  owns its code.
+- **Cost if wrong:** a slow details pane for domain-joined users until Task 21.
+
+### R157: A symbolic link's target is capped and shown safely (F-LINKCAP, Task 21)
+
+- **Decision:** `LiveSource.ReadLinkTarget` reads at most 65,534 bytes of a link's
+  `SymbolicLinkValue`, the most a `UNICODE_STRING` can hold, and returns null past that, so the
+  details pane shows only "Symbolic link" (`Details_Flag_SymbolicLinkUnnamed`). The pane shows
+  the target through `RegistryNames.ForDisplay`. An Interop test on a link fixture and a
+  view-model test prove both. Task 17 trims each line of the pane to its width, with the full
+  text in the tooltip.
+- **Why:** found at Task 13a's inspection. The read has no cap and the pane shows the target
+  raw, so a link with a huge target, or one full of control characters, would reach the pane
+  as it is.
+- **Cost if wrong:** a link with a giant target shows only "Symbolic link".
+
+### R158: How the tab wires details and change watching (Task 13b)
+
+- **Decision:**
+  - The details pane loads after the values: on a navigation, on F5 and after a change.
+  - The tab watches its current key first, then the expanded rows nearest the selection, up to
+    the coordinator's 64. It sets the visible keys again after a navigation or F5, once for each
+    burst of changes to the tree's rows, after each change it handles, and when the view
+    switches between 64-bit and 32-bit.
+  - A change to the current key refreshes its tree row, its values and its details in place.
+    The value list keeps its rows until the new ones arrive (`ValueListViewModel.ReloadAsync`),
+    then selects the same value by name. The reload moves no focus, writes no audit record,
+    shows no notice and leaves the history and the address as they were.
+  - A change to another watched key refreshes that key's row in the tree.
+  - Either change sets the row's `ChangedExternally` badge. F5 clears the current key's badge,
+    selecting a key again clears its badge, and a new tree for the other view starts with none.
+  - A key reloads one change at a time: a change that arrives during a reload queues one more
+    reload, and any further changes fold into it.
+  - The tab starts these reloads without awaiting them, and never through `async void`. A
+    reload that faults posts its exception to the dispatcher, where a test sees it when it
+    drains the dispatcher and the app's unhandled-exception handler sees it (Task 17).
+  - When the current key is deleted, its row leaves the tree and the value list shows the
+    problem; the tab stays on the key rather than navigating away.
+  - `KeyTabViewModel` is `IDisposable`: it unhooks its events, disposes the coordinator and
+    cancels a navigation in flight. Task 16 calls it when a tab closes.
+  - `TreeViewModel.RevealAsync` may be called from any thread, and the class's remarks say so.
+- **Why:** spec 7.3 asks that visible keys "refresh in place without stealing focus, and get a
+  "changed externally" badge". Clearing the list first, as a navigation does, would drop the
+  selected row, and the keyboard focus with it, on every change. An `async void` method that
+  throws after a test's dispatcher is disposed falls back to the thread pool and ends the test
+  host.
+- **Cost if wrong:** a reload that faults leaves its key marked as reloading, so the tab won't
+  reload that key again until it closes; only a bug can fault a reload. A deleted current key
+  keeps the tab on a key that isn't there until the user moves on.
+
+### R159: Four of December's NuGet patch updates ride on the M1 branch (after Task 13a)
+
+- **Decision:** the M1 branch takes four updates from Dependabot's December group (#11), all
+  MIT: CsWin32 0.3.374 (build time only), ProtectedData 11.0.1 (ships), and
+  TimeProvider.Testing 11.1.0 and Microsoft.NET.Test.Sdk 18.13.0 (tests only). They reach
+  `main` with the M1 part-2 pull request.
+  - The group's fifth update, `Microsoft.WindowsAppSDK.WinUI` 2.7.2, waits for the owner. Four
+    of the license overrides the owner approved (R70) pin its runtime packages at 2.7.0, and the
+    license gate matches an override on its exact version, so taking it means re-pinning them.
+- **Why:** #11 failed on both Windows jobs and was closed without a merge on 2026-12-22.
+  Dependabot moved the central versions but left stale lock files in the projects that get
+  ProtectedData through Interop (NU1004), as on #5 (R91); a restore on Windows regenerated
+  them. None of the four moves a package an override pins, and the build and every test pass.
+- **Cost if wrong:** the dependency changes sit in M1's diff, and Dependabot proposes the group
+  again until the part-2 pull request merges.
+
+### R160: Task 14 runs in two parts (after Task 13b)
+
+- **Decision:** Task 14 runs as two tasks, each one agent run with its own brief and commit.
+  - 14a gives `KeyTabViewModel.CopyPath` its body and adds `FavoritesViewModel`, with the
+    regedit import (`RegeditFavoritesImporter`) and the JSON export and import. The view model
+    takes a dispatcher and `localize` besides the plan's four services (R72, R122). `Add`
+    returns null when the save fails, and `Items` changes only after a save succeeds.
+  - An import merges by full path, drops a hotkey another favorite already has and gives a
+    taken id a new one. `ImportJsonAsync` refuses a file over 4 MiB before reading it (R142).
+    The export is journaled as data movement with its scope, count, format and destination; an
+    import that adds a favorite is journaled as configuration.
+  - `CopyPath` copies nothing at This PC or when a name in the path holds a NUL (R133; Task 16
+    disables the command and gives the reason). It writes no journal record: a key's path is
+    not value data.
+  - 14b adds `FuzzyMatcher` and the palette. The matcher ranks in three tiers: prefix, word
+    start, then letters in order. The palette lists every palette command and every favorite,
+    by score, then label, then commands before favorites. A disabled command stays in the list,
+    shown disabled, and the selection skips it. The palette gains `Refresh()`: the shell keeps
+    one palette for the window and calls it each time the palette opens.
+- **Why:** seven of the first thirteen tasks had a run stop at the usage limit (Tasks 2, 5, 7,
+  9, 10, 12 and 13), and splitting Task 13 kept each half inside one run (R152). The palette
+  lists 14a's favorites, so 14a goes first. Setting `Query` to the value it already holds
+  raises nothing, so without `Refresh` the palette would keep stale command states and
+  favorites between openings.
+- **Cost if wrong:** one extra run and commit. Within the letters-in-order tier, the palette
+  orders matches by label only, until a later milestone wants a finer score.
+
+### R161: A refresh shows its key only while the key is still current (Task 13b)
+
+- **Decision:** F5 and the reload after an outside change check, before each later step, that
+  the tab isn't disposed, that no navigation started since they began, and that their key is
+  still the current one. Before, they checked only the navigation number.
+- **Why:** a navigation takes its number when it starts, but it changes the current key only
+  when the tree reaches the key. A refresh that began while a navigation to another key was
+  under way still passed the number check after that navigation showed its key. F5 could then
+  fill the value list with the old key's values under the new key, and either refresh could
+  load the old key's details over the new key's. The controller's inspection of Task 13b found
+  it. Two tests hold a navigation while the tree lists the new key's parent, and reproduce it.
+- **Cost if wrong:** none known. A step the check stops was for a key the tab no longer shows,
+  and the navigation that moved on reads its own key fresh.
+
+### R162: Task 15 runs as two tasks, and how the install-folder audit reads a folder
+
+- **Decision:**
+  - Task 15 runs as 15a and 15b. 15a adds the folder audit: a Core record that names a
+    problem as a `.resw` key with its arguments, the file-system check, and the Interop audit,
+    elevation and volume classes, plus a test helper that makes junctions. 15b adds the status
+    bar's view model, the strings and the plan's ticks.
+  - The audit's reason is a key and arguments, never English text. Interop has no strings, and
+    the view model formats them (R122), as it does for the file-system check (R127).
+  - The audit walks the folder's final path from the volume root. Each folder's DACL is checked
+    before its owner. Then it checks every file and folder inside the install folder.
+  - A link is a reparse point whose tag is a name surrogate: a junction, a mount point or a
+    symbolic link. Data-only reparse points are ordinary files: WOF compression, deduplication
+    and cloud placeholders. Network and device paths are refused before anything is opened.
+    Every failure is a verdict, never an exception.
+  - The status bar shows the session and the banners only. The plan's path, value count and
+    selection text are left out.
+- **Why:** splitting keeps each run inside one usage window (R152, R160). CompactOS and
+  `compact /exe` put WOF reparse points on files in System32, so counting every reparse point
+  would fail Windows' own folders. A profile folder grants its user full control whoever owns
+  it, so checking the DACL first names the account that can change it. Spec 6.6 and the
+  mockup's status bar show only the session segment, and the address bar and the value list
+  already show the path and the count.
+- **Cost if wrong:** one extra dispatch. A big install folder slows the audit at startup, so
+  Task 17 times it before it decides when to run it.
+
+### R163: Favorites are saved on the UI thread (Task 14a)
+
+- **Decision:** the favorites view model saves its file on the UI thread when a favorite is
+  added, removed or changed, and when an import merges. Its constructor reads the file there.
+  Registry reads, the export and import files and the journal run on the thread pool.
+- **Why:** the plan's members return what the save did: adding returns the favorite, or
+  nothing when the save failed. The file holds a few kilobytes, edits are rare, and saves on
+  one thread can't race each other. The Task 14a brief asked for these members and also for
+  every file write on the pool. The implementer kept the members and reported the conflict.
+- **Cost if wrong:** a pause on a slow or busy disk when a favorite changes. The three members
+  would then become asynchronous.
+
+### R164: A regedit path is read whatever language names its root (Task 14a)
+
+- **Decision:** the path parser reads one leading name before a full root name (`HKEY_...`) as
+  regedit's root, as it already read the English "Computer". A leading name with a colon, such
+  as a drive, an abbreviated root after it, and two leading names are still refused.
+- **Why:** regedit's address bar calls its root "Computer" only in English. French Windows
+  writes "Ordinateur", older Windows wrote "My Computer", and regedit's favorites keep that
+  text. The regedit import would have skipped every favorite on a Windows in another language,
+  and the address bar refused a path pasted from one (NAV-04). The controller's inspection of
+  Task 14a found it. The parser has had the gap since Task 2.
+- **Cost if wrong:** odd text such as `Notes\HKEY_LOCAL_MACHINE\SOFTWARE` reads as a path.
+  Browsing only reads, and the address bar shows what it read.
+
+### R165: The install-folder audit counts every kind of allow entry (amends R118)
+
+- **Decision:** the audit's permission rule reads every ACE type that can grant access: ordinary,
+  conditional, object, conditional object and compound entries. It ignores the entry's condition
+  and object type. Deny entries still count for nothing.
+- **Why:** Task 15a followed its brief and skipped object entries. Whether Windows honors one on a
+  file was not verified. An audit that decides whether a folder can be trusted must fail an entry
+  it can't judge, not pass it.
+- **Cost if wrong:** a folder with a harmless object entry for an ordinary user fails the audit,
+  and an elevated session shows a warning it didn't need. Files rarely carry such entries.
+
+### R166: How the portable data folder is locked, and what the user is told (details R155)
+
+- **Decision:**
+  - `DataRoot.Resolve` takes a required guard and calls it before it creates or writes anything
+    in the portable folder. The guard lives in Interop, since Core has no Windows calls.
+  - The guard gives a reason, not yes or no. "Not protected" means a link, another owner or a
+    lock that failed. "Not writable" means the folder couldn't be created. Each has its own
+    banner text.
+  - A missing folder is created with its protected DACL in one step. The owner and the DACL are
+    read back afterwards.
+  - An existing folder that others could write to is locked, not refused, when the user, SYSTEM
+    or Administrators owns it and everything in it, and no item in it is a link. R155 would have
+    refused it. The items are checked before the lock and again after it.
+  - After the lock, an item that still grants another account access is refused too. A permission
+    set on a file itself survives the lock, and that account could open the file by its path.
+  - The shared parent, `HiveMind-data`, keeps the permissions it inherits.
+- **Why:** a required guard can't be forgotten by a caller. A copy in Program Files falls back
+  because the user can't write there, and saying that other accounts could change it would be
+  false. A portable copy moved from a USB stick to a drive inherits its permissions there, so
+  refusing such a folder would lose the user's settings after an ordinary copy. The lock alone
+  isn't enough: a planted junction still leads out of the folder, and the owner of a planted file
+  can always give itself access again. Every user of a copy needs the parent.
+- **Cost if wrong:** another account that can write to the folder can force the fallback by
+  planting one file, and the user's portable settings then seem to be gone. What it changed inside
+  the user's own files before the lock stays: settings and favorites are read as untrusted JSON,
+  and the journal's chain is verified. Someone who can write to the shared parent can still
+  rename it away, and HiveMind then starts with a new folder. A link planted in the moment
+  between the first check and the lock is refused, but the lock may already have changed
+  permissions behind it. An account that can write beside the program can also replace the
+  program, so neither gap gives it anything new.
+
+### R167: Task 16 runs as three tasks, and what each one settles
+
+- **Decision:**
+  - 16a adds the export flow and the settings page, 16b the onboarding, the recovery backup and
+    the first teaching tip, and 16c the shell: tabs, session restore and the command table.
+  - An export writes a partial file and renames it when it is complete. The operation runner can
+    leave out its background toast, since the export shows its own notice.
+  - The settings and favorites stores keep what they last loaded or saved, so a new tab doesn't
+    read the disk again.
+  - A recovery passphrase needs 12 characters and has no other rule.
+  - A saved key that is gone opens its nearest existing parent, and one notice covers all such
+    tabs.
+  - Two windows share one process and one set of stores. A window takes over the other's changed
+    settings and favorites when it is activated.
+- **Why:** the plan's Task 16 is too big for one usage window (R152, R160). Length is what
+  protects a file an attacker can test offline. Live updates between windows would need change
+  events from every store, for a case that lasts until the user clicks the other window.
+- **Cost if wrong:** two extra dispatches. A visible window that isn't active can show old
+  settings. A tab torn off into its own window loses its Back and Forward history.
+
+### R168: Task 17 runs as three tasks, with one audit wrapper and async file dialogs
+
+- **Decision:**
+  - 17a adds the queue that journals reads (R154) and the system file dialogs, with no XAML. 17b
+    adds the app services, startup, the window frame, tabs, menus, status bar, notices and
+    navigation pane. 17c adds the tree, value list, address bar and inspector, their automation
+    peers, and the UI tests, one of which exports a key through the real save dialog.
+  - The best-effort audit of reads is one wrapper around the journal, made once per process, so
+    no caller can forget it.
+  - The file dialogs are async and each runs on its own STA thread.
+- **Why:** the plan's Task 17 is the biggest one left, and too big for one usage window. A dialog
+  on the UI thread would run a message loop inside whatever called it, so the app could re-enter
+  its own code while the dialog is open.
+- **Cost if wrong:** two extra dispatches. The system dialog loads the machine's shell extensions
+  into HiveMind's process, as it does for every app that uses it.
+
+### R169: The publisher is Varangian Forge
+
+- **Decision:** the company name in every file's properties, `BuildInfo.Publisher`, the README,
+  the signing policy and the About page (Task 18) name Varangian Forge. The copyright line stays
+  with the HiveMind contributors.
+- **Why:** the owner asked for it. The copyright belongs to everyone who contributes under the
+  DCO, so one publisher can't claim it.
+- **Cost if wrong:** one line in the build file, one constant and two paragraphs to change.
+  Windows prompts show the signer, not this name: an unknown publisher on the unsigned first
+  release, and SignPath Foundation after that. The name is plain text and proves nothing.
+
+### R170: The journal's master key stays open while HiveMind runs
+
+- **Decision:** HiveMind opens the master key once at startup, keeps it for the life of the
+  process, and exports that same key when the user makes a recovery backup.
+- **Why:** opening the key again after its file went missing would make a new key, and the backup
+  would then hold a key that can't open the journal.
+- **Cost if wrong:** the key is in memory longer, in a process that already holds the journal's
+  key made from it.
+
+### R171: M1 can make a recovery backup but has no screen to restore one
+
+- **Decision:** when the master key can't be opened, HiveMind says so, changes nothing and
+  closes. The code that reads a backup is in Core and tested, but no M1 screen uses it.
+- **Why:** the plan has no task for a restore, and it needs its own design: it replaces a key.
+- **Cost if wrong:** a user who has a backup and has lost the key waits for a later version. The
+  M1 report asks the owner when to build it.
+
+### R172: A disabled menu command stays reachable and says why
+
+- **Decision:** a command that can't run now looks disabled and reads as disabled to a screen
+  reader, but the keyboard and the pointer can still reach it, and its tooltip says why.
+- **Why:** the plan's Task 17 wants a disabled item's tooltip to give the reason, but WinUI shows
+  no tooltip on a disabled menu item, and the arrow keys skip it.
+- **Cost if wrong:** one small menu item class to replace with the standard one.
+
+### R173: Windows App SDK WinUI 2.7.2, with its four license exceptions renewed
+
+- **Decision:** the app moves from `Microsoft.WindowsAppSDK.WinUI` 2.7.0 to 2.7.2. The R70
+  exceptions for that package and for the `Base`, `Foundation` and `InteractiveExperiences`
+  packages it brings now name 2.7.2. The other six exceptions stay as they were.
+- **Why:** it was the last of the five updates in R159, and it waited because the license gate
+  matches exact versions. The license text of all four packages is the same, byte for byte, in
+  both versions. The owner approved the renewal on 2026-12-24.
+- **Cost if wrong:** one version and four exceptions to set back.
+
+### R177: A saved path keeps white space at the end of a key name
+
+- **Decision:** `PathParser.ParseSaved` reads a path that HiveMind saved or listed: a favorite, a
+  tab, an entry of the address history, a suggestion, or one of regedit's favorites. White space
+  at its end belongs to the key's name. Text the user types or pastes is still trimmed.
+- **Why:** the registry allows a key named `Run ` beside `Run`. Trimming the saved path opened the
+  twin without the space and showed its values as if they were the favorite's, and malware uses
+  such names to be missed.
+- **Cost if wrong:** a file edited by hand with a stray space at the end of a path names a key
+  that isn't there, and HiveMind says so.
+
 ## Planning questions
 
 The M1 plan asked the owner five questions: encrypted exports, the portable layout, the menu bar,
@@ -763,3 +1363,67 @@ R115). The owner chose how M1 is executed on 2026-12-02 (R116).
 - Task 6, data root and the per-user journal: done, CI green. The inspection added a lock on
   the journal folder, so a second HiveMind for the same user gets a plain message instead of a
   sharing error (R139).
+- Before Task 7: R140 to R143.
+- 2026-12-07: Tasks 1 to 6 reached `main` by a pull request at the owner's request (R144).
+- 2026-12-07: the owner moved the first release to the end of M1 (R145). R146 made the usability
+  sessions and the manual accessibility checks optional for a release.
+- Task 7, settings, favorites and session stores: done, CI green. The inspection found no
+  defects and corrected R143's pointer to the address bar, which is Task 12. R147 records what
+  the task settled beyond the plan, among them that a file without a format version is damaged.
+- Before Task 8: R148.
+- Task 8, exporters: done, CI green. The inspection made the CSV and JSON data column hold the
+  whole value, not the 64 KiB preview, quoted the strings regedit quotes (empty, unterminated or
+  NUL-padded) where the task wrote them as hex, and ended timestamps in `Z`. R148 records the
+  amendment, and the `.reg` output now matches `reg export` byte for byte on six keys.
+- Task 9, ViewModels project, platform services and command table: done, CI green. The first
+  run stopped at the usage limit and a second run finished its work. The inspection found no
+  defects. The license gate now checks the ViewModels project's packages as a shipped project's,
+  since its notices come from the restore closure, not from files under `eng/licenses`.
+- Before Task 10: R149.
+- Task 10, the registry tree: done, CI green. The run stopped at the usage limit after its
+  commit; the controller rebuilt, ran the tests, inspected the diff and pushed it. No defects.
+- Before Task 11: R150.
+- Task 11, the value list: done, CI green. The inspection capped a cell's text at 1,024
+  characters, so a large binary value no longer fills a cell and a screen-reader name with
+  hex; R150 records the amendment.
+- Before the F-LOOP fix: R151.
+- The F-LOOP fix: done, CI green, inspection clean. Windows won't follow a link inside an app
+  hive by name, so the real-loop test skips and the fake carries the loop proof; Task 21's
+  read-only export benchmark is to cross a real link (`HKCU\Software\Classes`). Parked for the
+  permissions audit: a read whose path crosses a link into SAM or SECURITY still reaches the
+  kernel, which denies it to anyone short of SYSTEM.
+- Task 12, the address bar, navigation history and key tabs: done, CI green, after a first run
+  stopped at the usage limit before it committed and a second run adopted its work. The
+  inspection found no defects. The tab calls the tree's `RevealAsync` off the UI thread, which
+  is safe; Task 13b says so in its doc.
+- Before Task 13a: R152. The first run of Task 13 stopped at the usage limit having written
+  nothing.
+- 2026-12-09: the critical review the owner asked for after Task 12. R154 to R156 settle what
+  it found, among them the F-PORTACL fix task after Task 15 (R155).
+- Task 13a, key details and the watch coordinator: done, CI green, inspection clean. R153
+  records what it settled beyond the plan, and R157 caps a symbolic link's target (F-LINKCAP).
+- 2026-12-23: four of December's NuGet patch updates (R159); the WinUI update waits for the
+  owner.
+- Before Task 13b: R158.
+- Task 13b, the tab's key details and change watching: done, CI green. The controller's
+  inspection found a refresh that could show a key the tab had left, and fixed it (R161).
+- Before Task 14: R160.
+- Task 14a, copy path and the favorites: done, CI green. The controller's inspection found
+  regedit paths refused on a Windows in another language, and fixed them (R164). R163 settles
+  where favorites are saved.
+- Task 14b, the command palette: done, CI green, inspection clean. The run stopped at the usage
+  limit after its push, with its report unfinished; the controller checked the code and CI.
+- Before Task 15: R162.
+- Task 15a, the install-folder audit: done, CI green. The inspection found one gap in its brief,
+  allow entries the permission rule skipped, and fixed it (R165).
+- Task 15b, the status bar's session text and the banners: done, CI green, inspection clean.
+- Before F-PORTACL and Task 16: R166 and R167.
+- F-PORTACL, the portable data folder's lock: done, CI green. The implementer found that a
+  permission set on a file itself survives the lock, and made it a refusal (R166). The threat
+  went into E6's tampering row, since the policy test allows one row for each STRIDE letter.
+- Task 16a, the export flow and the settings page: done, CI green, inspection clean.
+- Before Task 16b: R168 and R169. The publisher's name went in as its own commit.
+- Task 16b, onboarding, the recovery backup and the first tip: done, CI green, inspection clean.
+- Task 16c, the shell, session restore and the commands: done, CI green, inspection clean but for
+  favorites whose key name ends in white space, fixed in its own commit (R177). That ends Task 16.
+- Before Task 17: WinUI 2.7.2 (R173). R174 to R176 are kept for Task 17's views.

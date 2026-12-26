@@ -226,4 +226,104 @@ public sealed class FakeRegistrySourceTests
         Assert.Equal(1, fake.CallsOnThread(Environment.CurrentManagedThreadId));
         Assert.Equal(2, fake.CallsOnThread(other.ManagedThreadId));
     }
+
+    // R151: links, and each root's kernel name.
+
+    [Fact] public void AddLink_QueryKey_ReportsFlagTargetAndTargetsNativePath()
+    {
+        var fake = new FakeRegistrySource();
+        var target = Hklm("SOFTWARE", "Contoso");
+        var link = Hklm("SOFTWARE", "Current");
+        fake.AddKey(target, KeyAttributes.Volatile, "MyClass");
+        fake.AddKey(target.Child("Child"));
+        fake.SetValue(target, "v", RegValueType.Binary, new byte[300]);
+        fake.AddLink(link, target);
+        Assert.Equal(["Contoso", "Current"], fake.EnumerateSubKeys(Hklm("SOFTWARE"), RegistryBitness.Bits64, Token).Select(e => e.Name));
+        var details = fake.QueryKey(link, RegistryBitness.Bits64);
+        Assert.Equal(link, details.Path);
+        Assert.Equal(KeyAttributes.Volatile | KeyAttributes.SymbolicLink, details.Flags);
+        Assert.Equal(@"\REGISTRY\MACHINE\SOFTWARE\Contoso", details.LinkTarget);
+        Assert.Equal(@"\REGISTRY\MACHINE\SOFTWARE\Contoso", details.NativePath);
+        Assert.Equal("MyClass", details.ClassName);
+        Assert.Equal(1, details.SubKeyCount);
+        Assert.Equal(1, details.ValueCount);
+        Assert.Equal(300, details.MaxValueDataLength);
+
+        // A root without kernel names gives the target's path as text, and no native path.
+        var classes = RegistryPath.Create(RootKey.ClassesRoot, [".txt"]);
+        fake.AddKey(classes);
+        fake.AddLink(Hklm("SOFTWARE", "ToClasses"), classes);
+        var toClasses = fake.QueryKey(Hklm("SOFTWARE", "ToClasses"), RegistryBitness.Bits64);
+        Assert.Equal(@"HKEY_CLASSES_ROOT\.txt", toClasses.LinkTarget);
+        Assert.Null(toClasses.NativePath);
+
+        // A missing target, or one in SAM or SECURITY, describes the link key itself.
+        foreach (var (name, gone) in new[] { ("Gone", Hklm("SOFTWARE", "Nope")), ("Evil", Hklm("SAM", "SAM")) })
+        {
+            fake.AddLink(Hklm("SOFTWARE", name), gone);
+            var self = fake.QueryKey(Hklm("SOFTWARE", name), RegistryBitness.Bits64);
+            Assert.Equal(KeyAttributes.SymbolicLink, self.Flags);
+            Assert.Equal(@"\REGISTRY\MACHINE\" + string.Join(@"\", gone.Segments), self.LinkTarget);
+            Assert.Equal(@"\REGISTRY\MACHINE\SOFTWARE\" + name, self.NativePath);
+            Assert.Equal(0, self.SubKeyCount);
+        }
+
+        Assert.Equal(0, fake.CallsFor(Hklm("SAM")));
+    }
+
+    [Fact] public void AddLink_ReadsGoThroughTheLink()
+    {
+        var fake = new FakeRegistrySource();
+        var target = Hklm("SOFTWARE", "Contoso");
+        var link = Hklm("SOFTWARE", "Current");
+        fake.SetValue(target, "v", RegValueType.Sz, [65, 0, 0, 0]);
+        fake.SetValue(target.Child("Child"), "f", RegValueType.DWord, [1, 0, 0, 0]);
+        fake.SetValue(target.Child("Child").Child("Deep"), "d", RegValueType.DWord, [2, 0, 0, 0]);
+        fake.AddLink(link, target);
+        Assert.Equal(["v"], fake.ReadValues(link, RegistryBitness.Bits64, Token).Select(v => v.Name));
+        Assert.Equal(["Child"], fake.EnumerateSubKeys(link, RegistryBitness.Bits64, Token).Select(e => e.Name));
+        Assert.Equal(["f"], fake.ReadValues(link.Child("Child"), RegistryBitness.Bits64, Token).Select(v => v.Name));
+        Assert.Equal(["Deep"], fake.EnumerateSubKeys(link.Child("Child"), RegistryBitness.Bits64, Token).Select(e => e.Name));
+        Assert.Equal(new byte[] { 2, 0, 0, 0 }, fake.ReadValueData(link.Child("Child").Child("Deep"), "d", RegistryBitness.Bits64));
+        var below = fake.QueryKey(link.Child("Child"), RegistryBitness.Bits64);
+        Assert.Equal(link.Child("Child"), below.Path);
+        Assert.Equal(KeyAttributes.None, below.Flags);
+        Assert.Equal(@"\REGISTRY\MACHINE\SOFTWARE\Contoso\Child", below.NativePath);
+
+        // A call through the link counts for the target as well as for the path asked about.
+        Assert.Equal(6, fake.CallsFor(target));
+        Assert.Equal(4, fake.CallsFor(target.Child("Child")));
+        Assert.Equal(6, fake.CallsFor(link));
+    }
+
+    [Theory]
+    [InlineData(RootKey.LocalMachine, @"\REGISTRY\MACHINE")]
+    [InlineData(RootKey.Users, @"\REGISTRY\USER")]
+    [InlineData(RootKey.CurrentUser, @"\REGISTRY\USER\" + FakeRegistrySource.CurrentUserSid)]
+    [InlineData(RootKey.ClassesRoot, null)]
+    [InlineData(RootKey.CurrentConfig, null)]
+    public void QueryKey_NativePath_PerRoot(RootKey root, string? expected)
+    {
+        var fake = new FakeRegistrySource();
+        var key = RegistryPath.ForRoot(root).Child("Software").Child("Contoso");
+        fake.AddKey(key);
+        Assert.Equal(expected, fake.QueryKey(RegistryPath.ForRoot(root), RegistryBitness.Bits64).NativePath);
+        Assert.Equal(expected is null ? null : expected + @"\Software\Contoso", fake.QueryKey(key, RegistryBitness.Bits64).NativePath);
+    }
+
+    [Fact] public void AddLink_SelfLink_ThrowsUnreadable()
+    {
+        var fake = new FakeRegistrySource();
+        var self = Hklm("SOFTWARE", "Self");
+        fake.AddLink(self, self);
+        // Unavailable is the failure an export reports as "The key couldn't be read".
+        var read = Assert.Throws<RegistrySourceException>(() => fake.ReadValues(self, RegistryBitness.Bits64, Token));
+        Assert.Equal(RegistrySourceFailure.Unavailable, read.Failure);
+        var list = Assert.Throws<RegistrySourceException>(
+            () => fake.EnumerateSubKeys(self.Child("Below"), RegistryBitness.Bits64, Token).ToList());
+        Assert.Equal(RegistrySourceFailure.Unavailable, list.Failure);
+
+        // QueryKey describes the link itself, as it does for any target it can't reach.
+        Assert.Equal(KeyAttributes.SymbolicLink, fake.QueryKey(self, RegistryBitness.Bits64).Flags);
+    }
 }

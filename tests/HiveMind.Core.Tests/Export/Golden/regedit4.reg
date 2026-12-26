@@ -1,0 +1,17 @@
+REGEDIT4
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Contoso]
+@="Default text"
+"Path"="C:\\Program Files\\Contoso"
+"Quote"="say \"hi\""
+"Start"=dword:00000003
+"Big"=hex(b):08,07,06,05,04,03,02,01
+"Blob"=hex:00,01,02,03,04,05,06,07,08,09,0a,0b,0c,0d,0e,0f,10,11,12,13,14,15,\
+  16,17,18,19,1a,1b,1c,1d,1e,1f,20,21,22,23,24,25,26,27
+"Expand"=hex(2):25,53,79,73,74,65,6d,52,6f,6f,74,25,5c,78,00
+"Multi"=hex(7):61,00,62,00,00
+"None"=hex(0):00,ff
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Contoso\Child]
+"Flag"=dword:00000001
+

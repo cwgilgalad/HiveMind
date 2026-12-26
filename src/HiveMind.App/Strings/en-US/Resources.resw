@@ -1,0 +1,1024 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The App's en-US strings. Keys hold no dots: ResourceLoader.GetString reads a dot as an x:Uid
+  property path. Commands use Command_<Id>_Label and Command_<Id>_Tooltip (CommandTable in
+  HiveMind.ViewModels); a label is the Menus table's item text in design/mockups/README.md, with
+  no access-key marker. Tooltips are at most 25 words. The ViewModels' tests read this file
+  (EnUs), so they never compare against an English literal (R122).
+-->
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+
+  <data name="Tooltip_WithGesture" xml:space="preserve">
+    <value>{0} ({1})</value>
+    <comment>A tooltip with its keyboard shortcut. {0} is the tooltip, {1} the shortcut, such as Alt+Left.</comment>
+  </data>
+  <data name="Operation_Completed_Message" xml:space="preserve">
+    <value>Finished.</value>
+    <comment>The toast's text when an operation sent to the background finishes. Its title is the operation's name.</comment>
+  </data>
+
+  <!-- File -->
+  <data name="Command_NewTab_Label" xml:space="preserve">
+    <value>New tab</value>
+  </data>
+  <data name="Command_NewTab_Tooltip" xml:space="preserve">
+    <value>New tab</value>
+  </data>
+  <data name="Command_CloseTab_Label" xml:space="preserve">
+    <value>Close tab</value>
+  </data>
+  <data name="Command_CloseTab_Tooltip" xml:space="preserve">
+    <value>Close tab</value>
+  </data>
+  <data name="Command_Export_Label" xml:space="preserve">
+    <value>Export...</value>
+  </data>
+  <data name="Command_Export_Tooltip" xml:space="preserve">
+    <value>Export the selected key to a file</value>
+  </data>
+  <data name="Command_ExportReg_Label" xml:space="preserve">
+    <value>Registry file (.reg)...</value>
+  </data>
+  <data name="Command_ExportReg_Tooltip" xml:space="preserve">
+    <value>Export to a .reg file, which regedit and reg.exe can import</value>
+  </data>
+  <data name="Command_ExportCsv_Label" xml:space="preserve">
+    <value>CSV...</value>
+  </data>
+  <data name="Command_ExportCsv_Tooltip" xml:space="preserve">
+    <value>Export to a CSV file, one row per value, for a spreadsheet</value>
+  </data>
+  <data name="Command_ExportJson_Label" xml:space="preserve">
+    <value>JSON...</value>
+  </data>
+  <data name="Command_ExportJson_Tooltip" xml:space="preserve">
+    <value>Export to a JSON file, for scripts and tools</value>
+  </data>
+  <data name="Command_Exit_Label" xml:space="preserve">
+    <value>Exit</value>
+  </data>
+  <data name="Command_Exit_Tooltip" xml:space="preserve">
+    <value>Close HiveMind</value>
+  </data>
+
+  <!-- Edit -->
+  <data name="Command_CopyPath_Label" xml:space="preserve">
+    <value>Copy path</value>
+  </data>
+  <data name="Command_CopyPath_Tooltip" xml:space="preserve">
+    <value>Copy the selected key's path</value>
+  </data>
+  <data name="Command_CopyPathShort_Label" xml:space="preserve">
+    <value>Short path (HKLM\...)</value>
+  </data>
+  <data name="Command_CopyPathShort_Tooltip" xml:space="preserve">
+    <value>Copy the path with the short root name, such as HKLM\SOFTWARE</value>
+  </data>
+  <data name="Command_CopyPathFull_Label" xml:space="preserve">
+    <value>Full path (HKEY_LOCAL_MACHINE\...)</value>
+  </data>
+  <data name="Command_CopyPathFull_Tooltip" xml:space="preserve">
+    <value>Copy the path with the full root name, such as HKEY_LOCAL_MACHINE\SOFTWARE</value>
+  </data>
+  <data name="Command_CopyPathPowerShell_Label" xml:space="preserve">
+    <value>PowerShell path (HKLM:\...)</value>
+  </data>
+  <data name="Command_CopyPathPowerShell_Tooltip" xml:space="preserve">
+    <value>Copy the path as PowerShell takes it, such as HKLM:\SOFTWARE</value>
+  </data>
+  <data name="Command_CopyPathRegHeader_Label" xml:space="preserve">
+    <value>.reg file header</value>
+  </data>
+  <data name="Command_CopyPathRegHeader_Tooltip" xml:space="preserve">
+    <value>Copy the path as a .reg file's key line, such as [HKEY_LOCAL_MACHINE\SOFTWARE]</value>
+  </data>
+  <data name="Command_CopyPathNative_Label" xml:space="preserve">
+    <value>Native path (\REGISTRY\...)</value>
+  </data>
+  <data name="Command_CopyPathNative_Tooltip" xml:space="preserve">
+    <value>Copy the path as the Windows kernel names it, such as \REGISTRY\MACHINE\SOFTWARE</value>
+  </data>
+  <data name="Command_CopyPathRegExe_Label" xml:space="preserve">
+    <value>reg.exe path</value>
+  </data>
+  <data name="Command_CopyPathRegExe_Tooltip" xml:space="preserve">
+    <value>Copy the path quoted for a reg.exe command line, such as "HKLM\SOFTWARE"</value>
+  </data>
+
+  <!-- View -->
+  <data name="Command_ToggleInspector_Label" xml:space="preserve">
+    <value>Inspector</value>
+  </data>
+  <data name="Command_ToggleInspector_Tooltip" xml:space="preserve">
+    <value>Show or hide the inspector</value>
+  </data>
+  <data name="Command_ToggleStatusBar_Label" xml:space="preserve">
+    <value>Status bar</value>
+  </data>
+  <data name="Command_ToggleStatusBar_Tooltip" xml:space="preserve">
+    <value>Show or hide the status bar</value>
+  </data>
+  <data name="Command_ToggleExpertMode_Label" xml:space="preserve">
+    <value>Expert mode</value>
+  </data>
+  <data name="Command_ToggleExpertMode_Tooltip" xml:space="preserve">
+    <value>Switch between Simple and Expert mode</value>
+  </data>
+  <data name="Command_Columns_Label" xml:space="preserve">
+    <value>Columns...</value>
+  </data>
+  <data name="Command_Columns_Tooltip" xml:space="preserve">
+    <value>Choose the columns the value list shows</value>
+  </data>
+  <data name="Command_Font_Label" xml:space="preserve">
+    <value>Font...</value>
+  </data>
+  <data name="Command_Font_Tooltip" xml:space="preserve">
+    <value>Choose the font for names and data</value>
+  </data>
+  <data name="Command_DensityCompact_Label" xml:space="preserve">
+    <value>Compact</value>
+  </data>
+  <data name="Command_DensityCompact_Tooltip" xml:space="preserve">
+    <value>Fit more rows on screen</value>
+  </data>
+  <data name="Command_DensityComfortable_Label" xml:space="preserve">
+    <value>Comfortable</value>
+  </data>
+  <data name="Command_DensityComfortable_Tooltip" xml:space="preserve">
+    <value>Give each row more room</value>
+  </data>
+  <data name="Command_ThemeSystem_Label" xml:space="preserve">
+    <value>System</value>
+  </data>
+  <data name="Command_ThemeSystem_Tooltip" xml:space="preserve">
+    <value>Follow the Windows light or dark setting</value>
+  </data>
+  <data name="Command_ThemeLight_Label" xml:space="preserve">
+    <value>Light</value>
+  </data>
+  <data name="Command_ThemeLight_Tooltip" xml:space="preserve">
+    <value>Use the light theme</value>
+  </data>
+  <data name="Command_ThemeDark_Label" xml:space="preserve">
+    <value>Dark</value>
+  </data>
+  <data name="Command_ThemeDark_Tooltip" xml:space="preserve">
+    <value>Use the dark theme</value>
+  </data>
+  <data name="Command_View64_Label" xml:space="preserve">
+    <value>64-bit</value>
+  </data>
+  <data name="Command_View64_Tooltip" xml:space="preserve">
+    <value>Show the registry as 64-bit apps see it</value>
+  </data>
+  <data name="Command_View32_Label" xml:space="preserve">
+    <value>32-bit (WOW6432Node)</value>
+  </data>
+  <data name="Command_View32_Tooltip" xml:space="preserve">
+    <value>Show the registry as 32-bit apps see it, with WOW6432Node in place</value>
+  </data>
+  <data name="Command_ExpandAllBelow_Label" xml:space="preserve">
+    <value>Expand all below</value>
+  </data>
+  <data name="Command_ExpandAllBelow_Tooltip" xml:space="preserve">
+    <value>Expand every key below the selected key</value>
+  </data>
+  <data name="Command_Refresh_Label" xml:space="preserve">
+    <value>Refresh</value>
+  </data>
+  <data name="Command_Refresh_Tooltip" xml:space="preserve">
+    <value>Refresh</value>
+  </data>
+
+  <!-- Go -->
+  <data name="Command_Back_Label" xml:space="preserve">
+    <value>Back</value>
+  </data>
+  <data name="Command_Back_Tooltip" xml:space="preserve">
+    <value>Back</value>
+  </data>
+  <data name="Command_Forward_Label" xml:space="preserve">
+    <value>Forward</value>
+  </data>
+  <data name="Command_Forward_Tooltip" xml:space="preserve">
+    <value>Forward</value>
+  </data>
+  <data name="Command_Parent_Label" xml:space="preserve">
+    <value>Parent key</value>
+  </data>
+  <data name="Command_Parent_Tooltip" xml:space="preserve">
+    <value>Go to the parent key</value>
+  </data>
+  <data name="Command_AddressBar_Label" xml:space="preserve">
+    <value>Address bar</value>
+  </data>
+  <data name="Command_AddressBar_Tooltip" xml:space="preserve">
+    <value>Type or paste a path to go to</value>
+  </data>
+  <data name="Command_CommandPalette_Label" xml:space="preserve">
+    <value>Command palette...</value>
+  </data>
+  <data name="Command_CommandPalette_Tooltip" xml:space="preserve">
+    <value>Find and run any command by name</value>
+  </data>
+  <data name="Command_NextTab_Label" xml:space="preserve">
+    <value>Next tab</value>
+  </data>
+  <data name="Command_NextTab_Tooltip" xml:space="preserve">
+    <value>Next tab</value>
+  </data>
+  <data name="Command_PreviousTab_Label" xml:space="preserve">
+    <value>Previous tab</value>
+  </data>
+  <data name="Command_PreviousTab_Tooltip" xml:space="preserve">
+    <value>Previous tab</value>
+  </data>
+  <data name="Command_SourcesThisPc_Label" xml:space="preserve">
+    <value>This PC</value>
+  </data>
+  <data name="Command_SourcesThisPc_Tooltip" xml:space="preserve">
+    <value>Browse this PC's registry</value>
+  </data>
+
+  <!-- Favorites -->
+  <data name="Command_AddFavorite_Label" xml:space="preserve">
+    <value>Add to favorites...</value>
+  </data>
+  <data name="Command_AddFavorite_Tooltip" xml:space="preserve">
+    <value>Add the selected key to favorites</value>
+  </data>
+  <data name="Command_RemoveFavorite_Label" xml:space="preserve">
+    <value>Remove from favorites</value>
+  </data>
+  <data name="Command_RemoveFavorite_Tooltip" xml:space="preserve">
+    <value>Remove the selected key from favorites</value>
+  </data>
+  <data name="Command_OrganizeFavorites_Label" xml:space="preserve">
+    <value>Organize favorites...</value>
+  </data>
+  <data name="Command_OrganizeFavorites_Tooltip" xml:space="preserve">
+    <value>Rename, reorder and remove favorites</value>
+  </data>
+  <data name="Command_ImportRegeditFavorites_Label" xml:space="preserve">
+    <value>Import regedit favorites...</value>
+  </data>
+  <data name="Command_ImportRegeditFavorites_Tooltip" xml:space="preserve">
+    <value>Copy the favorites you saved in regedit into HiveMind</value>
+  </data>
+  <data name="Command_Favorite1_Label" xml:space="preserve">
+    <value>Go to favorite 1</value>
+  </data>
+  <data name="Command_Favorite1_Tooltip" xml:space="preserve">
+    <value>Go to the favorite with hotkey 1</value>
+  </data>
+  <data name="Command_Favorite2_Label" xml:space="preserve">
+    <value>Go to favorite 2</value>
+  </data>
+  <data name="Command_Favorite2_Tooltip" xml:space="preserve">
+    <value>Go to the favorite with hotkey 2</value>
+  </data>
+  <data name="Command_Favorite3_Label" xml:space="preserve">
+    <value>Go to favorite 3</value>
+  </data>
+  <data name="Command_Favorite3_Tooltip" xml:space="preserve">
+    <value>Go to the favorite with hotkey 3</value>
+  </data>
+  <data name="Command_Favorite4_Label" xml:space="preserve">
+    <value>Go to favorite 4</value>
+  </data>
+  <data name="Command_Favorite4_Tooltip" xml:space="preserve">
+    <value>Go to the favorite with hotkey 4</value>
+  </data>
+  <data name="Command_Favorite5_Label" xml:space="preserve">
+    <value>Go to favorite 5</value>
+  </data>
+  <data name="Command_Favorite5_Tooltip" xml:space="preserve">
+    <value>Go to the favorite with hotkey 5</value>
+  </data>
+  <data name="Command_Favorite6_Label" xml:space="preserve">
+    <value>Go to favorite 6</value>
+  </data>
+  <data name="Command_Favorite6_Tooltip" xml:space="preserve">
+    <value>Go to the favorite with hotkey 6</value>
+  </data>
+  <data name="Command_Favorite7_Label" xml:space="preserve">
+    <value>Go to favorite 7</value>
+  </data>
+  <data name="Command_Favorite7_Tooltip" xml:space="preserve">
+    <value>Go to the favorite with hotkey 7</value>
+  </data>
+  <data name="Command_Favorite8_Label" xml:space="preserve">
+    <value>Go to favorite 8</value>
+  </data>
+  <data name="Command_Favorite8_Tooltip" xml:space="preserve">
+    <value>Go to the favorite with hotkey 8</value>
+  </data>
+  <data name="Command_Favorite9_Label" xml:space="preserve">
+    <value>Go to favorite 9</value>
+  </data>
+  <data name="Command_Favorite9_Tooltip" xml:space="preserve">
+    <value>Go to the favorite with hotkey 9</value>
+  </data>
+
+  <!-- Tools -->
+  <data name="Command_Settings_Label" xml:space="preserve">
+    <value>Settings...</value>
+  </data>
+  <data name="Command_Settings_Tooltip" xml:space="preserve">
+    <value>Change HiveMind's settings</value>
+  </data>
+
+  <!-- Help -->
+  <data name="Command_KeyboardShortcuts_Label" xml:space="preserve">
+    <value>Keyboard shortcuts</value>
+  </data>
+  <data name="Command_KeyboardShortcuts_Tooltip" xml:space="preserve">
+    <value>List every keyboard shortcut</value>
+  </data>
+  <data name="Command_ShowTipsAgain_Label" xml:space="preserve">
+    <value>Show teaching tips again</value>
+  </data>
+  <data name="Command_ShowTipsAgain_Tooltip" xml:space="preserve">
+    <value>Show the teaching tips you dismissed</value>
+  </data>
+  <data name="Command_HelpTopics_Label" xml:space="preserve">
+    <value>Help topics</value>
+  </data>
+  <data name="Command_HelpTopics_Tooltip" xml:space="preserve">
+    <value>Open help</value>
+  </data>
+  <data name="Command_About_Label" xml:space="preserve">
+    <value>About HiveMind</value>
+  </data>
+  <data name="Command_About_Tooltip" xml:space="preserve">
+    <value>Show HiveMind's version and license</value>
+  </data>
+
+  <!-- Tree -->
+  <data name="Tree_Row_Join" xml:space="preserve">
+    <value>{0}, {1}</value>
+    <comment>Joins the parts of a tree row's screen-reader name. {0} is the name so far, {1} the next part.</comment>
+  </data>
+  <data name="Tree_Row_Expanded" xml:space="preserve">
+    <value>expanded</value>
+    <comment>Part of a tree row's screen-reader name: the key's subkeys are showing.</comment>
+  </data>
+  <data name="Tree_Row_Collapsed" xml:space="preserve">
+    <value>collapsed</value>
+    <comment>Part of a tree row's screen-reader name: the key has subkeys that are hidden.</comment>
+  </data>
+  <data name="Tree_Row_Level" xml:space="preserve">
+    <value>level {0}</value>
+    <comment>Part of a tree row's screen-reader name. {0} is the row's level, 1 for a root key.</comment>
+  </data>
+  <data name="Tree_Badge_Volatile" xml:space="preserve">
+    <value>volatile</value>
+    <comment>Part of a tree row's screen-reader name: the key lives in memory only and is gone after a restart.</comment>
+  </data>
+  <data name="Tree_Badge_SymbolicLink" xml:space="preserve">
+    <value>symbolic link</value>
+    <comment>Part of a tree row's screen-reader name: the key is a link to another key.</comment>
+  </data>
+  <data name="Tree_Badge_HiveRoot" xml:space="preserve">
+    <value>hive root</value>
+    <comment>Part of a tree row's screen-reader name: the key is the top of a hive file.</comment>
+  </data>
+  <data name="Tree_Badge_Denied" xml:space="preserve">
+    <value>access denied</value>
+    <comment>Part of a tree row's screen-reader name: the user may not read the key.</comment>
+  </data>
+  <data name="Tree_Badge_Locked" xml:space="preserve">
+    <value>locked</value>
+    <comment>Part of a tree row's screen-reader name: HiveMind never reads the key (SAM and SECURITY).</comment>
+  </data>
+  <data name="Tree_Badge_ChangedExternally" xml:space="preserve">
+    <value>changed outside HiveMind</value>
+    <comment>Part of a tree row's screen-reader name: another program changed the key since it was shown.</comment>
+  </data>
+  <data name="Tree_Note_Denied" xml:space="preserve">
+    <value>You don't have permission to read this key.</value>
+    <comment>Why a tree row shows a lock: the user may not read the key.</comment>
+  </data>
+  <data name="Tree_Note_Locked" xml:space="preserve">
+    <value>HiveMind never reads the SAM and SECURITY hives, which hold password hashes and other secrets.</value>
+    <comment>Why a tree row shows a lock on HKLM\SAM or HKLM\SECURITY.</comment>
+  </data>
+  <data name="Tree_ExpandAll_Title" xml:space="preserve">
+    <value>Expanding keys</value>
+    <comment>The name of the expand-all-below operation, as the operations list shows it.</comment>
+  </data>
+  <data name="Tree_ExpandAll_Detail" xml:space="preserve">
+    <value>Keys expanded: {0:N0}. Current key: {1}</value>
+    <comment>Expand-all-below progress. {0} is how many keys are expanded so far, {1} the path of the key being expanded.</comment>
+  </data>
+  <!-- Values -->
+  <data name="Values_DefaultName" xml:space="preserve">
+    <value>(Default)</value>
+    <comment>The Name cell of a key's default value, whose stored name is empty. Keep the parentheses, as regedit shows it.</comment>
+  </data>
+  <data name="Values_ValueNotSet" xml:space="preserve">
+    <value>(value not set)</value>
+    <comment>The Data cell of the default-value row when the key has no default value.</comment>
+  </data>
+  <data name="Values_NoValues" xml:space="preserve">
+    <value>This key has no values. Its {0:N0} subkeys are in the tree.</value>
+    <comment>The value list's empty state for a key with no values and two or more subkeys. {0} is how many subkeys it has.</comment>
+  </data>
+  <data name="Values_NoValuesOneSubkey" xml:space="preserve">
+    <value>This key has no values. Its one subkey is in the tree.</value>
+    <comment>The value list's empty state for a key with no values and exactly one subkey.</comment>
+  </data>
+  <data name="Values_NoValuesOnly" xml:space="preserve">
+    <value>This key has no values.</value>
+    <comment>The value list's empty state for a key with no values and no subkeys, or whose subkeys couldn't be counted.</comment>
+  </data>
+  <data name="Values_NoMatches" xml:space="preserve">
+    <value>No values match "{0}". Clear the filter to see all {1:N0}.</value>
+    <comment>The value list's empty state when the filter hides every value. {0} is the filter text, {1} how many values the key has (two or more).</comment>
+  </data>
+  <data name="Values_NoMatchesOne" xml:space="preserve">
+    <value>No values match "{0}". Clear the filter to see its one value.</value>
+    <comment>The value list's empty state when the filter hides the key's only value. {0} is the filter text.</comment>
+  </data>
+  <data name="Values_Note_Malformed" xml:space="preserve">
+    <value>Malformed: {0} with {1:N0} bytes</value>
+    <comment>The Data cell's note when a value's data can't be what its type says, so it is shown as hex. {0} is the type, such as REG_DWORD; {1} is the data's size in bytes (not one).</comment>
+  </data>
+  <data name="Values_Note_MalformedOneByte" xml:space="preserve">
+    <value>Malformed: {0} with 1 byte</value>
+    <comment>The Data cell's note when a value's data is a single byte its type can't hold, so it is shown as hex. {0} is the type, such as REG_DWORD.</comment>
+  </data>
+  <data name="Values_Note_Truncated" xml:space="preserve">
+    <value>Showing the first {0:N0} of {1:N0} bytes</value>
+    <comment>The Data cell's note when a value is larger than the list reads. {0} is how many bytes are shown, {1} the value's full size in bytes.</comment>
+  </data>
+  <data name="Values_Note_NotResolved" xml:space="preserve">
+    <value>Not resolved</value>
+    <comment>The Data cell's note when an indirect string (one starting with @) couldn't be looked up, so its raw text is shown.</comment>
+  </data>
+  <data name="Values_Note_NotNulTerminated" xml:space="preserve">
+    <value>Not NUL-terminated</value>
+    <comment>The Data cell's note when a string value's data lacks the NUL character that should end it. NUL is the name of the character; keep it.</comment>
+  </data>
+  <data name="Values_Note_MissingFinalEmptyString" xml:space="preserve">
+    <value>Missing the final empty string</value>
+    <comment>The Data cell's note when a REG_MULTI_SZ value lacks the empty string that should end its list.</comment>
+  </data>
+  <data name="Values_MultiStringSummary" xml:space="preserve">
+    <value>{0:N0} items: {1}</value>
+    <comment>The Decoded cell of a REG_MULTI_SZ value with two or more strings. {0} is how many, {1} the strings separated by " | ".</comment>
+  </data>
+  <data name="Values_MultiStringSummaryOne" xml:space="preserve">
+    <value>1 item: {0}</value>
+    <comment>The Decoded cell of a REG_MULTI_SZ value with one string. {0} is the string.</comment>
+  </data>
+  <data name="Values_MultiStringSummaryNone" xml:space="preserve">
+    <value>No items</value>
+    <comment>The Decoded cell of a REG_MULTI_SZ value that holds no strings.</comment>
+  </data>
+  <data name="Values_Row_Join" xml:space="preserve">
+    <value>{0}, {1}</value>
+    <comment>Joins the parts of a value row's screen-reader name: name, type, data and any note. {0} is the parts so far, {1} the next part.</comment>
+  </data>
+  <data name="Values_Shortened" xml:space="preserve">
+    <value>{0}...</value>
+    <comment>A Data or Decoded cell whose text is longer than 1,024 characters. {0} is the text's first 1,024 characters; the rest is left out of the cell and of the row's screen-reader name.</comment>
+  </data>
+  <data name="Values_Column_LastWrite_Tooltip" xml:space="preserve">
+    <value>The time the key was last written. Windows keeps no time for each value, so every row shows the key's time.</value>
+    <comment>The tooltip of the value list's Last write column header.</comment>
+  </data>
+  <data name="Values_Denied_Title" xml:space="preserve">
+    <value>Can't read this key's values</value>
+    <comment>The title of the value list's notice when the user may not read the key's values.</comment>
+  </data>
+  <data name="Values_Denied_Message" xml:space="preserve">
+    <value>You don't have permission to read this key's values. Some keys can be read only by an administrator, or only by Windows itself.</value>
+    <comment>The message of the value list's notice when the user may not read the key's values.</comment>
+  </data>
+  <data name="Values_NotFound_Title" xml:space="preserve">
+    <value>This key no longer exists</value>
+    <comment>The title of the value list's notice when the selected key was deleted before its values were read.</comment>
+  </data>
+  <data name="Values_NotFound_Message" xml:space="preserve">
+    <value>Another program may have deleted or renamed it. Refresh to see the keys that exist now.</value>
+    <comment>The message of the value list's notice when the selected key was deleted before its values were read.</comment>
+  </data>
+  <data name="Values_Unavailable_Title" xml:space="preserve">
+    <value>Can't show this key's values</value>
+    <comment>The title of the value list's notice when Windows reported an error, other than a missing key or a denied read, while the values were read.</comment>
+  </data>
+  <data name="Values_Unavailable_Message" xml:space="preserve">
+    <value>Windows reported an error while reading them. Refresh to try again.</value>
+    <comment>The message of the value list's notice when Windows reported an error while the values were read.</comment>
+  </data>
+  <data name="Values_Locked_Title" xml:space="preserve">
+    <value>This key is locked</value>
+    <comment>The title of the value list's notice for a key in HKLM\SAM or HKLM\SECURITY, which HiveMind never reads.</comment>
+  </data>
+  <data name="Values_Locked_Message" xml:space="preserve">
+    <value>HiveMind never reads the SAM and SECURITY hives, which hold password hashes and other secrets.</value>
+    <comment>The message of the value list's notice for a key in HKLM\SAM or HKLM\SECURITY.</comment>
+  </data>
+  <data name="Navigate_KeyMissingTitle" xml:space="preserve">
+    <value>Key not found</value>
+    <comment>The title of the notice shown when the key the user went to is missing or can't be opened.</comment>
+  </data>
+  <data name="Navigate_KeyMissing" xml:space="preserve">
+    <value>{0} doesn't exist, or HiveMind can't open it. The tab shows the nearest key above it.</value>
+    <comment>The message of the key-not-found notice. {0} is the path the user asked for, as the address bar shows it. A key the user can't read stops the search too, so the text says either may be the cause.</comment>
+  </data>
+  <data name="Navigate_GoToParent" xml:space="preserve">
+    <value>Go to {0}</value>
+    <comment>The button on the key-not-found notice. {0} is the nearest key that could be opened, as the address bar shows it.</comment>
+  </data>
+  <data name="Navigate_NotAPathTitle" xml:space="preserve">
+    <value>Not a registry path</value>
+    <comment>The title of the notice shown when the text typed or pasted into the address bar is not a registry path.</comment>
+  </data>
+  <data name="Navigate_NotAPath" xml:space="preserve">
+    <value>Type a key's path, such as HKLM\SOFTWARE or HKEY_LOCAL_MACHINE\SOFTWARE. HiveMind also reads regedit's Computer\ paths, PowerShell's HKLM:\ paths, native \REGISTRY\ paths, .reg file headers and reg query lines.</value>
+    <comment>The message of the not-a-path notice: the path forms the address bar accepts. Keep the paths as they are.</comment>
+  </data>
+  <data name="Tab_ThisPC" xml:space="preserve">
+    <value>This PC</value>
+    <comment>The title of a tab that shows no key yet, only the registry's root keys.</comment>
+  </data>
+  <data name="Details_Flag_Volatile" xml:space="preserve">
+    <value>Volatile: gone at restart</value>
+    <comment>A line in the key details pane for a volatile key, which Windows keeps in memory only and drops when the computer restarts.</comment>
+  </data>
+  <data name="Details_Flag_SymbolicLink" xml:space="preserve">
+    <value>Link to {0}</value>
+    <comment>A line in the key details pane for a symbolic link key. {0} is the native path of the key it links to, such as \REGISTRY\MACHINE\SYSTEM\ControlSet001.</comment>
+  </data>
+  <data name="Details_Flag_SymbolicLinkUnnamed" xml:space="preserve">
+    <value>Symbolic link</value>
+    <comment>A line in the key details pane for a symbolic link key whose target can't be read.</comment>
+  </data>
+  <data name="Details_Flag_HiveRoot" xml:space="preserve">
+    <value>Hive root: the top of a hive file</value>
+    <comment>A line in the key details pane for a key that is the top key of a loaded hive file.</comment>
+  </data>
+  <data name="Details_Flag_VirtualizationOn" xml:space="preserve">
+    <value>Virtualization: on</value>
+    <comment>A line in the key details pane: registry virtualization is turned on for this key, so writes by old programs without rights go to the virtual store.</comment>
+  </data>
+  <data name="Details_Flag_VirtualizationOff" xml:space="preserve">
+    <value>Virtualization: off</value>
+    <comment>A line in the key details pane: the key could be virtualized, but registry virtualization is turned off for it.</comment>
+  </data>
+  <data name="Details_Flag_VirtualTarget" xml:space="preserve">
+    <value>Virtual key: stands in for a virtualized key</value>
+    <comment>A line in the key details pane for a key in the virtual store that stands in for a key a program could not write.</comment>
+  </data>
+  <data name="Details_Flag_VirtualStore" xml:space="preserve">
+    <value>In the virtual store, where virtualized writes land</value>
+    <comment>A line in the key details pane for a key in the virtual store, the place registry virtualization sends writes from old programs.</comment>
+  </data>
+  <data name="Details_Flag_VirtualSource" xml:space="preserve">
+    <value>Virtualized at least once</value>
+    <comment>A line in the key details pane for a key that registry virtualization has redirected at least once.</comment>
+  </data>
+  <data name="Details_Wow64_Redirected64" xml:space="preserve">
+    <value>Redirected: 32-bit programs see a different key here</value>
+    <comment>A line in the key details pane, in a tab showing the 64-bit view, for a key that WOW64 redirects: 32-bit programs see a different key at this path.</comment>
+  </data>
+  <data name="Details_Wow64_Redirected32" xml:space="preserve">
+    <value>Redirected: 64-bit programs see a different key here</value>
+    <comment>A line in the key details pane, in a tab showing the 32-bit view, for a key that WOW64 redirects: 64-bit programs see a different key at this path.</comment>
+  </data>
+  <data name="Details_Wow64_Shared" xml:space="preserve">
+    <value>Shared: 32-bit and 64-bit programs see the same key</value>
+    <comment>A line in the key details pane for a key that WOW64 shares between 32-bit and 64-bit programs.</comment>
+  </data>
+  <data name="Details_Wow64_Node" xml:space="preserve">
+    <value>WOW6432Node: holds the keys 32-bit programs see</value>
+    <comment>A line in the key details pane for a WOW6432Node key or a key below one. Do not translate WOW6432Node: it is a key name.</comment>
+  </data>
+  <data name="Details_Owner" xml:space="preserve">
+    <value>Owner: {0}</value>
+    <comment>The key details pane's owner line. {0} is the owner's account name, such as BUILTIN\Administrators, or its security identifier when the name is unknown.</comment>
+  </data>
+  <data name="Details_Access_ReadWrite" xml:space="preserve">
+    <value>You can read and change this key</value>
+    <comment>The key details pane's access line when the current user can read and write the key.</comment>
+  </data>
+  <data name="Details_Access_ReadOnly" xml:space="preserve">
+    <value>You can read this key but not change it</value>
+    <comment>The key details pane's access line when the current user can read the key but not write it.</comment>
+  </data>
+  <data name="Details_Access_Denied" xml:space="preserve">
+    <value>You can't read this key</value>
+    <comment>The key details pane's access line when the current user has no read access to the key.</comment>
+  </data>
+  <data name="Details_Access_Unknown" xml:space="preserve">
+    <value>HiveMind can't tell what you can do with this key</value>
+    <comment>The key details pane's access line when the key's permissions were read but the current user's access could not be worked out.</comment>
+  </data>
+  <data name="Details_Access_Unreadable" xml:space="preserve">
+    <value>HiveMind can't read this key's permissions</value>
+    <comment>The key details pane's access line when reading the key's security descriptor failed.</comment>
+  </data>
+  <data name="Details_Access_Locked" xml:space="preserve">
+    <value>Locked: SAM and SECURITY hold account secrets, so HiveMind never reads them</value>
+    <comment>The key details pane's access line for a key in HKLM\SAM or HKLM\SECURITY, which HiveMind never reads. Do not translate SAM or SECURITY: they are key names.</comment>
+  </data>
+  <data name="Details_Inheritance_Protected" xml:space="preserve">
+    <value>Permissions: set here only, not inherited from the parent key</value>
+    <comment>The key details pane's permissions line when the key does not inherit permissions from its parent key.</comment>
+  </data>
+  <data name="Details_Inheritance_Mixed" xml:space="preserve">
+    <value>Permissions: inherited from the parent key, plus some set here</value>
+    <comment>The key details pane's permissions line when the key inherits permissions from its parent key and also has some of its own.</comment>
+  </data>
+  <data name="Details_Inheritance_Inherited" xml:space="preserve">
+    <value>Permissions: all inherited from the parent key</value>
+    <comment>The key details pane's permissions line when every permission on the key comes from its parent key.</comment>
+  </data>
+  <data name="Favorites_NoticeTitle" xml:space="preserve">
+    <value>Favorites</value>
+    <comment>The title of every notice about favorites: adding, saving, importing and exporting them.</comment>
+  </data>
+  <data name="Favorites_FileType" xml:space="preserve">
+    <value>Favorites file</value>
+    <comment>The file type label in the save and open dialogs when exporting or importing favorites as a .json file.</comment>
+  </data>
+  <data name="Favorites_SaveFailed" xml:space="preserve">
+    <value>Your favorites couldn't be saved.</value>
+    <comment>Error notice when HiveMind could not write its favorites file; the change was not made. The notice's details hold the system's reason.</comment>
+  </data>
+  <data name="Favorites_RegeditReadFailed" xml:space="preserve">
+    <value>Regedit's favorites couldn't be read.</value>
+    <comment>Error notice when importing favorites from regedit (the Windows Registry Editor) failed because its favorites key could not be read. Do not translate regedit.</comment>
+  </data>
+  <data name="Favorites_RegeditNone" xml:space="preserve">
+    <value>Regedit has no favorites to import.</value>
+    <comment>Notice after importing favorites from regedit when regedit has none. Do not translate regedit.</comment>
+  </data>
+  <data name="Favorites_RegeditAlreadyHere" xml:space="preserve">
+    <value>Every favorite in regedit is already in your favorites.</value>
+    <comment>Notice after importing favorites from regedit when every one of them was already a HiveMind favorite. Do not translate regedit.</comment>
+  </data>
+  <data name="Favorites_RegeditNothingImported" xml:space="preserve">
+    <value>No favorites were imported: regedit's entries are already here or aren't registry paths.</value>
+    <comment>Notice after importing favorites from regedit when none was added: each was already a HiveMind favorite or did not hold a registry path. Do not translate regedit.</comment>
+  </data>
+  <data name="Favorites_RegeditImportedOne" xml:space="preserve">
+    <value>Imported 1 favorite from regedit.</value>
+    <comment>Notice after importing exactly one favorite from regedit, with none skipped. Do not translate regedit.</comment>
+  </data>
+  <data name="Favorites_RegeditImported" xml:space="preserve">
+    <value>Imported {0} favorites from regedit.</value>
+    <comment>Notice after importing favorites from regedit, with none skipped. {0} is the number imported, 2 or more. Do not translate regedit.</comment>
+  </data>
+  <data name="Favorites_RegeditImportedOneSkippedOne" xml:space="preserve">
+    <value>Imported 1 favorite from regedit. 1 entry wasn't a registry path.</value>
+    <comment>Notice after importing one favorite from regedit when one other entry was skipped because it did not hold a registry path. Do not translate regedit.</comment>
+  </data>
+  <data name="Favorites_RegeditImportedOneSkipped" xml:space="preserve">
+    <value>Imported 1 favorite from regedit. {0} entries weren't registry paths.</value>
+    <comment>Notice after importing one favorite from regedit when other entries were skipped because they did not hold registry paths. {0} is the number skipped, 2 or more. Do not translate regedit.</comment>
+  </data>
+  <data name="Favorites_RegeditImportedSkippedOne" xml:space="preserve">
+    <value>Imported {0} favorites from regedit. 1 entry wasn't a registry path.</value>
+    <comment>Notice after importing favorites from regedit when one entry was skipped because it did not hold a registry path. {0} is the number imported, 2 or more. Do not translate regedit.</comment>
+  </data>
+  <data name="Favorites_RegeditImportedSkipped" xml:space="preserve">
+    <value>Imported {0} favorites from regedit. {1} entries weren't registry paths.</value>
+    <comment>Notice after importing favorites from regedit when some entries were skipped because they did not hold registry paths. {0} is the number imported and {1} the number skipped, each 2 or more. Do not translate regedit.</comment>
+  </data>
+  <data name="Favorites_ExportFailed" xml:space="preserve">
+    <value>Your favorites couldn't be exported.</value>
+    <comment>Error notice when the favorites file chosen in the save dialog could not be written. The notice's details hold the system's reason.</comment>
+  </data>
+  <data name="Favorites_ExportedOne" xml:space="preserve">
+    <value>Exported 1 favorite.</value>
+    <comment>Notice after exporting exactly one favorite to a file.</comment>
+  </data>
+  <data name="Favorites_Exported" xml:space="preserve">
+    <value>Exported {0} favorites.</value>
+    <comment>Notice after exporting favorites to a file. {0} is the number exported, 0 or 2 or more.</comment>
+  </data>
+  <data name="Favorites_ImportTooBig" xml:space="preserve">
+    <value>That file is too big to be a favorites file.</value>
+    <comment>Warning notice when the file chosen for a favorites import is larger than any favorites file could be, so HiveMind did not read it.</comment>
+  </data>
+  <data name="Favorites_ImportReadFailed" xml:space="preserve">
+    <value>That file couldn't be read.</value>
+    <comment>Error notice when the file chosen for a favorites import could not be opened or read. The notice's details hold the system's reason.</comment>
+  </data>
+  <data name="Favorites_ImportNotFavorites" xml:space="preserve">
+    <value>That file isn't a favorites file HiveMind can read.</value>
+    <comment>Warning notice when the file chosen for a favorites import is not a HiveMind favorites file, or holds something HiveMind does not accept.</comment>
+  </data>
+  <data name="Favorites_ImportedOne" xml:space="preserve">
+    <value>Imported 1 favorite.</value>
+    <comment>Notice after importing exactly one new favorite from a favorites file.</comment>
+  </data>
+  <data name="Favorites_Imported" xml:space="preserve">
+    <value>Imported {0} favorites.</value>
+    <comment>Notice after importing new favorites from a favorites file. {0} is the number imported, 2 or more.</comment>
+  </data>
+  <data name="Favorites_ImportedNone" xml:space="preserve">
+    <value>Every favorite in that file is already in your favorites.</value>
+    <comment>Notice after importing a favorites file when every favorite in it was already a HiveMind favorite.</comment>
+  </data>
+  <data name="Status_StandardUser" xml:space="preserve">
+    <value>Standard user</value>
+    <comment>Status bar text when HiveMind runs without admin rights.</comment>
+  </data>
+  <data name="Status_StandardUser_Tooltip" xml:space="preserve">
+    <value>HiveMind runs without admin rights.</value>
+    <comment>Tooltip of the status bar text 'Standard user'.</comment>
+  </data>
+  <data name="Status_Elevated" xml:space="preserve">
+    <value>Elevated session</value>
+    <comment>Status bar text when HiveMind runs as administrator.</comment>
+  </data>
+  <data name="Status_Elevated_Tooltip" xml:space="preserve">
+    <value>HiveMind runs as administrator. Everything it does is still journaled.</value>
+    <comment>Tooltip of the status bar text 'Elevated session'. Journaled means recorded in HiveMind's own journal.</comment>
+  </data>
+  <data name="Banner_Elevated_Title" xml:space="preserve">
+    <value>Running as administrator</value>
+    <comment>Title of the warning banner shown when HiveMind was started as administrator.</comment>
+  </data>
+  <data name="Banner_Elevated_Message" xml:space="preserve">
+    <value>Everything still works and is still journaled. For everyday browsing, start HiveMind normally.</value>
+    <comment>Text of the banner 'Running as administrator'. Normally means without admin rights.</comment>
+  </data>
+  <data name="Banner_Folder_Title" xml:space="preserve">
+    <value>HiveMind's folder isn't protected</value>
+    <comment>Title of the warning banner shown when HiveMind runs as administrator from a folder that people who aren't administrators can change, or that it couldn't check.</comment>
+  </data>
+  <data name="Banner_Folder_Message" xml:space="preserve">
+    <value>{0} Run HiveMind as administrator only from a folder that only administrators can change, such as Program Files.</value>
+    <comment>Text of the banner 'HiveMind's folder isn't protected'. {0} is one or more full sentences that say what is wrong: one of the InstallFolder_ strings, already filled in.</comment>
+  </data>
+  <data name="InstallFolder_OthersCanChange" xml:space="preserve">
+    <value>Users who aren't administrators can change {0}: {1} can write to it.</value>
+    <comment>What is wrong with HiveMind's program folder. {0} is the path of a folder or file; {1} is an account name such as BUILTIN\Users.</comment>
+  </data>
+  <data name="InstallFolder_ReparsePoint" xml:space="preserve">
+    <value>{0} is a reparse point, such as a junction or a symbolic link, so it could lead somewhere else.</value>
+    <comment>What is wrong with HiveMind's program folder. {0} is the path of the link.</comment>
+  </data>
+  <data name="InstallFolder_NotLocal" xml:space="preserve">
+    <value>{0} is on a network share or a device path, which HiveMind can't check.</value>
+    <comment>What is wrong with HiveMind's program folder. {0} is a folder path.</comment>
+  </data>
+  <data name="InstallFolder_Owner" xml:space="preserve">
+    <value>{0} is owned by {1}, which isn't an administrator.</value>
+    <comment>What is wrong with HiveMind's program folder. {0} is the path of a folder or file; {1} is the account name of its owner.</comment>
+  </data>
+  <data name="InstallFolder_CantCheck" xml:space="preserve">
+    <value>HiveMind couldn't check {0}: {1}</value>
+    <comment>What is wrong with HiveMind's program folder. {0} is the path being checked; {1} is the error message from Windows, a sentence in the language of Windows.</comment>
+  </data>
+  <data name="InstallFolder_Unknown" xml:space="preserve">
+    <value>HiveMind couldn't confirm that only administrators can change its folder.</value>
+    <comment>What is wrong with HiveMind's program folder when the check gave no reason.</comment>
+  </data>
+  <data name="FileSystem_NoPermissions" xml:space="preserve">
+    <value>This drive uses FAT or exFAT, which can't limit who reads or changes the files on it.</value>
+    <comment>What is wrong with a drive that holds HiveMind's program folder or its files. FAT and exFAT are names of file systems and stay as they are.</comment>
+  </data>
+  <data name="Banner_PortableUnprotected_Title" xml:space="preserve">
+    <value>Your HiveMind files aren't protected</value>
+    <comment>Title of the warning banner shown when portable HiveMind keeps its files on a FAT or exFAT drive. The text below it is FileSystem_NoPermissions.</comment>
+  </data>
+  <data name="Banner_PortableFallback_Title" xml:space="preserve">
+    <value>HiveMind keeps its files in your profile</value>
+    <comment>Title of the information banner shown when portable HiveMind can't write next to its program. The profile is the user's Windows profile folder.</comment>
+  </data>
+  <data name="Banner_PortableFallback_Message" xml:space="preserve">
+    <value>HiveMind can't write to the folder next to its program, so it keeps your settings and journal in {0}.</value>
+    <comment>Text of the banner 'HiveMind keeps its files in your profile'. {0} is a folder path.</comment>
+  </data>
+  <data name="Banner_PortableNotProtected_Message" xml:space="preserve">
+    <value>Other accounts on this PC could change HiveMind's folder next to its program, so HiveMind keeps your settings and journal in {0}.</value>
+    <comment>Text of the banner 'HiveMind keeps its files in your profile', when the folder next to the program can't be protected. {0} is a folder path.</comment>
+  </data>
+  <data name="Export_FileType_RegFile5" xml:space="preserve">
+    <value>Registry file (REGEDIT5)</value>
+    <comment>A file type in the save dialog of an export. REGEDIT5 is the name of the current .reg format and stays as it is.</comment>
+  </data>
+  <data name="Export_FileType_RegFile4" xml:space="preserve">
+    <value>Registry file (REGEDIT4)</value>
+    <comment>A file type in the save dialog of an export. REGEDIT4 is the name of the older .reg format and stays as it is.</comment>
+  </data>
+  <data name="Export_FileType_Csv" xml:space="preserve">
+    <value>CSV file</value>
+    <comment>A file type in the save dialog of an export. CSV is the name of a file format and stays as it is.</comment>
+  </data>
+  <data name="Export_FileType_Json" xml:space="preserve">
+    <value>JSON file</value>
+    <comment>A file type in the save dialog of an export. JSON is the name of a file format and stays as it is.</comment>
+  </data>
+  <data name="Export_Running_Title" xml:space="preserve">
+    <value>Exporting {0}</value>
+    <comment>Title of an export while it runs. {0} is the full path of the registry key being exported.</comment>
+  </data>
+  <data name="Export_Progress_Detail" xml:space="preserve">
+    <value>Keys read: {0:N0}. Now at {1}</value>
+    <comment>Shown below the title while an export runs. {0:N0} is how many keys were read so far, with digit grouping; {1} is the full path of the key being read.</comment>
+  </data>
+  <data name="Export_Done_Title" xml:space="preserve">
+    <value>Export finished</value>
+    <comment>Title of the message shown when an export has finished, also when some keys or values were left out.</comment>
+  </data>
+  <data name="Export_Done_Message" xml:space="preserve">
+    <value>Keys: {0:N0}. Values: {1:N0}. Saved to {2}</value>
+    <comment>Text of the message 'Export finished' when nothing was left out. {0:N0} and {1:N0} are how many keys and values were written, with digit grouping; {2} is the path of the saved file.</comment>
+  </data>
+  <data name="Export_DoneSkipped_Message" xml:space="preserve">
+    <value>Keys: {0:N0}. Values: {1:N0}. Left out: {2:N0}. Saved to {3}</value>
+    <comment>Text of the message 'Export finished' when something was left out. {0:N0} and {1:N0} are how many keys and values were written, and {2:N0} how many keys and values were left out, with digit grouping; {3} is the path of the saved file.</comment>
+  </data>
+  <data name="Export_ShowSkipped_Label" xml:space="preserve">
+    <value>Show what was left out</value>
+    <comment>Button on the message 'Export finished' that shows the list of keys and values left out of the export.</comment>
+  </data>
+  <data name="Export_Skipped_Title" xml:space="preserve">
+    <value>Left out of the export</value>
+    <comment>Title of the message that lists the keys and values left out of an export.</comment>
+  </data>
+  <data name="Export_Skipped_Message" xml:space="preserve">
+    <value>Left out of the export of {0}: {1:N0}. Copy details lists each one with the reason.</value>
+    <comment>Text of the message 'Left out of the export'. {0} is the full path of the exported key; {1:N0} is how many keys and values were left out, with digit grouping. 'Copy details' is the button on the message that copies the list.</comment>
+  </data>
+  <data name="Export_SkippedKey_Line" xml:space="preserve">
+    <value>{0}: {1}</value>
+    <comment>One line of the list of what an export left out, for a key. {0} is the key's full path; {1} is the reason, a sentence in English.</comment>
+  </data>
+  <data name="Export_SkippedValue_Line" xml:space="preserve">
+    <value>{0}, value {1}: {2}</value>
+    <comment>One line of the list of what an export left out, for a value. {0} is the full path of the value's key; {1} is the value's name; {2} is the reason, a sentence in English.</comment>
+  </data>
+  <data name="Export_SkippedMore_Line" xml:space="preserve">
+    <value>Not listed here: {0:N0}</value>
+    <comment>Last line of the list of what an export left out, when the list is too long to show whole. {0:N0} is how many more keys and values were left out, with digit grouping.</comment>
+  </data>
+  <data name="Export_Failed_Title" xml:space="preserve">
+    <value>Export failed</value>
+    <comment>Title of the error shown when an export couldn't be finished.</comment>
+  </data>
+  <data name="Export_Failed_Message" xml:space="preserve">
+    <value>HiveMind couldn't export {0}.</value>
+    <comment>Text of the error 'Export failed'. {0} is the full path of the registry key.</comment>
+  </data>
+  <data name="Settings_SaveFailed_Title" xml:space="preserve">
+    <value>Settings not saved</value>
+    <comment>Title of the error shown when a changed setting couldn't be saved.</comment>
+  </data>
+  <data name="Settings_SaveFailed_Message" xml:space="preserve">
+    <value>HiveMind couldn't save this change to your settings, or couldn't record it in its journal.</value>
+    <comment>Text of the error 'Settings not saved'. The journal is HiveMind's own record of what it did.</comment>
+  </data>
+  <data name="Onboarding_Backup_Title" xml:space="preserve">
+    <value>Recovery key backup</value>
+    <comment>Title of every message about the recovery key backup, where the user saves the key to HiveMind's own data in a file protected by a passphrase.</comment>
+  </data>
+  <data name="Onboarding_Backup_FileName" xml:space="preserve">
+    <value>HiveMind recovery key</value>
+    <comment>File name the save dialog suggests for the recovery key backup, without its extension. Use only characters Windows allows in file names.</comment>
+  </data>
+  <data name="Onboarding_Backup_FileType" xml:space="preserve">
+    <value>HiveMind recovery key</value>
+    <comment>File type shown in the save dialog for the recovery key backup (.hmkey).</comment>
+  </data>
+  <data name="Onboarding_Backup_TooShort" xml:space="preserve">
+    <value>Use a passphrase of at least {0} characters. Several unrelated words work well.</value>
+    <comment>Shown when the passphrase for the recovery key backup is empty or too short. {0} is the smallest number of characters.</comment>
+  </data>
+  <data name="Onboarding_Backup_Mismatch" xml:space="preserve">
+    <value>The two passphrases are different. Type them again.</value>
+    <comment>Shown when the passphrase for the recovery key backup and its confirmation are not the same.</comment>
+  </data>
+  <data name="Onboarding_Backup_Failed" xml:space="preserve">
+    <value>HiveMind couldn't write the backup.</value>
+    <comment>Error shown when the recovery key backup couldn't be saved to the file the user picked.</comment>
+  </data>
+  <data name="Onboarding_Backup_Done" xml:space="preserve">
+    <value>Saved to {0}. Keep the file and the passphrase apart. HiveMind can't recover a forgotten passphrase.</value>
+    <comment>Shown when the recovery key backup was saved. {0} is the path of the file.</comment>
+  </data>
+  <data name="Tip_Inspector_Title" xml:space="preserve">
+    <value>The Inspector</value>
+    <comment>Title of the teaching tip that points at the button showing or hiding the Inspector, the pane with the selected key's details.</comment>
+  </data>
+  <data name="Tip_Inspector_Body" xml:space="preserve">
+    <value>Shows the selected key's details: when it last changed, its owner, its permissions and more. Press Ctrl+I to show or hide it.</value>
+    <comment>Text of the teaching tip 'The Inspector'. A key is a registry key. Ctrl+I is a keyboard shortcut; keep it as it is.</comment>
+  </data>
+  <data name="Shell_FileProblem_Title" xml:space="preserve">
+    <value>HiveMind couldn't use a saved file</value>
+    <comment>Title of the warning at startup when the settings, favorites or session file couldn't be read.</comment>
+  </data>
+  <data name="Shell_SettingsProblem_Message" xml:space="preserve">
+    <value>Your settings couldn't be read, so HiveMind started with the default settings.</value>
+    <comment>Text of the warning 'HiveMind couldn't use a saved file' for the settings file.</comment>
+  </data>
+  <data name="Shell_FavoritesProblem_Message" xml:space="preserve">
+    <value>Your favorites couldn't be read, so the list starts empty.</value>
+    <comment>Text of the warning 'HiveMind couldn't use a saved file' for the favorites file. The list is the list of favorite registry keys.</comment>
+  </data>
+  <data name="Shell_SessionProblem_Message" xml:space="preserve">
+    <value>Your last session couldn't be read, so HiveMind started with a new tab.</value>
+    <comment>Text of the warning 'HiveMind couldn't use a saved file' for the session file, which keeps the tabs that were open.</comment>
+  </data>
+  <data name="Shell_JournalRecovered_Title" xml:space="preserve">
+    <value>HiveMind's history was damaged</value>
+    <comment>Title of the warning at startup when HiveMind's own record of what was done with it was damaged.</comment>
+  </data>
+  <data name="Shell_JournalRecovered_Message" xml:space="preserve">
+    <value>HiveMind kept the damaged file and started a new one. New actions are recorded as usual.</value>
+    <comment>Text of the warning 'HiveMind's history was damaged'.</comment>
+  </data>
+  <data name="Journal_WriteFailed_Title" xml:space="preserve">
+    <value>HiveMind couldn't write to its history</value>
+    <comment>Title of the error shown when HiveMind couldn't record an action in its own history file.</comment>
+  </data>
+  <data name="Journal_WriteFailed_Message" xml:space="preserve">
+    <value>The action may not be complete, because HiveMind records what it does. Check that the disk isn't full, then try again.</value>
+    <comment>Text of the error 'HiveMind couldn't write to its history'.</comment>
+  </data>
+  <data name="Session_KeysGone_Title" xml:space="preserve">
+    <value>Some tabs couldn't be restored</value>
+    <comment>Title of the warning at startup when tabs from the last session couldn't show their registry keys.</comment>
+  </data>
+  <data name="Session_KeysGone_Message" xml:space="preserve">
+    <value>Keys from your last session are missing or can't be opened. Their tabs show the nearest key that can.</value>
+    <comment>Text of the warning 'Some tabs couldn't be restored'. A key is a registry key; the nearest key is the closest one above it. The missing keys are listed below the text.</comment>
+  </data>
+  <data name="Session_SaveFailed_Title" xml:space="preserve">
+    <value>HiveMind couldn't save your session</value>
+    <comment>Title of the warning shown when the open tabs couldn't be saved.</comment>
+  </data>
+  <data name="Session_SaveFailed_Message" xml:space="preserve">
+    <value>Your open tabs may not come back the next time you start HiveMind.</value>
+    <comment>Text of the warning 'HiveMind couldn't save your session'.</comment>
+  </data>
+  <data name="Reason_NeedsKey" xml:space="preserve">
+    <value>Open a key first.</value>
+    <comment>The reason a command is turned off, shown in a message and a tooltip. The command works on the registry key the tab shows, and it shows none.</comment>
+  </data>
+  <data name="Reason_NeedsTreeKey" xml:space="preserve">
+    <value>Select a key in the tree first.</value>
+    <comment>The reason a command is turned off, shown in a message and a tooltip. The command works on the registry key selected in the tree.</comment>
+  </data>
+  <data name="Reason_NoEarlierKey" xml:space="preserve">
+    <value>This tab has no earlier key.</value>
+    <comment>The reason a command is turned off, shown in a message and a tooltip. For Back: the tab showed no other registry key before this one.</comment>
+  </data>
+  <data name="Reason_NoLaterKey" xml:space="preserve">
+    <value>This tab has no later key.</value>
+    <comment>The reason a command is turned off, shown in a message and a tooltip. For Forward: the user has not gone back in this tab.</comment>
+  </data>
+  <data name="Reason_NoParent" xml:space="preserve">
+    <value>There is no key above this one.</value>
+    <comment>The reason a command is turned off, shown in a message and a tooltip. For Parent key: the registry key is at the top of the tree.</comment>
+  </data>
+  <data name="Reason_NotAFavorite" xml:space="preserve">
+    <value>This key isn't one of your favorites.</value>
+    <comment>The reason a command is turned off, shown in a message and a tooltip. For Remove from favorites.</comment>
+  </data>
+  <data name="Reason_NoFavorite" xml:space="preserve">
+    <value>No favorite uses Ctrl+{0}. Choose one in Organize favorites.</value>
+    <comment>The reason a command is turned off, shown in a message and a tooltip. {0} is a digit from 1 to 9; Ctrl+{0} is a keyboard shortcut. Organize favorites is the menu command of that name.</comment>
+  </data>
+  <data name="CopyPath_NameHasNul" xml:space="preserve">
+    <value>A key name in this path has a NUL character, and the clipboard can't carry one.</value>
+    <comment>The reason a Copy path command is turned off. NUL is the character with the code 0.</comment>
+  </data>
+  <data name="CopyPath_CantRegExe" xml:space="preserve">
+    <value>A key name in this path has a line break or a double quote, which a reg.exe command can't hold.</value>
+    <comment>The reason a Copy path command is turned off. reg.exe is a Windows program.</comment>
+  </data>
+  <data name="CopyPath_CantRegHeader" xml:space="preserve">
+    <value>A key name in this path has a line break, which a .reg file header can't hold.</value>
+    <comment>The reason a Copy path command is turned off. A .reg file is a registry file; its header is the line that names a key.</comment>
+  </data>
+  <data name="CopyPath_CantNative" xml:space="preserve">
+    <value>HKEY_CLASSES_ROOT merges two keys, so it has no single native path.</value>
+    <comment>The reason a Copy path command is turned off. HKEY_CLASSES_ROOT is a registry root's name; the native path is the Windows kernel's name for a key.</comment>
+  </data>
+  <data name="Tree_ExpandAll_LimitReached" xml:space="preserve">
+    <value>HiveMind stopped after {0:N0} keys. You can raise the limit in Settings.</value>
+    <comment>A message after the command Expand all below stopped at its limit. {0} is how many registry keys were expanded. Settings is the page of that name.</comment>
+  </data>
+</root>

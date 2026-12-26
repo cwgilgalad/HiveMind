@@ -14,8 +14,8 @@ the install-folder audit and elevation status. A new `HiveMind.ViewModels` proje
 screen's logic and is tested on Linux and Windows against a fake source; `HiveMind.App` only binds
 views to it and supplies platform services.
 
-**Tech Stack:** C# / .NET 10; WinUI 3 (Windows App SDK WinUI 2.7.0, unpackaged, self-contained,
-ReadyToRun); CsWin32 0.3.371; CommunityToolkit.Mvvm; System.Text.Json source generation; xUnit v3;
+**Tech Stack:** C# / .NET 10; WinUI 3 (Windows App SDK WinUI 2.7.2, unpackaged, self-contained,
+ReadyToRun); CsWin32 0.3.374; CommunityToolkit.Mvvm; System.Text.Json source generation; xUnit v3;
 FlaUI.UIA3 5.0.0; Axe.Windows; BenchmarkDotNet 0.15.8.
 
 **Spec:** `docs/superpowers/specs/2026-11-24-hivemind-design.md` (sections 6.1 to 6.11, 7.2, 7.3,
@@ -83,8 +83,8 @@ The overview's Global Constraints apply in full. Restated here, with M1's own li
   and Simple mode by default.
 
 **Releases and public files**
-- Phase 1 doesn't release (R75). The first release ships unsigned (R89), and an unsigned build
-  never elevates.
+- The first release is a pre-release prepared after M1 reaches `main` (R145, amending R75). It
+  ships unsigned (R89), and an unsigned build never elevates.
 - Tests, fixtures, golden files and results carry no personal names, personal paths, machine
   names or email addresses other than `hivemindregedit@protonmail.com`.
 
@@ -1191,10 +1191,13 @@ git commit -m "feat(core): add the data root and the per-user journal with a fau
     IReadOnlyList<string> PathHistory)` and `public sealed class SessionStore` with
     `SessionStore(string dataRoot)`, `SessionState? Load()`, `void Save(SessionState)`,
     `string? LastLoadProblem { get; }`.
+  - `HiveMindSettings.CurrentSchemaVersion` and `SessionState.CurrentSchemaVersion`, both 1, for
+    building a value to save. Each store's `Save` throws `ArgumentException` for a value its
+    `Load` would call damaged (R147).
   - `internal static class AtomicFile { void WriteAllText(string path, string text); }` (write
     `<path>.tmp`, flush to disk, `File.Move(tmp, path, overwrite: true)`).
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```csharp
 [Fact] public void Load_NoFile_ReturnsDefaults()
@@ -1260,12 +1263,12 @@ public void Favorites_HotkeyOutOfRange_Rejected(int hotkey)
 `audit` is a `RecordingAuditSink` (in `tests/HiveMind.Testing`) that keeps `(JournalAction Action,
 JournalBody Body)` pairs in `Records`.
 
-- [ ] **Step 2: Run the tests to verify they fail**
+- [x] **Step 2: Run the tests to verify they fail**
 
 Run: `dotnet test tests/HiveMind.Core.Tests -c Release --filter "FullyQualifiedName~Storage"`
 Expected: build error, `SettingsStore` is not defined.
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 All three stores use `JsonStore<T>`: System.Text.Json with the `StorageJsonContext` source
 generator, enums as strings, unknown properties ignored, an unknown `SchemaVersion` or an invalid
@@ -1275,12 +1278,12 @@ and `LastLoadProblem` says what was wrong, in words a user can act on. Files are
 or corrupt `settings.json` gives the `HiveMindSettings.Default` instance itself, so
 `Load_CorruptFile_KeepsCopyAndReturnsDefaults` holds under record equality.
 
-- [ ] **Step 4: Run the tests to verify they pass**
+- [x] **Step 4: Run the tests to verify they pass**
 
 Run: `dotnet test tests/HiveMind.Core.Tests -c Release --filter "FullyQualifiedName~Storage"`
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/HiveMind.Core/Storage tests/HiveMind.Core.Tests/Storage tests/HiveMind.Testing
@@ -1324,7 +1327,7 @@ git commit -m "feat(core): store settings, favorites and session state as JSON f
     `"The key was deleted during the export"`, `"The name contains a NUL character, which .reg
     files can't carry"`, `"REGEDIT4 can't carry these characters; export as REGEDIT5"`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 The fixture is a `FakeRegistrySource` with `HKLM\SOFTWARE\Contoso` holding: the default value
 `REG_SZ "Default text"`, `Path` `REG_SZ "C:\Program Files\Contoso"`, `Quote` `REG_SZ "say
@@ -1393,12 +1396,12 @@ Golden files are hand-written once from regedit's own export format and then com
 byte; the plan's executor records in the commit message that they were checked against a regedit
 export of the same values on a test machine.
 
-- [ ] **Step 2: Run the tests to verify they fail**
+- [x] **Step 2: Run the tests to verify they fail**
 
 Run: `dotnet test tests/HiveMind.Core.Tests -c Release --filter "FullyQualifiedName~Export"`
 Expected: build error, `RegFileExporter` is not defined.
 
-- [ ] **Step 3: Implement both exporters**
+- [x] **Step 3: Implement both exporters**
 
 - REGEDIT5: UTF-16 LE with BOM, CRLF, one blank line between keys. `REG_SZ` is quoted with `\\`
   and `\"` escapes; `REG_DWORD` is `dword:` with 8 lowercase hex digits; every other type is
@@ -1420,12 +1423,12 @@ Expected: build error, `RegFileExporter` is not defined.
 - Every exporter writes CRLF line ends on any OS (R126): `.reg` as regedit does, CSV per RFC 4180,
   JSON through `NewLine`. Nothing uses `Environment.NewLine`, so the golden tests pass on Linux.
 
-- [ ] **Step 4: Run the tests to verify they pass**
+- [x] **Step 4: Run the tests to verify they pass**
 
 Run: `dotnet test tests/HiveMind.Core.Tests -c Release --filter "FullyQualifiedName~Export"`
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add .gitattributes src/HiveMind.Core/Export tests/HiveMind.Core.Tests/Export
@@ -1499,7 +1502,7 @@ git commit -m "feat(core): export keys as .reg (REGEDIT5 and REGEDIT4), CSV and 
     plus `Alt+D` as the address bar's alternate. `Ctrl+F`, `F3`, `Ctrl+K`, `Ctrl+Z`, `Ctrl+Y`, `F2`,
     `Del`, `Ctrl+C`, `Ctrl+V` and `Ctrl+Shift+Enter` stay unbound until their milestone.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```csharp
 [Fact] public void NoTwoCommandsShareAGesture() =>
@@ -1531,12 +1534,12 @@ public void LaterMilestoneGestures_AreUnbound(string key, KeyModifiers m) =>
 In `M1PolicyTests`: `ViewModels_ReferencesNeitherInteropNorWinUI` (reads the csproj and the
 `project.assets.json`: no `HiveMind.Interop`, `Microsoft.WindowsAppSDK*` or `Microsoft.Windows.SDK.NET`).
 
-- [ ] **Step 2: Run the tests to verify they fail**
+- [x] **Step 2: Run the tests to verify they fail**
 
 Run: `dotnet test tests/HiveMind.ViewModels.Tests -c Release`
 Expected: build error, `CommandTable` is not defined.
 
-- [ ] **Step 3: Create the project and implement**
+- [x] **Step 3: Create the project and implement**
 
 `HiveMind.ViewModels.csproj` targets `net10.0`, references `HiveMind.Core` and
 `CommunityToolkit.Mvvm`, and carries the shared analyzers. `EnUs.Get` in the tests reads the
@@ -1544,13 +1547,13 @@ Expected: build error, `CommandTable` is not defined.
 function and compare shown text with `EnUs.Get(key)`, never an English literal (R122). The runner
 shows progress only after 500 ms, so quick operations don't flash.
 
-- [ ] **Step 4: Run the tests to verify they pass**
+- [x] **Step 4: Run the tests to verify they pass**
 
 Run: `dotnet test tests/HiveMind.ViewModels.Tests -c Release` and
 `dotnet test tests/HiveMind.Policy.Tests -c Release`
 Expected: PASS. Then `pwsh -File eng/Invoke-LicenseGate.ps1` passes with the new package.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/HiveMind.ViewModels src/HiveMind.App/Strings tests/HiveMind.ViewModels.Tests tests/HiveMind.Policy.Tests HiveMind.slnx Directory.Packages.props eng/licenses .github/workflows/ci.yml design/mockups/README.md
@@ -1573,7 +1576,8 @@ carried-in R72 (expanding never blocks the UI).
   `RegistryNames.ForDisplay`, `IUiDispatcher`, `OperationProgress`.
 - Produces:
   - `TreeViewModel(IRegistrySource source, IUiDispatcher dispatcher, RegistryBitness bitness,
-    int expandAllLimit)` with `const int BatchSize = 256`, `ObservableCollection<TreeRowViewModel>
+    int expandAllLimit, Func<string, string> localize)` (R122, R149; a limit below 1 means
+    10,000, R147) with `const int BatchSize = 256`, `ObservableCollection<TreeRowViewModel>
     Rows` (the flattened visible rows, starting with the source's roots), `TreeRowViewModel?
     Selected`, `bool ShowTimestamps`, `Task ExpandAsync(TreeRowViewModel row, CancellationToken
     cancellationToken = default)`, `void Collapse(TreeRowViewModel row)`,
@@ -1586,7 +1590,7 @@ carried-in R72 (expanding never blocks the UI).
     `KeyAttributes Flags`, `Wow64Status Wow64`, `DateTimeOffset? LastWriteTime`, `bool
     ChangedExternally`, `string AutomationName`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```csharp
 [Fact] public async Task Expand_PostsFirstBatchBeforeEnumerationEnds()
@@ -1603,7 +1607,8 @@ carried-in R72 (expanding never blocks the UI).
 [Fact] public async Task RealizeRow_ChildDeletedAfterListing_RowIsRemoved()
 [Fact] public async Task RealizeRow_ChildDeniedAfterListing_RowShowsLock()
 [Fact] public async Task RealizeRow_FlagsBecomeBadges()
-    // Volatile, SymbolicLink and HiveRoot flags; AutomationName == "Run, collapsed, level 4, volatile"
+    // Volatile, SymbolicLink and HiveRoot flags; AutomationName is built from EnUs.Get keys
+    // (R149); en-US "Run, collapsed, level 4, volatile"
 [Fact] public async Task RealizeRow_NulName_DisplaysU2400()
 [Fact] public async Task ShowTimestamps_RowsCarryLastWriteTime()
 [Fact] public async Task Reveal_DeepPath_ExpandsAncestorsAndSelects()
@@ -1618,12 +1623,12 @@ carried-in R72 (expanding never blocks the UI).
 `TestDispatcher` (Task 9) runs posted actions on one dedicated thread and exposes `UiThreadId` and
 `Task DrainAsync()`.
 
-- [ ] **Step 2: Run the tests to verify they fail**
+- [x] **Step 2: Run the tests to verify they fail**
 
 Run: `dotnet test tests/HiveMind.ViewModels.Tests -c Release --filter "FullyQualifiedName~TreeViewModel"`
 Expected: build error, `TreeViewModel` is not defined.
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 Expansion enumerates on the thread pool, sorts each batch into place with
 `StringComparer.OrdinalIgnoreCase`, and posts `BatchSize` rows at a time, so the first rows appear
@@ -1631,12 +1636,12 @@ long before a 10,000-key enumeration ends. `OnRowRealized` queues a background `
 the view actually shows, which fills `HasChildren`, flags and badges; nothing queries rows that
 are never shown. A newer expand or collapse of the same row cancels the older one.
 
-- [ ] **Step 4: Run the tests to verify they pass**
+- [x] **Step 4: Run the tests to verify they pass**
 
 Run: `dotnet test tests/HiveMind.ViewModels.Tests -c Release --filter "FullyQualifiedName~TreeViewModel"`
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/HiveMind.ViewModels/Tree tests/HiveMind.ViewModels.Tests
@@ -1672,7 +1677,7 @@ git commit -m "feat(viewmodels): add the lazy, batched registry tree"
     `string? DataNote` (the decoder's note, worded from `NoteKind`; R128), `bool IsDefault`,
     `bool IsMalformed`, `string AutomationName` (includes `DataNote` when there is one).
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```csharp
 [Fact] public async Task Load_KeyWithoutDefault_AddsDefaultRowValueNotSet()
@@ -1709,12 +1714,12 @@ public async Task Load_DataNote_ComesFromResources(ValueNoteKind kind, string re
     // 2, "a | b c"); en-US "{0} items: {1}"
 ```
 
-- [ ] **Step 2: Run the tests to verify they fail**
+- [x] **Step 2: Run the tests to verify they fail**
 
 Run: `dotnet test tests/HiveMind.ViewModels.Tests -c Release --filter "FullyQualifiedName~ValueListViewModel"`
 Expected: build error, `ValueListViewModel` is not defined.
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 Decoding runs on the thread pool with the values; the list holds previews only. Last write shows
 the containing key's time because the registry keeps no per-value time; the column header's
@@ -1723,13 +1728,15 @@ M3 note). Every shown string comes through `localize`, including the default row
 notes, which are worded from `ValueDecoder`'s `NoteKind`, the `ValueEntry` and the type name; the
 English `DecodedValue.Note` is never shown (R128). Add each new key to the en-US `.resw` with a
 comment.
+R150 settles the rest: the default row stays first under every sort, counts count `Entries`
+only, a count of one has its own empty-state strings, and rows arrive at most 256 at a time.
 
-- [ ] **Step 4: Run the tests to verify they pass**
+- [x] **Step 4: Run the tests to verify they pass**
 
 Run: `dotnet test tests/HiveMind.ViewModels.Tests -c Release --filter "FullyQualifiedName~ValueListViewModel"`
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/HiveMind.ViewModels/Values tests/HiveMind.ViewModels.Tests
@@ -1789,7 +1796,7 @@ clipboard chip), NAV-05 (back, forward, parent, history), NAV-08 (bitness per ta
     `void CopyPath(PathFormat? format = null)` (its body arrives in Task 14). Task 13 adds
     `KeyDetailsViewModel Details`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```csharp
 [Theory]
@@ -1815,23 +1822,23 @@ public async Task NavigateToText_AnySyntax_ReachesTheKey(string text)
 [Fact] public async Task Navigate_NeverCallsTheSourceOnTheUiThread()
 ```
 
-- [ ] **Step 2: Run the tests to verify they fail**
+- [x] **Step 2: Run the tests to verify they fail**
 
 Run: `dotnet test tests/HiveMind.ViewModels.Tests -c Release --filter "FullyQualifiedName~AddressBar|FullyQualifiedName~NavigationHistory|FullyQualifiedName~KeyTab"`
 Expected: build error, `NavigationHistory` is not defined.
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 `NavigateAsync` reveals the key in the tree, loads values and details, pushes history, remembers
 the path, updates `Title` (the leaf name) and records `JournalAction.Navigation` with
 `AuditKinds.Navigate` (the sink drops it unless Verbose audit is on). A missing key reveals the
 nearest existing ancestor and shows the Warning notice.
 
-- [ ] **Step 4: Run the tests to verify they pass**
+- [x] **Step 4: Run the tests to verify they pass**
 
 Run: the Step 2 command. Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/HiveMind.ViewModels/Address src/HiveMind.ViewModels/Shell tests/HiveMind.ViewModels.Tests
@@ -1866,7 +1873,7 @@ git commit -m "feat(viewmodels): add the address bar, navigation history and key
     `const int MaxWatchedKeys = 64`, `void SetVisible(IReadOnlyList<RegistryPath> keys,
     RegistryBitness bitness)`, `event Action<RegistryPath>? KeyChanged`, `int WatchedCount`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```csharp
 [Fact] public async Task Load_ShowsCountsClassLastWriteAndTotalSize()
@@ -1893,23 +1900,23 @@ public async Task Load_AccessText(KeyAccess access, string resourceKey)
 [Fact] public void SetVisible_DisposesWatchesNoLongerVisible()
 ```
 
-- [ ] **Step 2: Run the tests to verify they fail**
+- [x] **Step 2: Run the tests to verify they fail**
 
 Run: `dotnet test tests/HiveMind.ViewModels.Tests -c Release --filter "FullyQualifiedName~KeyDetails|FullyQualifiedName~WatchCoordinator"`
 Expected: build error, `KeyDetailsViewModel` is not defined.
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 The tab tells the coordinator which keys are visible (the current key and the expanded rows on
 screen); the coordinator keeps the 64 most recent and disposes the rest. A change refreshes values
 in place, keeps the selection by name, never moves focus, and sets `ChangedExternally` until F5 or
 until the user selects the key again.
 
-- [ ] **Step 4: Run the tests to verify they pass**
+- [x] **Step 4: Run the tests to verify they pass**
 
 Run: the Step 2 command. Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/HiveMind.ViewModels tests/HiveMind.ViewModels.Tests
@@ -1949,7 +1956,7 @@ path as), NAV-11 (command palette).
     canExecute, FavoritesViewModel favorites, Func<string, string> localize)` with `string Query`,
     `IReadOnlyList<PaletteItem> Results`, `PaletteItem? Selected`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```csharp
 [Fact] public void CopyPath_Default_UsesTheAbbreviationSetting()
@@ -1976,22 +1983,22 @@ path as), NAV-11 (command palette).
 The NUL-name test, `CopyPath_NulName_EveryFormatDisabled_WithReason`, is Task 16's: that task owns
 `CanExecute` and `DisabledReason` (R127).
 
-- [ ] **Step 2: Run the tests to verify they fail**
+- [x] **Step 2: Run the tests to verify they fail**
 
 Run: `dotnet test tests/HiveMind.ViewModels.Tests -c Release --filter "FullyQualifiedName~CopyPath|FullyQualifiedName~Favorites|FullyQualifiedName~CommandPalette"`
 Expected: build error, `FavoritesViewModel` is not defined.
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 The regedit import only reads, through `IRegistrySource`, and never writes regedit's key. The
 palette shows every `InPalette` command and every favorite, ranked by `FuzzyMatcher`, ties broken
 by label.
 
-- [ ] **Step 4: Run the tests to verify they pass**
+- [x] **Step 4: Run the tests to verify they pass**
 
 Run: the Step 2 command. Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/HiveMind.ViewModels tests/HiveMind.ViewModels.Tests
@@ -2038,7 +2045,7 @@ git commit -m "feat(viewmodels): add copy path, favorites and the command palett
     `Notice? FolderWarning`, `Notice? PortableWarning`, plus the current path, value count and
     selection text the shell feeds it.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```csharp
 [Fact] public void Check_DriversEtc_IsAdminOnly()
@@ -2076,7 +2083,7 @@ public void Describe_FatFamily_HasNoPermissions(string fs)
 [Fact] public void Portable_FellBack_SaysWhereDataWent()
 ```
 
-- [ ] **Step 2: Run the tests to verify they fail**
+- [x] **Step 2: Run the tests to verify they fail**
 
 Run:
 `dotnet test tests/HiveMind.Interop.Tests -c Release --filter "FullyQualifiedName~InstallFolder"`,
@@ -2085,7 +2092,7 @@ Run:
 Expected: build errors, `InstallFolderAudit`, `FileSystemProblems` and `StatusBarViewModel` are
 not defined.
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 `Check` opens the folder with `FILE_FLAG_BACKUP_SEMANTICS`, takes its final path, refuses UNC and
 device paths, and walks from the final path up to the volume root (R118, clarifying R84):
@@ -2108,11 +2115,11 @@ the banner suggests running normally (spec 6.6) and never offers elevation (R89)
 `StatusBarViewModel` takes every string through `localize` and reads `DataVolumeFileSystem` only
 through `FileSystemProblems.Describe`.
 
-- [ ] **Step 4: Run the tests to verify they pass**
+- [x] **Step 4: Run the tests to verify they pass**
 
 Run: the Step 2 commands. Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/HiveMind.Interop src/HiveMind.Core/Platform src/HiveMind.ViewModels/Shell
@@ -2158,7 +2165,7 @@ UX-11 (settings UI logic), VIEW-06 (display options).
   - `SettingsViewModel(SettingsStore store, Action<HiveMindSettings> apply)` with one property per
     `HiveMindSettings` field the UI edits, and `void Save()`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```csharp
 [Fact] public async Task Initialize_NoSession_OneTabAtThisPc()
@@ -2195,12 +2202,12 @@ UX-11 (settings UI logic), VIEW-06 (display options).
 Notices, toasts and dialog text are compared with `EnUs.Get(key)`, never an English literal
 (R122).
 
-- [ ] **Step 2: Run the tests to verify they fail**
+- [x] **Step 2: Run the tests to verify they fail**
 
 Run: `dotnet test tests/HiveMind.ViewModels.Tests -c Release --filter "FullyQualifiedName~Shell|FullyQualifiedName~Export|FullyQualifiedName~Onboarding|FullyQualifiedName~SettingsViewModel"`
 Expected: build error, `ShellViewModel` is not defined.
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 - Exports run through `IOperationRunner`, write to `<file>.partial` and rename on success, and
   journal `DataMovement` only after the file is complete (scope, format, destination, counts;
@@ -2216,11 +2223,11 @@ Expected: build error, `ShellViewModel` is not defined.
   (spec 7.9), and the recovery backup goes through `ExportRecoveryKey` (Phase 0's
   `MasterKeyBackup.Export` in the App) to a file the user picks.
 
-- [ ] **Step 4: Run the tests to verify they pass**
+- [x] **Step 4: Run the tests to verify they pass**
 
 Run: the Step 2 command. Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/HiveMind.ViewModels tests/HiveMind.ViewModels.Tests
@@ -2684,7 +2691,7 @@ git commit -m "perf: measure tree expand and navigation; add the signed ARM64 sm
 **Features:** closes M1. No product code.
 
 **Files:**
-- Create: `docs/benchmarks/phase-1-m1.md`
+- Create: `docs/benchmarks/phase-1-m1.md`, `docs/ux/manual-accessibility-checklist.md` (R146)
 - Modify:
   - `docs/user-guide.md`: Task 18's stub becomes the guide. It ships in the app (R114), so it
     stays inside the Markdown subset that `UserGuide_UsesOnlyTheSupportedSubset` checks.
@@ -2730,6 +2737,10 @@ Expected: FAIL, the stub guide has no "Keyboard shortcuts" table.
   - the journal and the recovery key;
   - the keyboard shortcuts table;
   - what M1 doesn't do yet: no editing, no search, no elevation.
+- The manual accessibility checklist (R146) has numbered steps for an Accessibility Insights
+  FastPass, text scaling at 225%, a high-contrast theme and a Narrator walk-through. Each step
+  says where the setting is, what to look for and how to undo it, and the list ends with where to
+  note a fault. A person who has never used these tools finishes it in about 15 minutes.
 - The decision log already holds R90 to R115 from planning (the rulings below are R93 to R110;
   R111 to R115 record the owner's answers). Task 22 checks that the task log has an entry for
   every M1 task and that every decision taken while executing is logged, R118 onward, each with
@@ -2796,9 +2807,12 @@ After M1 merges (the overview's owner actions also apply):
 1. **Laptop cold start (R86).** Restart the laptop, run
    `startup --app <win-x64 publish>\HiveMind.exe`, and fill in the "Owner laptop" row of
    `docs/benchmarks/phase-1-m1.md`.
-2. **Usability sessions (R85).** If admins are available, run them on the M1 build before M2
-   builds Pending changes.
-3. **Approve the M1 pull request.** Nothing is released (R75).
+2. **Usability sessions (R85).** Optional (R146). If admins are available, run them on the M1
+   build before M2 builds Pending changes.
+3. **Approve the M1 pull request.** The first release is prepared after it (R145) and published
+   only on the owner's go.
+4. **Manual accessibility checklist (R146).** Optional: run
+   `docs/ux/manual-accessibility-checklist.md` on the release candidate.
 
 The owner answered the plan's five questions on 2026-12-01. The decision log records the answers
 as R111 to R115:

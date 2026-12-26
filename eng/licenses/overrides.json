@@ -38,25 +38,25 @@
     },
     {
       "id": "Microsoft.WindowsAppSDK.Base",
-      "version": "2.7.0",
+      "version": "2.7.2",
       "license": "LicenseRef-Microsoft-WindowsAppSDK",
       "justification": "Ships: the Windows App SDK runtime (R54, R70). WinUI 3 requires it, and spec 7.13 allows the Windows App SDK runtime as a redistributable; the nuspec declares the file license.txt, the Microsoft Windows App SDK licence terms."
     },
     {
       "id": "Microsoft.WindowsAppSDK.Foundation",
-      "version": "2.7.0",
+      "version": "2.7.2",
       "license": "LicenseRef-Microsoft-WindowsAppSDK",
       "justification": "Ships: the Windows App SDK runtime (R54, R70). WinUI 3 requires it, and spec 7.13 allows the Windows App SDK runtime as a redistributable; the nuspec declares the file license.txt, the Microsoft Windows App SDK licence terms."
     },
     {
       "id": "Microsoft.WindowsAppSDK.InteractiveExperiences",
-      "version": "2.7.0",
+      "version": "2.7.2",
       "license": "LicenseRef-Microsoft-WindowsAppSDK",
       "justification": "Ships: the Windows App SDK runtime (R54, R70). WinUI 3 requires it, and spec 7.13 allows the Windows App SDK runtime as a redistributable; the nuspec declares the file license.txt, the Microsoft Windows App SDK licence terms."
     },
     {
       "id": "Microsoft.WindowsAppSDK.WinUI",
-      "version": "2.7.0",
+      "version": "2.7.2",
       "license": "LicenseRef-Microsoft-WindowsAppSDK",
       "justification": "Ships: the Windows App SDK runtime (R54, R70). WinUI 3 requires it, and spec 7.13 allows the Windows App SDK runtime as a redistributable; the nuspec declares the file license.txt, the Microsoft Windows App SDK licence terms."
     }

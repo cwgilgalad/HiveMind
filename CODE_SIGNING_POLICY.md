@@ -64,6 +64,11 @@ Foundation, and the status `Valid`:
 Get-AuthenticodeSignature .\HiveMind.exe | Format-List Status, SignerCertificate
 ```
 
+HiveMind's publisher is Varangian Forge, the company name in each file's properties. Windows shows
+the signer instead, so its prompts name SignPath Foundation on a signed release and an unknown
+publisher on an unsigned one. The company name is plain text that anyone could copy, so it proves
+nothing about where a file came from.
+
 The SignPath Foundation certificate is shared by every project in the program, so the signer alone
 doesn't prove a file came from HiveMind. Also check that the file's hash is in the signed release
 catalog, using `signtool.exe` from the Windows SDK:
