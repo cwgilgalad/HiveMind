@@ -95,6 +95,30 @@ public sealed class TreeSelectionTests
     }
 
     [Fact]
+    public async Task Select_AwayAndBack_WhileGoBackIsOpening_LeavesTheHistoryAsItWas()
+    {
+        using var t = new Session();
+        await t.ExpandAsync(_hkcu);
+        await t.OpenAsync(_hkcu.Child("A"));
+        await t.OpenAsync(_hkcu.Child("B"));
+
+        var back = Task.CompletedTask;
+        await t.DoAsync(selection =>
+        {
+            back = t.Tab.GoBackAsync();
+            selection.Select(t.Row(_hkcu.Child("C")));
+            selection.Select(t.Row(_hkcu.Child("B")));
+        });
+        await back;
+        t.Services.Time.Advance(TreeSelection.Delay);
+        await t.SettleAsync();
+
+        Assert.Equal(_hkcu.Child("B"), t.Tab.CurrentKey);
+        Assert.True(t.Tab.CanGoBack);
+        Assert.False(t.Tab.CanGoForward);
+    }
+
+    [Fact]
     public async Task Select_ThenAnotherNavigation_LeavesThatOneAlone()
     {
         using var t = new Session();

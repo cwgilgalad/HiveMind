@@ -8,7 +8,9 @@ namespace HiveMind.ViewModels.Shell;
 /// </summary>
 /// <remarks>
 /// Not thread-safe: the tab uses it on the UI thread only. It raises no events; the tab says when
-/// <see cref="CanGoBack"/> and <see cref="CanGoForward"/> change.
+/// <see cref="CanGoBack"/> and <see cref="CanGoForward"/> change. <see cref="Back"/> and
+/// <see cref="Forward"/> move at once, so that two quick calls go two entries; the tab calls
+/// <see cref="Confirm"/> when the entry's key shows, or <see cref="Revert"/> when it never will.
 /// </remarks>
 public sealed class NavigationHistory
 {
@@ -19,6 +21,9 @@ public sealed class NavigationHistory
 
     // The index of the current entry; -1 while the history is empty.
     private int _current = -1;
+
+    // The index of the entry last confirmed; -1 before the first.
+    private int _confirmed = -1;
 
     /// <summary>Whether there is an older entry to go back to.</summary>
     public bool CanGoBack => _current > 0;
@@ -54,7 +59,17 @@ public sealed class NavigationHistory
         }
 
         _current = _entries.Count - 1;
+        _confirmed = _current;
     }
+
+    /// <summary>Says that the current entry's key shows now.</summary>
+    public void Confirm() => _confirmed = _current;
+
+    /// <summary>
+    /// Returns to the entry last confirmed or pushed: the user went elsewhere before the one that
+    /// <see cref="Back"/> or <see cref="Forward"/> moved to could show.
+    /// </summary>
+    public void Revert() => _current = _confirmed;
 
     /// <summary>Moves to the previous entry.</summary>
     /// <returns>The entry moved to, or <see langword="null"/> when there is none.</returns>

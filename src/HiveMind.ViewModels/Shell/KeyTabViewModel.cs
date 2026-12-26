@@ -233,6 +233,8 @@ public sealed class KeyTabViewModel : ObservableObject, IDisposable
             CancelQuietly(_navigationCancellation);
             _navigationCancellation = null;
             _pending = null;
+            History.Revert();
+            UpdateCanGo();
         }
     }
 
@@ -584,9 +586,13 @@ public sealed class KeyTabViewModel : ObservableObject, IDisposable
         Title = TitleFor(reached);
         if (arrival.HasFlag(Arrival.History))
         {
+            // The new key follows the one shown until now, not one that Back was still going to.
+            History.Revert();
             History.Push(reached);
             UpdateCanGo();
         }
+
+        History.Confirm();
 
         if (arrival.HasFlag(Arrival.PathHistory))
         {

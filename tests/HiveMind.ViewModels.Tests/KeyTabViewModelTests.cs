@@ -196,6 +196,48 @@ public sealed class KeyTabViewModelTests
     }
 
     [Fact]
+    public async Task GoBack_ThenAnotherKeyBeforeItShows_KeepsTheKeyTheUserLeft()
+    {
+        using var t = new TestServices();
+        var (a, b, c) = (_contoso.Child("A"), _contoso.Child("B"), _contoso.Child("C"));
+        t.Fake.AddKey(a);
+        t.Fake.AddKey(b);
+        t.Fake.AddKey(c);
+        using var tab = t.NewTab();
+        await t.AwaitOnUiAsync(() => tab.NavigateAsync(a));
+        await t.AwaitOnUiAsync(() => tab.NavigateAsync(b));
+
+        await t.AwaitOnUiAsync(() => Task.WhenAll(tab.GoBackAsync(), tab.NavigateAsync(c)));
+
+        Assert.Equal(c, await t.RunOnUiAsync(() => tab.CurrentKey));
+        Assert.Equal([a, b, c], tab.History.Entries);
+        await t.AwaitOnUiAsync(tab.GoBackAsync);
+        Assert.Equal(b, await t.RunOnUiAsync(() => tab.CurrentKey));
+    }
+
+    [Fact]
+    public async Task GoBack_TwiceBeforeTheFirstShows_GoesBackTwoKeys()
+    {
+        using var t = new TestServices();
+        var (a, b, c) = (_contoso.Child("A"), _contoso.Child("B"), _contoso.Child("C"));
+        t.Fake.AddKey(a);
+        t.Fake.AddKey(b);
+        t.Fake.AddKey(c);
+        using var tab = t.NewTab();
+        await t.AwaitOnUiAsync(() => tab.NavigateAsync(a));
+        await t.AwaitOnUiAsync(() => tab.NavigateAsync(b));
+        await t.AwaitOnUiAsync(() => tab.NavigateAsync(c));
+
+        await t.AwaitOnUiAsync(() => Task.WhenAll(tab.GoBackAsync(), tab.GoBackAsync()));
+
+        Assert.Equal(a, await t.RunOnUiAsync(() => tab.CurrentKey));
+        Assert.Equal([a, b, c], tab.History.Entries);
+        Assert.False(await t.RunOnUiAsync(() => tab.CanGoBack));
+        await t.AwaitOnUiAsync(tab.GoForwardAsync);
+        Assert.Equal(b, await t.RunOnUiAsync(() => tab.CurrentKey));
+    }
+
+    [Fact]
     public async Task GoBack_AtThePc_DoesNothing()
     {
         using var t = new TestServices();

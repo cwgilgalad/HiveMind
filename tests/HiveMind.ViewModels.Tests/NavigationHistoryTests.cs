@@ -37,6 +37,28 @@ public sealed class NavigationHistoryTests
     }
 
     [Fact]
+    public void Revert_ReturnsToTheEntryLastConfirmed()
+    {
+        var history = new NavigationHistory();
+        history.Revert();
+        Assert.False(history.CanGoBack);
+
+        history.Push(Key(1));
+        history.Push(Key(2));
+        history.Push(Key(3));
+        history.Back();
+        history.Confirm();
+        history.Back();
+        history.Revert();
+
+        // At the second of three: Back gives the first, Forward the third.
+        Assert.Equal(Key(3), history.Forward());
+        history.Revert();
+        Assert.Equal(Key(1), history.Back());
+        Assert.Equal([Key(1), Key(2), Key(3)], history.Entries);
+    }
+
+    [Fact]
     public void Empty_CantMove_BackAndForwardReturnNull()
     {
         var history = new NavigationHistory();
