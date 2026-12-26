@@ -198,6 +198,35 @@ public sealed class UserJournalTests
     }
 
     [Fact]
+    public void Record_ReopenIsRefused_ThrowsIOException_AndTheNextRecordReopens()
+    {
+        using var dir = new TempDirectory();
+        var streams = new List<FaultingStream>();
+        var refused = false;
+        var track = Track(streams, () => null);
+        using var journal = UserJournal.Open(
+            dir.Path, Key, Sid, false, Clock(), s => refused ? throw new UnauthorizedAccessException("Access is denied.") : track(s));
+        var path = journal.CurrentSegmentPath;
+        journal.Record(JournalAction.DataMovement, Body(AuditKinds.ExportRegFile));
+
+        // The disk fails, and by the time the journal reopens, its file refuses it (R178). The first
+        // call finds that out in the retry, the second before it writes.
+        refused = true;
+        streams[^1].FailWritesAfterBytes = streams[^1].BytesWritten;
+        for (var i = 0; i < 2; i++)
+        {
+            var thrown = Assert.Throws<IOException>(() => journal.Record(JournalAction.DataMovement, Body(AuditKinds.ExportCsv)));
+            Assert.Equal("Access is denied.", thrown.Message);
+            Assert.IsType<UnauthorizedAccessException>(thrown.InnerException);
+        }
+
+        refused = false;
+        journal.Record(JournalAction.DataMovement, Body(AuditKinds.ExportJson));
+        Assert.Equal(new[] { AuditKinds.ExportRegFile, AuditKinds.ExportJson }, JournalReader.ReadRecords(path).Select(Kind));
+        Assert.True(JournalVerifier.Verify(path).IsIntact);
+    }
+
+    [Fact]
     public void Record_SegmentPast64MiB_RollsToANewSegmentChainedToIt()
     {
         using var dir = new TempDirectory();

@@ -159,8 +159,8 @@ public sealed partial class UserJournal : IAuditSink, IDisposable
     /// The journal has been disposed. An action that would be skipped is skipped instead (R154).
     /// </exception>
     /// <exception cref="IOException">
-    /// The record couldn't be written, even after reopening the journal once. The next call reopens it
-    /// again before it writes.
+    /// The record couldn't be written, even after reopening the journal once, or Windows denied access
+    /// to the journal's files (R178). The next call reopens it again before it writes.
     /// </exception>
     public void Record(JournalAction action, JournalBody body)
     {
@@ -177,33 +177,16 @@ public sealed partial class UserJournal : IAuditSink, IDisposable
             // Checked again under the lock: a closed journal must not reopen a segment.
             ObjectDisposedException.ThrowIf(_disposed, this);
 
-            // No writer means an earlier reopen or retry failed (R137); a full segment means it's time
-            // for a new one. Either way, open the newest segment the way Open does.
-            if (_writer is null || _segmentLength > MaxSegmentBytes)
-            {
-                CloseWriter();
-                OpenNewestSegment();
-            }
-
             try
             {
-                Append(entry);
+                Write(entry);
             }
-            catch (IOException)
+            catch (UnauthorizedAccessException ex)
             {
-                // A disk fault: reopen once, rolling to a new segment if this write left the old one
-                // torn, and append again (R137).
+                // The files' permissions changed under the app. Callers handle one failure of the
+                // journal, so this is that one too (R178).
                 CloseWriter();
-                try
-                {
-                    OpenNewestSegment();
-                    Append(entry);
-                }
-                catch
-                {
-                    CloseWriter();
-                    throw;
-                }
+                throw new IOException(ex.Message, ex);
             }
         }
     }
@@ -240,6 +223,39 @@ public sealed partial class UserJournal : IAuditSink, IDisposable
         catch (IOException ex) when (ex.HResult == SharingViolation)
         {
             throw new JournalInUseException($"Another HiveMind is already using the journal in '{directory}'.", directory, ex);
+        }
+    }
+
+    // Appends the entry, opening a segment first when there is none to append to.
+    private void Write(JournalEntry entry)
+    {
+        // No writer means an earlier reopen or retry failed (R137); a full segment means it's time
+        // for a new one. Either way, open the newest segment the way Open does.
+        if (_writer is null || _segmentLength > MaxSegmentBytes)
+        {
+            CloseWriter();
+            OpenNewestSegment();
+        }
+
+        try
+        {
+            Append(entry);
+        }
+        catch (IOException)
+        {
+            // A disk fault: reopen once, rolling to a new segment if this write left the old one
+            // torn, and append again (R137).
+            CloseWriter();
+            try
+            {
+                OpenNewestSegment();
+                Append(entry);
+            }
+            catch
+            {
+                CloseWriter();
+                throw;
+            }
         }
     }
 
