@@ -45,6 +45,7 @@
   <ItemGroup>
     <ProjectReference Include="..\HiveMind.Core\HiveMind.Core.csproj" />
     <ProjectReference Include="..\HiveMind.Interop\HiveMind.Interop.csproj" />
+    <ProjectReference Include="..\HiveMind.ViewModels\HiveMind.ViewModels.csproj" />
   </ItemGroup>
 
   <!--

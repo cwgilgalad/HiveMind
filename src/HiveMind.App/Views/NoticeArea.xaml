@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="HiveMind.App.Views.NoticeArea"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Three notices of one line each show at once; more scroll. -->
+    <ScrollViewer x:Name="Scroller" MaxHeight="164" VerticalScrollBarVisibility="Auto">
+        <StackPanel x:Name="Bars" Spacing="4" />
+    </ScrollViewer>
+</UserControl>

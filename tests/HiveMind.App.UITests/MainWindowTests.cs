@@ -1,0 +1,209 @@
+using FlaUI.Core.AutomationElements;
+using FlaUI.Core.Capturing;
+using FlaUI.Core.Definitions;
+using FlaUI.Core.WindowsAPI;
+
+namespace HiveMind.App.UITests;
+
+// The window, driven as a user or assistive technology drives it. The tests only read the live
+// registry. The runner may be elevated or not, and notices may be showing.
+public sealed class MainWindowTests
+{
+    private static readonly string[] _menus = ["File", "Edit", "View", "Go", "Favorites", "Tools", "Help"];
+
+    private static readonly string[] _laterItems =
+        ["Find...", "New", "Delete", "Rename", "Permissions...", "Load Hive...", "Run as administrator"];
+
+    [Fact]
+    public void Launch_ShowsTabStripMenuBarNavigationPaneAndStatusBar()
+    {
+        SkipUnlessPublished();
+        using var app = AppSession.Start();
+
+        Assert.Equal("HiveMind", app.Window.Title);
+        Assert.All(["TabStrip", "MenuBar", "NavigationPane", "StatusBar"], id => Assert.False(app.FindById(id).IsOffscreen, id));
+        Assert.Equal(["This PC"], app.TabNames);
+    }
+
+    [Fact]
+    public void MenuBar_IsFileEditViewGoFavoritesToolsHelp()
+    {
+        SkipUnlessPublished();
+        using var app = AppSession.Start();
+
+        Assert.Equal(_menus, MenuItemsOf(app.FindById("MenuBar")));
+    }
+
+    [Fact]
+    public void Menus_HoldNoLaterMilestoneItem()
+    {
+        SkipUnlessPublished();
+        using var app = AppSession.Start();
+
+        var names = new List<string>();
+        foreach (var menu in _menus)
+        {
+            app.OpenMenu(menu);
+            var items = app.WaitFor(() => OpenItems(app) is { Count: > 0 } open ? open : null, $"the menu {menu} shows its items");
+            names.AddRange(items.Select(item => item.Name));
+            foreach (var submenu in items.Where(item => item.Patterns.ExpandCollapse.IsSupported).Select(item => item.Name).ToList())
+            {
+                app.Expand(submenu);
+                names.AddRange(app.WaitFor(
+                    () => OpenItems(app) is var open && open.Count > items.Count ? open : null, $"the submenu {submenu} shows its items")
+                    .Select(item => item.Name));
+                app.Collapse(submenu);
+                app.WaitUntil(() => OpenItems(app).Count == items.Count, $"the submenu {submenu} closes");
+            }
+
+            app.Collapse(menu);
+            app.WaitUntil(() => OpenItems(app).Count == 0, $"the menu {menu} closes");
+        }
+
+        // Guards the scan: one item of a menu and one of a submenu.
+        Assert.Contains("New tab", names);
+        Assert.Contains("Dark", names);
+        Assert.DoesNotContain(names, name => _laterItems.Contains(name, StringComparer.OrdinalIgnoreCase));
+        Assert.DoesNotContain(names, name => name.Contains("Phase", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public void DisabledItem_ReadsAsDisabled_WithTheReason()
+    {
+        SkipUnlessPublished();
+        using var app = AppSession.Start();
+
+        app.OpenMenu("Edit");
+        var copyPath = app.FindMenuItem("Copy path");
+        app.WaitUntil(() => !copyPath.IsEnabled, "Copy path reads as disabled at This PC");
+        Assert.Equal("Open a key first.", copyPath.HelpText);
+    }
+
+    [Fact]
+    public void CtrlT_OpensATab_CtrlW_ClosesIt()
+    {
+        SkipUnlessPublished();
+        using var app = AppSession.Start();
+        app.WaitUntil(() => app.Tabs().Count == 1, "one tab shows");
+
+        app.Press(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_T);
+        app.WaitUntil(() => app.Tabs().Count == 2, "Ctrl+T opens a tab");
+
+        app.Press(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_W);
+        app.WaitUntil(() => app.Tabs().Count == 1, "Ctrl+W closes a tab");
+    }
+
+    [Fact]
+    public void CommandLinePath_OpensItInANewTab()
+    {
+        SkipUnlessPublished();
+        using var app = AppSession.Start(@"HKCU\Control Panel\Desktop");
+
+        app.WaitUntil(() => app.TabNames.Contains("Desktop"), "a tab named Desktop shows");
+    }
+
+    [Fact]
+    public void Relaunch_RestoresTabs()
+    {
+        SkipUnlessPublished();
+        using var app = AppSession.Start(@"HKCU\Control Panel\Desktop");
+        app.WaitUntil(() => app.TabNames.Contains("Desktop"), "a tab named Desktop shows");
+
+        app.Restart();
+        app.WaitUntil(() => app.TabNames.Contains("Desktop"), "the tab named Desktop is back");
+    }
+
+    [Fact]
+    public void TabMenu_MoveToNewWindow_OpensASecondWindow_AndBothCloseCleanly()
+    {
+        SkipUnlessPublished();
+        using var app = AppSession.Start(@"HKCU\Control Panel\Desktop");
+        app.WaitUntil(() => app.TabNames.Contains("Desktop"), "a tab named Desktop shows");
+        app.OpenMenu("File");
+        app.Choose("New tab");
+        app.WaitUntil(() => app.Tabs().Count == 2, "a second tab shows");
+
+        app.Window.SetForeground();
+        app.Tabs().Single(tab => tab.Name == "Desktop").RightClick();
+        app.Choose("Move to a new window");
+        app.WaitUntil(() => app.Windows().Count == 2, "a second window shows");
+        app.WaitUntil(() => app.TabNames is ["This PC"], "the tab left the first window");
+        var second = app.Windows().Single(window => !window.Equals(app.Window));
+        app.WaitUntil(
+            () => second.FindFirstDescendant(cf => cf.ByControlType(ControlType.TabItem).And(cf.ByName("Desktop"))) is not null,
+            "the second window shows the tab");
+
+        app.Window.Close();
+        app.WaitUntil(() => app.Windows().Count == 1, "the first window closes");
+        Assert.True(app.IsRunning);
+        second.Close();
+        app.WaitForCleanExit();
+    }
+
+    [Fact]
+    public void SecondStart_SaysHiveMindIsAlreadyOpen_AndTheFirstGoesOn()
+    {
+        SkipUnlessPublished();
+        using var app = AppSession.Start();
+        app.FindById("TabStrip");
+
+        using (var second = AppSession.StartAnother())
+        {
+            second.FindById("StartProblem");
+            second.Find("the heading", cf => cf.ByName("HiveMind is already open"));
+            second.Find("the Close button", cf => cf.ByAutomationId("StartProblemClose")).AsButton().Invoke();
+            second.WaitForCleanExit();
+        }
+
+        Assert.True(app.IsRunning);
+        app.OpenMenu("File");
+        app.Choose("New tab");
+        app.WaitUntil(() => app.Tabs().Count == 2, "the first HiveMind opens a tab");
+    }
+
+    [Fact]
+    public void DarkTheme_AppliesWithoutARestart()
+    {
+        SkipUnlessPublished();
+        using var app = AppSession.Start();
+        app.Window.SetForeground();
+
+        app.OpenMenu("View", "Theme");
+        app.Choose("Light");
+        app.WaitUntil(() => Brightness(app) > 0.7, "the menu bar gets light");
+
+        app.OpenMenu("View", "Theme");
+        app.Choose("Dark");
+        app.WaitUntil(() => Brightness(app) < 0.4, "the menu bar gets dark");
+    }
+
+    private static void SkipUnlessPublished() =>
+        Assert.SkipUnless(
+            OperatingSystem.IsWindows() && PublishFolder.Path is not null, $"Windows only, with {PublishFolder.Variable} set");
+
+    private static List<string> MenuItemsOf(AutomationElement menuBar) =>
+        [.. menuBar.FindAllDescendants(cf => cf.ByControlType(ControlType.MenuItem)).Select(item => item.Name)];
+
+    // The items of the menus open now: every menu item but the menu bar's own.
+    private static List<AutomationElement> OpenItems(AppSession app) =>
+        [.. app.FindAll(cf => cf.ByControlType(ControlType.MenuItem)).Where(item => !_menus.Contains(item.Name))];
+
+    // The mean brightness of the menu bar's pixels on screen, from 0 to 1.
+    private static double Brightness(AppSession app)
+    {
+        using var image = Capture.Element(app.FindById("MenuBar"));
+        var bitmap = image.Bitmap;
+        var total = 0.0;
+        var count = 0;
+        for (var x = 0; x < bitmap.Width; x += 4)
+        {
+            for (var y = 0; y < bitmap.Height; y += 4)
+            {
+                total += bitmap.GetPixel(x, y).GetBrightness();
+                count++;
+            }
+        }
+
+        return total / count;
+    }
+}

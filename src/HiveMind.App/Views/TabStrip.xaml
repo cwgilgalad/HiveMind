@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="HiveMind.App.Views.TabStrip"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:HiveMind.App.Views"
+    xmlns:shell="using:HiveMind.ViewModels.Shell">
+    <TabView
+        x:Name="Strip"
+        AddTabButtonClick="OnAddTab"
+        AutomationProperties.AutomationId="TabStrip"
+        IsAddTabButtonVisible="False"
+        Loaded="OnStripLoaded"
+        SelectionChanged="OnSelectionChanged"
+        TabCloseRequested="OnTabCloseRequested"
+        TabDragCompleted="OnTabDragCompleted"
+        TabDroppedOutside="OnTabDroppedOutside">
+        <TabView.TabItemTemplate>
+            <DataTemplate x:DataType="shell:KeyTabViewModel">
+                <TabViewItem
+                    AutomationProperties.Name="{x:Bind Title, Mode=OneWay}"
+                    ContextRequested="OnTabContextRequested"
+                    Header="{x:Bind Title, Mode=OneWay}"
+                    Tag="{x:Bind}"
+                    ToolTipService.ToolTip="{x:Bind local:TabStrip.TooltipOf(CurrentKey, Title), Mode=OneWay}" />
+            </DataTemplate>
+        </TabView.TabItemTemplate>
+        <TabView.TabStripFooter>
+            <!-- What the user drags the window by. The window gives it the width of the caption buttons. -->
+            <Grid x:Name="DragArea" MinWidth="188" MinHeight="40" Background="Transparent" />
+        </TabView.TabStripFooter>
+    </TabView>
+</UserControl>

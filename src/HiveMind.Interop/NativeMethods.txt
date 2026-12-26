@@ -46,3 +46,4 @@ FileOpenDialog
 IFileSaveDialog
 IFileOpenDialog
 HRESULT_FROM_WIN32
+GetDpiForWindow
