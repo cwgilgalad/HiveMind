@@ -105,7 +105,11 @@ internal sealed class AppSession : IDisposable
     /// <summary>Waits for the process to end, and checks that it ended with exit code 0.</summary>
     public void WaitForCleanExit()
     {
-        Assert.True(_process.WaitForExit(_limit), $"HiveMind.exe was still running {_limit.TotalSeconds} s after its last window closed.");
+        if (!_process.WaitForExit(_limit))
+        {
+            Assert.Fail($"HiveMind.exe was still running {_limit.TotalSeconds} s after its last window closed. On screen:{Environment.NewLine}{Dump()}");
+        }
+
         Assert.Equal(0, _process.ExitCode);
     }
 

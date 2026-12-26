@@ -113,8 +113,10 @@ public sealed class MainWindowTests
         app.WaitUntil(() => app.TabNames.Contains("Desktop"), "the tab named Desktop is back");
     }
 
-    [Fact]
-    public void TabMenu_MoveToNewWindow_OpensASecondWindow_AndBothCloseCleanly()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TabMenu_MoveToNewWindow_OpensASecondWindow_AndBothCloseCleanly(bool closeTheFirstFirst)
     {
         SkipUnlessPublished();
         using var app = AppSession.Start(@"HKCU\Control Panel\Desktop");
@@ -133,10 +135,11 @@ public sealed class MainWindowTests
             () => second.FindFirstDescendant(cf => cf.ByControlType(ControlType.TabItem).And(cf.ByName("Desktop"))) is not null,
             "the second window shows the tab");
 
-        app.Window.Close();
-        app.WaitUntil(() => app.Windows().Count == 1, "the first window closes");
+        var (sooner, later) = closeTheFirstFirst ? (app.Window, second) : (second, app.Window);
+        sooner.Close();
+        app.WaitUntil(() => app.Windows().Count == 1, "one window closes");
         Assert.True(app.IsRunning);
-        second.Close();
+        later.Close();
         app.WaitForCleanExit();
     }
 
@@ -159,6 +162,20 @@ public sealed class MainWindowTests
         app.OpenMenu("File");
         app.Choose("New tab");
         app.WaitUntil(() => app.Tabs().Count == 2, "the first HiveMind opens a tab");
+    }
+
+    [Fact]
+    public void StartProblem_ClosedFromTheTitleBar_EndsTheProcess()
+    {
+        SkipUnlessPublished();
+        using var app = AppSession.Start();
+        using var second = AppSession.StartAnother();
+        second.FindById("StartProblem");
+
+        second.Window.Close();
+
+        second.WaitForCleanExit();
+        Assert.True(app.IsRunning);
     }
 
     [Fact]

@@ -130,7 +130,10 @@ public sealed partial class MainWindow : Window
         if (!_closed)
         {
             args.Handled = true;
-            App.Run(CloseAsync());
+
+            // Later, not from here: with nothing to wait for, CloseAsync would call Close inside this
+            // event, which Handled then cancels, and the hidden window would keep the process alive.
+            _dispatcher.Post(() => App.Run(CloseAsync()));
         }
     }
 
