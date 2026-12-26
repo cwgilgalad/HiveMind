@@ -25,13 +25,11 @@
 
         <Grid Padding="8" ColumnSpacing="8">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" MaxWidth="400" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <TextBox
                 x:Name="Filter"
-                MaxWidth="400"
-                HorizontalAlignment="Stretch"
                 AutomationProperties.AutomationId="ValueFilter"
                 IsSpellCheckEnabled="False"
                 TextChanged="OnFilterChanged" />
