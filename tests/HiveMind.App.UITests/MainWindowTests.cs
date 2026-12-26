@@ -299,12 +299,14 @@ public sealed class MainWindowTests
         });
     }
 
-    // Resizes the window, and waits until what is in it has followed.
+    // Resizes the window, and waits until what is in it has followed: the inspector's button is at the right edge.
     private static void Resize(AppSession app, int width, int height)
     {
         app.Window.Patterns.Transform.Pattern.Resize(width, height);
         app.WaitUntil(
-            () => app.Window.BoundingRectangle.Width == width && Math.Abs(app.FindById("StatusBar").BoundingRectangle.Width - width) < 20,
+            () => app.Window.BoundingRectangle is var window
+                && window.Width == width
+                && Math.Abs(window.Right - app.FindById("InspectorToggle").BoundingRectangle.Right) < 40,
             $"the window is {width} wide");
     }
 
