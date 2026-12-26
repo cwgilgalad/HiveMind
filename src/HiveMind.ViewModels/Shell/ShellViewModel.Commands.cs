@@ -54,6 +54,30 @@ public sealed partial class ShellViewModel
         return reasonKey is null ? null : _services.Localize(reasonKey);
     }
 
+    /// <summary>Whether a command that is a setting or a choice is on. Menus ask when they open.</summary>
+    /// <param name="id">The command.</param>
+    /// <returns>Its state, or <see langword="null"/> for a command that is neither on nor off.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="id"/> is not a command.</exception>
+    public bool? IsChecked(CommandId id)
+    {
+        // Throws for an undefined command.
+        _ = CommandTable.Get(id);
+        return id switch
+        {
+            CommandId.ToggleInspector => Settings.ShowInspector,
+            CommandId.ToggleStatusBar => Settings.ShowStatusBar,
+            CommandId.ToggleExpertMode => Settings.Mode == UiMode.Expert,
+            CommandId.DensityCompact => Settings.Density == Density.Compact,
+            CommandId.DensityComfortable => Settings.Density == Density.Comfortable,
+            CommandId.ThemeSystem => Settings.Theme == ThemeSetting.System,
+            CommandId.ThemeLight => Settings.Theme == ThemeSetting.Light,
+            CommandId.ThemeDark => Settings.Theme == ThemeSetting.Dark,
+            CommandId.View64 => ActiveTab.Bitness == RegistryBitness.Bits64,
+            CommandId.View32 => ActiveTab.Bitness == RegistryBitness.Bits32,
+            _ => null,
+        };
+    }
+
     /// <summary>
     /// Runs a command under <see cref="GuardAsync"/>. One that can't run now shows why in a toast and
     /// does nothing else; Back, Forward and Parent stay silent, as they do in other apps.

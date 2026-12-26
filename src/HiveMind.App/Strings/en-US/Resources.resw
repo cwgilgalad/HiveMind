@@ -1029,4 +1029,156 @@
     <value>HiveMind couldn't write to its journal, so some keys you open or search may be missing from it. Verbose audit is still on.</value>
     <comment>The text under the title "Browsing isn't being recorded". HiveMind is the app's name. The journal is HiveMind's record of what the user did. Verbose audit is the setting of that name. A key is a registry key.</comment>
   </data>
+  <data name="Menu_File_Label" xml:space="preserve">
+    <value>File</value>
+    <comment>The name of a menu in the menu bar: tabs, export and closing the app.</comment>
+  </data>
+  <data name="Menu_File_AccessKey" xml:space="preserve">
+    <value>F</value>
+    <comment>The key that opens the menu "File" together with Alt. One letter, a different one for each menu; best a letter of the menu's name.</comment>
+  </data>
+  <data name="Menu_Edit_Label" xml:space="preserve">
+    <value>Edit</value>
+    <comment>The name of a menu in the menu bar: copying registry paths.</comment>
+  </data>
+  <data name="Menu_Edit_AccessKey" xml:space="preserve">
+    <value>E</value>
+    <comment>The key that opens the menu "Edit" together with Alt. One letter, a different one for each menu; best a letter of the menu's name.</comment>
+  </data>
+  <data name="Menu_View_Label" xml:space="preserve">
+    <value>View</value>
+    <comment>The name of a menu in the menu bar: how the window looks.</comment>
+  </data>
+  <data name="Menu_View_AccessKey" xml:space="preserve">
+    <value>V</value>
+    <comment>The key that opens the menu "View" together with Alt. One letter, a different one for each menu; best a letter of the menu's name.</comment>
+  </data>
+  <data name="Menu_Go_Label" xml:space="preserve">
+    <value>Go</value>
+    <comment>The name of a menu in the menu bar: moving between registry keys.</comment>
+  </data>
+  <data name="Menu_Go_AccessKey" xml:space="preserve">
+    <value>G</value>
+    <comment>The key that opens the menu "Go" together with Alt. One letter, a different one for each menu; best a letter of the menu's name.</comment>
+  </data>
+  <data name="Menu_Favorites_Label" xml:space="preserve">
+    <value>Favorites</value>
+    <comment>The name of a menu in the menu bar: the registry keys the user saved.</comment>
+  </data>
+  <data name="Menu_Favorites_AccessKey" xml:space="preserve">
+    <value>A</value>
+    <comment>The key that opens the menu "Favorites" together with Alt. One letter, a different one for each menu; best a letter of the menu's name.</comment>
+  </data>
+  <data name="Menu_Tools_Label" xml:space="preserve">
+    <value>Tools</value>
+    <comment>The name of a menu in the menu bar: the settings.</comment>
+  </data>
+  <data name="Menu_Tools_AccessKey" xml:space="preserve">
+    <value>T</value>
+    <comment>The key that opens the menu "Tools" together with Alt. One letter, a different one for each menu; best a letter of the menu's name.</comment>
+  </data>
+  <data name="Menu_Help_Label" xml:space="preserve">
+    <value>Help</value>
+    <comment>The name of a menu in the menu bar: help and information about the app.</comment>
+  </data>
+  <data name="Menu_Help_AccessKey" xml:space="preserve">
+    <value>H</value>
+    <comment>The key that opens the menu "Help" together with Alt. One letter, a different one for each menu; best a letter of the menu's name.</comment>
+  </data>
+  <data name="Menu_ExportAs_Label" xml:space="preserve">
+    <value>Export as</value>
+    <comment>A submenu in the menu bar. Its items are the file formats a registry key can be exported to.</comment>
+  </data>
+  <data name="Menu_CopyPathAs_Label" xml:space="preserve">
+    <value>Copy path as</value>
+    <comment>A submenu in the menu bar. Its items are the ways to write a registry key's path.</comment>
+  </data>
+  <data name="Menu_Density_Label" xml:space="preserve">
+    <value>Density</value>
+    <comment>A submenu in the menu bar. Its items choose how much space the rows take: Compact or Comfortable.</comment>
+  </data>
+  <data name="Menu_Theme_Label" xml:space="preserve">
+    <value>Theme</value>
+    <comment>A submenu in the menu bar. Its items choose light or dark colours, or the ones Windows uses.</comment>
+  </data>
+  <data name="Menu_RegistryView_Label" xml:space="preserve">
+    <value>Registry view</value>
+    <comment>A submenu in the menu bar. Its items choose the 64-bit or the 32-bit view of the Windows registry.</comment>
+  </data>
+  <data name="Menu_Sources_Label" xml:space="preserve">
+    <value>Sources</value>
+    <comment>A submenu in the menu bar. Its items are the places registry keys come from, such as This PC.</comment>
+  </data>
+  <data name="Menu_MoreFavorites" xml:space="preserve">
+    <value>More favorites...</value>
+    <comment>The last item of the Favorites menu when it can't show every favorite. It opens the window that lists them all.</comment>
+  </data>
+  <data name="Tab_MoveToNewWindow" xml:space="preserve">
+    <value>Move to a new window</value>
+    <comment>An item in the menu of a tab. It takes the tab out of this window and opens it in a window of its own.</comment>
+  </data>
+  <data name="Reason_OnlyTab" xml:space="preserve">
+    <value>This is the only tab.</value>
+    <comment>Why the menu item "Move to a new window" can't be used.</comment>
+  </data>
+  <data name="Navigation_Name" xml:space="preserve">
+    <value>Favorites and sources</value>
+    <comment>The name a screen reader says for the pane at the left with This PC and the favorites.</comment>
+  </data>
+  <data name="Navigation_NoFavorites" xml:space="preserve">
+    <value>Press Ctrl+D to add the current key.</value>
+    <comment>Shown in place of the list of favorites while it is empty. Ctrl+D is the shortcut of the command Add to favorites. A key is a registry key.</comment>
+  </data>
+  <data name="Notice_Details" xml:space="preserve">
+    <value>Details</value>
+    <comment>The heading of the part of a message that opens to show its technical details.</comment>
+  </data>
+  <data name="Start_Progress" xml:space="preserve">
+    <value>HiveMind is starting</value>
+    <comment>What a screen reader says for the progress ring shown while the app starts. HiveMind is the app's name.</comment>
+  </data>
+  <data name="Start_Close" xml:space="preserve">
+    <value>Close</value>
+    <comment>A button that closes the app, under a message that says why it can't start.</comment>
+  </data>
+  <data name="Clipboard_Busy_Title" xml:space="preserve">
+    <value>HiveMind couldn't copy that</value>
+    <comment>The title of a warning. HiveMind is the app's name.</comment>
+  </data>
+  <data name="Clipboard_Busy_Message" xml:space="preserve">
+    <value>Another program is using the clipboard. Try again.</value>
+    <comment>The text under the title "HiveMind couldn't copy that".</comment>
+  </data>
+  <data name="FileDialog_Failed_Title" xml:space="preserve">
+    <value>HiveMind couldn't show the file dialog</value>
+    <comment>The title of an error. The file dialog is the Windows dialog for choosing a file. HiveMind is the app's name.</comment>
+  </data>
+  <data name="FileDialog_Failed_Message" xml:space="preserve">
+    <value>Windows reported an error, so no file was chosen. Try again.</value>
+    <comment>The text under the title "HiveMind couldn't show the file dialog".</comment>
+  </data>
+  <data name="Start_AlreadyOpen_Title" xml:space="preserve">
+    <value>HiveMind is already open</value>
+    <comment>The heading of the page shown when the app is started a second time. HiveMind is the app's name.</comment>
+  </data>
+  <data name="Start_AlreadyOpen_Message" xml:space="preserve">
+    <value>HiveMind is already open for this account. Use the window that is open, or close it first.</value>
+    <comment>The text under the heading "HiveMind is already open". The account is the user's Windows account.</comment>
+  </data>
+  <data name="Start_KeyUnavailable_Title" xml:space="preserve">
+    <value>HiveMind can't open its key</value>
+    <comment>The heading of the page shown when the app can't start. The key is an encryption key, not a registry key.</comment>
+  </data>
+  <data name="Start_KeyUnavailable_Message" xml:space="preserve">
+    <value>HiveMind encrypts its history with a key that only your Windows account can open, and Windows couldn't open it. This happens after a password reset or when the file is damaged. HiveMind changed nothing.</value>
+    <comment>The text under the heading "HiveMind can't open its key". The key is an encryption key, kept in a file.</comment>
+  </data>
+  <data name="Start_DataFolder_Title" xml:space="preserve">
+    <value>HiveMind can't use its data folder</value>
+    <comment>The heading of the page shown when the app can't start. The data folder is where the app keeps its own files.</comment>
+  </data>
+  <data name="Start_DataFolder_Message" xml:space="preserve">
+    <value>HiveMind keeps its settings and history in a folder it couldn't open. Check that the disk isn't full and that you can write to the folder, then start HiveMind again.</value>
+    <comment>The text under the heading "HiveMind can't use its data folder".</comment>
+  </data>
 </root>

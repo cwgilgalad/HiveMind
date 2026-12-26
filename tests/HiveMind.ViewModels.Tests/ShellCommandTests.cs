@@ -63,6 +63,48 @@ public sealed class ShellCommandTests
     }
 
     [Fact]
+    public async Task IsChecked_FollowsTheSettingsAndTheTabsView()
+    {
+        using var t = NewServices();
+        using var shell = await NewShellAsync(t);
+        Assert.Equal(
+            [CommandId.ToggleInspector, CommandId.ToggleStatusBar, CommandId.DensityCompact, CommandId.ThemeSystem, CommandId.View64],
+            await CheckedAsync(t, shell));
+
+        foreach (var id in new[]
+        {
+            CommandId.ToggleInspector, CommandId.ToggleStatusBar, CommandId.ToggleExpertMode,
+            CommandId.DensityComfortable, CommandId.ThemeDark, CommandId.View32,
+        })
+        {
+            await t.AwaitOnUiAsync(() => shell.ExecuteAsync(id));
+        }
+
+        Assert.Equal(
+            [CommandId.ToggleExpertMode, CommandId.DensityComfortable, CommandId.ThemeDark, CommandId.View32],
+            await CheckedAsync(t, shell));
+        await t.AwaitOnUiAsync(() => shell.ExecuteAsync(CommandId.ThemeLight));
+        Assert.True(await t.RunOnUiAsync(() => shell.IsChecked(CommandId.ThemeLight)));
+    }
+
+    [Fact]
+    public async Task IsChecked_CommandWithoutAState_IsNull()
+    {
+        using var t = NewServices();
+        using var shell = await NewShellAsync(t);
+        CommandId[] withState =
+        [
+            CommandId.ToggleInspector, CommandId.ToggleStatusBar, CommandId.ToggleExpertMode,
+            CommandId.DensityCompact, CommandId.DensityComfortable,
+            CommandId.ThemeSystem, CommandId.ThemeLight, CommandId.ThemeDark, CommandId.View64, CommandId.View32,
+        ];
+
+        Assert.Equal(
+            withState,
+            await t.RunOnUiAsync(() => CommandTable.All.Select(c => c.Id).Where(id => shell.IsChecked(id) is not null).ToArray()));
+    }
+
+    [Fact]
     public async Task Execute_UndefinedCommand_Throws()
     {
         using var t = NewServices();
@@ -71,6 +113,7 @@ public sealed class ShellCommandTests
 
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => t.RunOnUiAsync(() => shell.CanExecute(Undefined)));
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => t.RunOnUiAsync(() => shell.DisabledReason(Undefined)));
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => t.RunOnUiAsync(() => shell.IsChecked(Undefined)));
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => t.AwaitOnUiAsync(() => shell.ExecuteAsync(Undefined)));
     }
 
@@ -510,6 +553,9 @@ public sealed class ShellCommandTests
 
     private static Task GoAsync(TestServices t, ShellViewModel shell, RegistryPath path) =>
         t.AwaitOnUiAsync(() => shell.ActiveTab.NavigateAsync(path));
+
+    private static Task<CommandId[]> CheckedAsync(TestServices t, ShellViewModel shell) =>
+        t.RunOnUiAsync(() => CommandTable.All.Select(command => command.Id).Where(id => shell.IsChecked(id) == true).ToArray());
 
     private static string DataRoot(TestServices t) => t.Services.Host.DataRoot.Path;
 
