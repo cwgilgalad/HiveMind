@@ -391,7 +391,16 @@ jobs:
       - name: UI smoke tests
         env:
           HIVEMIND_PUBLISH_DIR: ${{ github.workspace }}/artifacts/publish/win-x64
+          HIVEMIND_SCREENSHOT_DIR: ${{ github.workspace }}/artifacts/screens
         run: dotnet test tests/HiveMind.App.UITests -c Release --no-build --logger trx --results-directory artifacts/test-results
+      - name: Upload the screenshots
+        # Pictures of the window, for a person to look at. A test that waits in vain saves one too.
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-screens
+          path: ${{ github.workspace }}/artifacts/screens
+          if-no-files-found: warn
       - name: Cold start and memory (informational)
         # Starts the signed app five times, timing each to its first window, and samples its working set
         # two seconds later (spec section 12.1). A hosted runner is not the spec's laptop, so a FAIL here

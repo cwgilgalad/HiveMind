@@ -1,3 +1,4 @@
+using System.Drawing;
 using FlaUI.Core.AutomationElements;
 using FlaUI.Core.Capturing;
 using FlaUI.Core.Definitions;
@@ -194,6 +195,40 @@ public sealed class MainWindowTests
         app.WaitUntil(() => Brightness(app) < 0.4, "the menu bar gets dark");
     }
 
+    // Pictures for a person to look at; CI keeps them. The test only checks that there is something on them.
+    [Fact]
+    public void Screens_ForReview()
+    {
+        SkipUnlessPublished();
+        Assert.SkipUnless(AppSession.ScreenshotFolder is not null, $"Needs {AppSession.ScreenshotVariable}");
+        using var app = AppSession.Start(@"HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion");
+        app.WaitUntil(() => app.TabNames.Contains("CurrentVersion"), "a tab named CurrentVersion shows");
+        app.Window.SetForeground();
+        var usual = app.Window.BoundingRectangle.Size;
+
+        var files = new List<string?>();
+        foreach (var theme in new[] { "Light", "Dark" })
+        {
+            app.OpenMenu("View", "Theme");
+            app.Choose(theme);
+            app.WaitUntil(() => theme == "Light" ? Brightness(app) > 0.7 : Brightness(app) < 0.4, $"the menu bar shows the {theme} theme");
+            files.Add(app.Save($"{theme}-default"));
+
+            app.Window.Patterns.Transform.Pattern.Resize(640, 400);
+            app.WaitUntil(() => app.Window.BoundingRectangle.Width < usual.Width && app.FindById("StatusBar").BoundingRectangle.Width < 660, "the window is small");
+            files.Add(app.Save($"{theme}-smallest"));
+
+            app.Window.Patterns.Transform.Pattern.Resize(usual.Width, usual.Height);
+            app.WaitUntil(() => app.Window.BoundingRectangle.Size == usual, "the window has its first size again");
+        }
+
+        Assert.All(files, file =>
+        {
+            using var picture = new Bitmap(file!);
+            Assert.True(ColorsIn(picture) > 1, $"{file} is blank");
+        });
+    }
+
     private static void SkipUnlessPublished() =>
         Assert.SkipUnless(
             OperatingSystem.IsWindows() && PublishFolder.Path is not null, $"Windows only, with {PublishFolder.Variable} set");
@@ -205,6 +240,11 @@ public sealed class MainWindowTests
     // those, its own and the title bar's, which holds the system menu.
     private static List<AutomationElement> OpenItems(AppSession app) =>
         [.. app.FindAll(cf => cf.ByControlType(ControlType.MenuItem)).Where(item => item.Parent.ControlType != ControlType.MenuBar)];
+
+    private static int ColorsIn(Bitmap picture) =>
+        (from x in Enumerable.Range(0, picture.Width / 4)
+         from y in Enumerable.Range(0, picture.Height / 4)
+         select picture.GetPixel(x * 4, y * 4)).Distinct().Count();
 
     // The mean brightness of the menu bar's pixels on screen, from 0 to 1.
     private static double Brightness(AppSession app)

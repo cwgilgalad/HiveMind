@@ -1,7 +1,9 @@
 using System.Diagnostics;
+using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
 using System.Text;
 using FlaUI.Core.AutomationElements;
+using FlaUI.Core.Capturing;
 using FlaUI.Core.Conditions;
 using FlaUI.Core.Definitions;
 using FlaUI.Core.Input;
@@ -17,6 +19,9 @@ namespace HiveMind.App.UITests;
 /// </summary>
 internal sealed class AppSession : IDisposable
 {
+    /// <summary>Names the folder that gets the pictures of the window. Without it none is made.</summary>
+    public const string ScreenshotVariable = "HIVEMIND_SCREENSHOT_DIR";
+
     private const int MaxDumpedElements = 250;
 
     // WinUI's class for a window. Its popups have others.
@@ -49,6 +54,10 @@ internal sealed class AppSession : IDisposable
 
     /// <summary>Whether the process is still there.</summary>
     public bool IsRunning => !_process.HasExited;
+
+    /// <summary>The folder that gets the pictures of the window, or null.</summary>
+    public static string? ScreenshotFolder =>
+        Environment.GetEnvironmentVariable(ScreenshotVariable) is { Length: > 0 } folder ? folder : null;
 
     /// <summary>The names of the tabs, left to right.</summary>
     public IReadOnlyList<string> TabNames => [.. Tabs().Select(tab => tab.Name)];
@@ -187,6 +196,26 @@ internal sealed class AppSession : IDisposable
         Keyboard.TypeSimultaneously(keys);
     }
 
+    /// <summary>
+    /// Saves a picture of the first window as a PNG in <see cref="ScreenshotFolder"/>, or of the whole
+    /// screen before there is a window. Does nothing when no folder is set.
+    /// </summary>
+    /// <param name="name">The file's name, without the extension.</param>
+    /// <returns>The file, or null when no folder is set.</returns>
+    public string? Save(string name)
+    {
+        if (ScreenshotFolder is not { } folder)
+        {
+            return null;
+        }
+
+        Directory.CreateDirectory(folder);
+        var path = Path.Combine(folder, string.Join('_', name.Split(Path.GetInvalidFileNameChars())) + ".png");
+        using var image = Capture.Element(Window ?? Automation.GetDesktop());
+        image.Bitmap.Save(path, ImageFormat.Png);
+        return path;
+    }
+
     /// <summary>Waits until something is so.</summary>
     /// <param name="condition">Asked again and again.</param>
     /// <param name="what">What the test waits for, for the failure's text.</param>
@@ -204,7 +233,12 @@ internal sealed class AppSession : IDisposable
                 : Probe(probe),
             _limit,
             _poll).Result;
-        Assert.True(found is not null, $"Not so within {_limit.TotalSeconds} s: {what}. On screen:{Environment.NewLine}{Dump()}");
+        if (found is null)
+        {
+            Probe(() => Save($"failed-{TestContext.Current.Test?.TestDisplayName}"));
+            Assert.Fail($"Not so within {_limit.TotalSeconds} s: {what}. On screen:{Environment.NewLine}{Dump()}");
+        }
+
         return found;
     }
 
