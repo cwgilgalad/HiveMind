@@ -188,7 +188,7 @@ public sealed partial class AddressBar : UserControl
     {
         switch (e.PropertyName)
         {
-            case nameof(AddressBarViewModel.Text) when _tab is { } tab:
+            case nameof(AddressBarViewModel.Text) when _tab is { } tab && tab.Address.Text != Box.Text:
                 // What the user is typing stays, whatever the tab does meanwhile.
                 if (!_editing || Box.Text == _given || Box.Text == _submitted)
                 {

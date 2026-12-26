@@ -5,12 +5,12 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     AutomationProperties.AutomationId="InspectorPane">
     <UserControl.Resources>
-        <!-- A line that doesn't fit is trimmed, and its tooltip has all of it. -->
+        <!-- Lines wrap. A text from the registry can still be too long; its tooltip has all of it. -->
         <Style x:Key="LineStyle" BasedOn="{StaticResource BodyTextBlockStyle}" TargetType="TextBlock">
             <Setter Property="IsTextSelectionEnabled" Value="True" />
-            <Setter Property="MaxLines" Value="1" />
+            <Setter Property="MaxLines" Value="4" />
             <Setter Property="TextTrimming" Value="CharacterEllipsis" />
-            <Setter Property="TextWrapping" Value="NoWrap" />
+            <Setter Property="TextWrapping" Value="Wrap" />
         </Style>
     </UserControl.Resources>
 

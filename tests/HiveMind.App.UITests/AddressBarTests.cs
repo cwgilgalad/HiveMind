@@ -32,7 +32,8 @@ public sealed class AddressBarTests
         app.WaitUntil(
             () => TextsOf(app.FindById("InspectorPane")) is var texts
                 && texts.Contains(DesktopPath)
-                && texts.Any(text => text.StartsWith("Values: ", StringComparison.Ordinal)),
+                && texts.Any(text => text.StartsWith("Values: ", StringComparison.Ordinal))
+                && texts.Any(text => text.StartsWith("Data size in bytes: ", StringComparison.Ordinal)),
             "the inspector describes the key");
     }
 

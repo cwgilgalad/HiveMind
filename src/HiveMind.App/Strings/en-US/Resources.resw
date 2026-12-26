@@ -1306,8 +1306,8 @@
     <comment>A line in the Inspector. {0:N0} is how many values the registry key has; keep it as it is.</comment>
   </data>
   <data name="Inspector_DataSize" xml:space="preserve">
-    <value>Data size: {0}</value>
-    <comment>A line in the Inspector. {0} is the size in bytes of the data of all of the registry key's values.</comment>
+    <value>Data size in bytes: {0}</value>
+    <comment>A line in the Inspector. {0} is the size of the data of all of the registry key's values, a number.</comment>
   </data>
   <data name="Inspector_Class" xml:space="preserve">
     <value>Class: {0}</value>
