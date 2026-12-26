@@ -232,12 +232,10 @@ public sealed class MainWindowTests
             app.WaitUntil(() => theme == "Light" ? Brightness(app) > 0.7 : Brightness(app) < 0.4, $"the menu bar shows the {theme} theme");
             files.Add(app.Save($"{theme}-default"));
 
-            app.Window.Patterns.Transform.Pattern.Resize(640, 400);
-            app.WaitUntil(() => app.Window.BoundingRectangle.Width < usual.Width && app.FindById("StatusBar").BoundingRectangle.Width < 660, "the window is small");
+            Resize(app, 640, 400);
             files.Add(app.Save($"{theme}-smallest"));
 
-            app.Window.Patterns.Transform.Pattern.Resize(usual.Width, usual.Height);
-            app.WaitUntil(() => app.Window.BoundingRectangle.Size == usual, "the window has its first size again");
+            Resize(app, usual.Width, usual.Height);
 
             // More levels than fit, then the keys beside one, then the box with its suggestions.
             GoTo(app, DeepKey);
@@ -266,6 +264,18 @@ public sealed class MainWindowTests
             files.Add(app.Save($"{theme}-suggestions"));
             Keyboard.Type(VirtualKeyShort.ESCAPE);
             app.WaitUntil(() => KeyView.FocusedKey(app) == "CurrentVersion", "Esc gives the tree the keyboard");
+
+            // Suggestions that are wider than the box.
+            Resize(app, 640, 400);
+            app.FocusOn(app.FindById("AddressBox"));
+            Keyboard.Type(DeepKey[..^2]);
+            app.Find(
+                "the long suggestion",
+                cf => cf.ByControlType(ControlType.ListItem).And(cf.ByName(DeepKey, PropertyConditionFlags.IgnoreCase)));
+            files.Add(app.Save($"{theme}-smallest-suggestions"));
+            Keyboard.Type(VirtualKeyShort.ESCAPE);
+            app.WaitUntil(() => KeyView.FocusedKey(app) == "CurrentVersion", "Esc gives the tree the keyboard again");
+            Resize(app, usual.Width, usual.Height);
         }
 
         app.OpenMenu("View");
@@ -287,6 +297,15 @@ public sealed class MainWindowTests
             using var picture = new Bitmap(file!);
             Assert.True(ColorsIn(picture) > 1, $"{file} is blank");
         });
+    }
+
+    // Resizes the window, and waits until what is in it has followed.
+    private static void Resize(AppSession app, int width, int height)
+    {
+        app.Window.Patterns.Transform.Pattern.Resize(width, height);
+        app.WaitUntil(
+            () => app.Window.BoundingRectangle.Width == width && Math.Abs(app.FindById("StatusBar").BoundingRectangle.Width - width) < 20,
+            $"the window is {width} wide");
     }
 
     // Goes to a key through the address box.
