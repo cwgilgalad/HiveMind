@@ -20,7 +20,7 @@ namespace HiveMind.App.Views;
 /// The tree of registry keys: a flat list of the rows that show, each indented by its depth. The user's
 /// moves go to the tab's <see cref="TreeSelection"/>, and the list follows the tree's selection.
 /// </summary>
-public sealed partial class RegistryTreeView : ListView
+public sealed partial class RegistryTreeView : UserControl
 {
     private const double IndentPerLevel = 16;
 
@@ -37,10 +37,8 @@ public sealed partial class RegistryTreeView : ListView
     public RegistryTreeView()
     {
         InitializeComponent();
-        AutomationProperties.SetName(this, Localized.Get("Tree_Name"));
-        SelectionChanged += OnSelectionChanged;
-        ItemClick += OnItemClick;
-        ContainerContentChanging += OnContainerContentChanging;
+        List.Tree = this;
+        AutomationProperties.SetName(List, Localized.Get("Tree_Name"));
     }
 
     /// <summary>What keeps the row's parts to the right of its parents'.</summary>
@@ -118,7 +116,7 @@ public sealed partial class RegistryTreeView : ListView
     internal void ShowDensity(Density density)
     {
         _minHeight = ListRows.MinHeightFor(density);
-        ListRows.SetMinHeight(this, _minHeight);
+        ListRows.SetMinHeight(List, _minHeight);
     }
 
     /// <summary>The position of a row among its siblings, for UI Automation.</summary>
@@ -142,7 +140,7 @@ public sealed partial class RegistryTreeView : ListView
         if (row.IsExpanded)
         {
             // The row with the keyboard may be one of those that go away.
-            var hadFocus = ListRows.HasFocus(this);
+            var hadFocus = ListRows.HasFocus(List);
             _selection?.Collapse(row);
             if (hadFocus)
             {
@@ -150,9 +148,6 @@ public sealed partial class RegistryTreeView : ListView
             }
         }
     }
-
-    /// <inheritdoc/>
-    protected override AutomationPeer OnCreateAutomationPeer() => new Peer(this);
 
     /// <inheritdoc/>
     protected override void OnPreviewKeyDown(KeyRoutedEventArgs e)
@@ -207,7 +202,7 @@ public sealed partial class RegistryTreeView : ListView
     private static string Glyph(string key) => (string)Application.Current.Resources[key];
 
     private TreeRowViewModel? RowOf(object source) =>
-        source is SelectorItem container ? ItemFromContainer(container) as TreeRowViewModel : null;
+        source is SelectorItem container ? List.ItemFromContainer(container) as TreeRowViewModel : null;
 
     private void ShowTree(TreeViewModel tree)
     {
@@ -219,7 +214,7 @@ public sealed partial class RegistryTreeView : ListView
         _tree = tree;
         tree.PropertyChanged += OnTreeChanged;
         _changingTree = true;
-        ItemsSource = tree.Rows;
+        List.ItemsSource = tree.Rows;
         _changingTree = false;
 
         // The list scrolls only to rows it has laid out.
@@ -240,10 +235,10 @@ public sealed partial class RegistryTreeView : ListView
         switch (e.PropertyName)
         {
             case nameof(TreeViewModel.Selected):
-                ShowSelected(ListRows.HasFocus(this));
+                ShowSelected(ListRows.HasFocus(List));
                 break;
             case nameof(TreeViewModel.ShowTimestamps):
-                foreach (var container in ListRows.Realized(this))
+                foreach (var container in ListRows.Realized(List))
                 {
                     ShowTimestamp(container);
                 }
@@ -256,11 +251,11 @@ public sealed partial class RegistryTreeView : ListView
     {
         if (_tree?.Selected is not { } row)
         {
-            SelectedItem = null;
+            List.SelectedItem = null;
         }
-        else if (SelectedItem != row || focus)
+        else if (List.SelectedItem != row || focus)
         {
-            ListRows.Select(this, row, focus);
+            ListRows.Select(List, row, focus);
         }
     }
 
@@ -271,7 +266,7 @@ public sealed partial class RegistryTreeView : ListView
             return;
         }
 
-        if (SelectedItem is TreeRowViewModel row)
+        if (List.SelectedItem is TreeRowViewModel row)
         {
             // Otherwise the tree moved its selection, and the list follows.
             if (row != tree.Selected)
@@ -344,17 +339,9 @@ public sealed partial class RegistryTreeView : ListView
         if (e.PropertyName == nameof(TreeRowViewModel.IsExpanded)
             && sender is TreeRowViewModel row
             && AutomationPeer.ListenerExists(AutomationEvents.PropertyChanged)
-            && FrameworkElementAutomationPeer.FromElement(this) is Peer peer)
+            && FrameworkElementAutomationPeer.FromElement(List) is ListViewBaseAutomationPeer peer)
         {
             (peer.CreateItemAutomationPeer(row) as TreeRowAutomationPeer)?.RaiseExpandedChanged();
         }
-    }
-
-    private sealed partial class Peer(RegistryTreeView owner) : ListViewAutomationPeer(owner)
-    {
-        protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Tree;
-
-        protected override ItemAutomationPeer OnCreateItemAutomationPeer(object item) =>
-            item is TreeRowViewModel row ? new TreeRowAutomationPeer(row, this, owner) : base.OnCreateItemAutomationPeer(item);
     }
 }
