@@ -48,6 +48,11 @@
     <ProjectReference Include="..\HiveMind.ViewModels\HiveMind.ViewModels.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- The Help page reads the guide from the app folder (R114). -->
+    <Content Include="..\..\docs\user-guide.md" Link="user-guide.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <!--
     The Windows App SDK names its WinRT component DLLs in the app manifest. By default it gives only the
     file name, and its activation catalog then calls LoadLibraryExW(name, LOAD_WITH_ALTERED_SEARCH_PATH).

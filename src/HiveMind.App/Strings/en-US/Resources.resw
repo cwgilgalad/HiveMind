@@ -1321,4 +1321,20 @@
     <value>Security</value>
     <comment>Heading in the Inspector above who owns the registry key and what the user can do with it.</comment>
   </data>
+  <data name="Help_Missing" xml:space="preserve">
+    <value>This page's file is missing from HiveMind's folder. Unzip the release again to get it back.</value>
+    <comment>Shown on the Help page instead of the user guide or the third-party notices. HiveMind is the app's name.</comment>
+  </data>
+  <data name="Help_TooLarge" xml:space="preserve">
+    <value>This page's file is too large to be the one that came with HiveMind. Unzip the release again to get it back.</value>
+    <comment>Shown on the Help page instead of the user guide or the third-party notices. HiveMind is the app's name.</comment>
+  </data>
+  <data name="Help_Unreadable" xml:space="preserve">
+    <value>HiveMind can't read this page's file. Close the programs that use it, or unzip the release again, then open this page again.</value>
+    <comment>Shown on the Help page instead of the user guide or the third-party notices. HiveMind is the app's name.</comment>
+  </data>
+  <data name="Shortcuts_TwoGestures" xml:space="preserve">
+    <value>{0} or {1}</value>
+    <comment>Two keyboard shortcuts for one command, such as 'Ctrl+L or Alt+D'. {0} and {1} are the shortcuts.</comment>
+  </data>
 </root>
